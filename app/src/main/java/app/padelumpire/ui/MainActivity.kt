@@ -1,0 +1,126 @@
+package app.padelumpire.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.padelumpire.UmpireApp
+import app.padelumpire.voice.ListeningService
+import app.padelumpire.voice.MicState
+
+sealed interface Screen {
+    data object Score : Screen
+    data object NewMatch : Screen
+    data object Settings : Screen
+    data object History : Screen
+    data class Analysis(val id: String) : Screen
+    data object Players : Screen
+    data object Fitbit : Screen
+    data object MyVoice : Screen
+    data object Help : Screen
+}
+
+class MainActivity : ComponentActivity() {
+    val app get() = application as UmpireApp
+    private var screen by mutableStateOf<Screen>(Screen.Score)
+    var dimmed by mutableStateOf(false)
+
+    private var afterMicPermission: (() -> Unit)? = null
+    private var afterNotifPermission: ((Boolean) -> Unit)? = null
+
+    private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) afterMicPermission?.invoke() else Toast.makeText(this, "Microphone permission is needed for voice scoring. The buttons still work.", Toast.LENGTH_LONG).show()
+        afterMicPermission = null
+    }
+    private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        afterNotifPermission?.invoke(ok); afterNotifPermission = null
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            UmpireTheme {
+                val settings by app.settings.flow.collectAsStateWithLifecycle()
+                val mic by ListeningService.status.collectAsStateWithLifecycle()
+                val courtside = settings.courtsideMode && mic.state != MicState.OFF
+                LaunchedEffect(courtside) { applyCourtside(courtside) }
+                BackHandler(enabled = screen != Screen.Score) { screen = Screen.Score }
+                Box(Modifier.fillMaxSize().background(C.Court).safeDrawingPadding()) {
+                    when (val s = screen) {
+                        Screen.Score -> ScoreScreen(this@MainActivity) { screen = it }
+                        Screen.NewMatch -> NewMatchScreen(this@MainActivity) { screen = it }
+                        Screen.Settings -> SettingsScreen(this@MainActivity) { screen = it }
+                        Screen.History -> HistoryScreen(this@MainActivity) { screen = it }
+                        is Screen.Analysis -> AnalysisScreen(this@MainActivity, s.id) { screen = it }
+                        Screen.Players -> PlayersScreen(this@MainActivity) { screen = it }
+                        Screen.Fitbit -> FitbitScreen(this@MainActivity) { screen = it }
+                        Screen.MyVoice -> MyVoiceScreen(this@MainActivity) { screen = it }
+                        Screen.Help -> HelpScreen { screen = it }
+                    }
+                }
+            }
+        }
+    }
+
+    private var lastCourtside: Boolean? = null
+    private fun applyCourtside(on: Boolean) {
+        if (lastCourtside == on) return
+        lastCourtside = on
+        // Courtside mode: keep the screen awake and show over the lock screen while listening.
+        // This is the most reliable way to keep voice scoring alive on every phone.
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        if (Build.VERSION.SDK_INT >= 27) setShowWhenLocked(on)
+        if (!on) setDim(false)
+    }
+
+    fun setDim(on: Boolean) {
+        dimmed = on
+        val lp = window.attributes
+        lp.screenBrightness = if (on) 0.02f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+        window.attributes = lp
+    }
+
+    fun startListening() {
+        val go = {
+            ensureNotifications { ListeningService.start(this) }
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) go()
+        else { afterMicPermission = go; micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+
+    fun stopListening() = ListeningService.stop(this)
+
+    fun withMic(action: () -> Unit) {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) action()
+        else { afterMicPermission = action; micPermission.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+
+    /** Asks for notification permission (Android 13+) then runs [then] either way. */
+    fun ensureNotifications(then: (Boolean) -> Unit = {}) {
+        if (Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        ) { then(true); return }
+        afterNotifPermission = then
+        notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
+}

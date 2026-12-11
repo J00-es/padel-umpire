@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Umpire" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/court</item>
+        <item name="android:statusBarColor">@color/court</item>
+        <item name="android:navigationBarColor">@color/court</item>
+    </style>
+    <color name="court">#FF0A3B2C</color>
+</resources>
