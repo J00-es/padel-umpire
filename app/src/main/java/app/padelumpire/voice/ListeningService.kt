@@ -1,5 +1,6 @@
 package app.padelumpire.voice
 
+import app.padelumpire.audio.ExternalMic
 import android.Manifest
 import android.app.Service
 import android.content.Context
@@ -75,6 +76,26 @@ class ListeningService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var lastLevelAt = 0L
     private var routeLabel = "Phone microphone"
+    private var routed = false
+    private var externalId: Int? = null
+
+    /** A DJI Mic receiver (or any USB / wired mic) plugged in or pulled out while listening. */
+    private val deviceCallback = object : android.media.AudioDeviceCallback() {
+        override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>) = onDevicesChanged()
+        override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>) = onDevicesChanged()
+    }
+
+    private fun onDevicesChanged() {
+        if (stopped) return
+        val now = if (app.settings.value.useExternalMic) ExternalMic.find(getSystemService(AudioManager::class.java))?.id else null
+        if (now == externalId) return
+        unrouteAudio()
+        routeAudio()
+        app.controller.logSystem("Microphone changed: $routeLabel")
+        publish(_status.value.state, _status.value.detail)
+        // Restart the recognizer so it records from the new mic.
+        if (!pausedForSpeech) { runCatching { recognizer?.cancel() }; activeSession = -1; scheduleRestart(300) }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -105,6 +126,7 @@ class ListeningService : Service() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PadelUmpire:listening").apply { acquire(4 * 60 * 60 * 1000L) }
         routeAudio()
+        getSystemService(AudioManager::class.java).registerAudioDeviceCallback(deviceCallback, main)
         scope.launch {
             app.announcer.speaking.collect { speaking -> if (speaking) pauseForSpeech() else resumeAfterSpeech() }
         }
@@ -283,18 +305,32 @@ class ListeningService : Service() {
     private fun routeAudio() {
         val am = getSystemService(AudioManager::class.java)
         routeLabel = "Phone microphone"
+        externalId = null
+        // A plugged-in mic (DJI Mic receiver, USB, wired) wins: Android records from it by default, and on
+        // Android 12+ it is also made the communication device when the phone offers it as one.
+        if (app.settings.value.useExternalMic) {
+            val ext = ExternalMic.find(am)
+            if (ext != null) {
+                externalId = ext.id
+                routeLabel = "External mic: ${ExternalMic.label(ext)}"
+                if (Build.VERSION.SDK_INT >= 31) runCatching {
+                    am.availableCommunicationDevices.firstOrNull { it.type == ext.type }?.let { routed = am.setCommunicationDevice(it) }
+                }
+                return
+            }
+        }
         if (!app.settings.value.useBluetoothMic) return
         try {
             if (Build.VERSION.SDK_INT >= 31) {
                 val dev = am.availableCommunicationDevices.firstOrNull {
                     it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
                 }
-                if (dev != null && am.setCommunicationDevice(dev)) routeLabel = "Bluetooth mic: ${dev.productName}"
+                if (dev != null && am.setCommunicationDevice(dev)) { routed = true; routeLabel = "Bluetooth mic: ${dev.productName}" }
                 else routeLabel = "Phone microphone (no Bluetooth headset mic found)"
             } else {
                 @Suppress("DEPRECATION")
                 if (am.isBluetoothScoAvailableOffCall) {
-                    am.startBluetoothSco(); @Suppress("DEPRECATION") run { am.isBluetoothScoOn = true }
+                    am.startBluetoothSco(); @Suppress("DEPRECATION") run { am.isBluetoothScoOn = true }; routed = true
                     routeLabel = "Bluetooth mic (SCO)"
                 } else routeLabel = "Phone microphone (Bluetooth mic not supported)"
             }
@@ -304,7 +340,8 @@ class ListeningService : Service() {
     }
 
     private fun unrouteAudio() {
-        if (!app.settings.value.useBluetoothMic) return
+        if (!routed) return
+        routed = false
         val am = getSystemService(AudioManager::class.java)
         runCatching {
             if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
@@ -324,6 +361,7 @@ class ListeningService : Service() {
         runCatching { recognizer?.cancel() }
         recognizer?.destroy()
         recognizer = null
+        runCatching { getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceCallback) }
         unrouteAudio()
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -339,6 +377,7 @@ class ListeningService : Service() {
             // Killed by the system rather than by the user: say so loudly.
             stopped = true
             recognizer?.destroy(); recognizer = null
+            runCatching { getSystemService(AudioManager::class.java).unregisterAudioDeviceCallback(deviceCallback) }
             unrouteAudio()
             wakeLock?.let { if (it.isHeld) it.release() }
             _status.value = MicStatus(MicState.ATTENTION, tr("Android stopped the listening service. Tap Start Listening.", "Android paró el servicio de escucha. Toca Empezar a escuchar."))

@@ -229,6 +229,19 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
             BigButton(tr("Teach my wake word", "Enseñar mi palabra"), Modifier.fillMaxWidth(), color = C.Sky) { teach() }
             if (teachMsg.isNotEmpty()) Text(teachMsg, color = C.Text, fontSize = 14.sp)
             ToggleRow(tr("Prefer on-device recognition", "Preferir reconocimiento en el dispositivo"), st.preferOnDevice, tr("Private and works offline when your phone has the language pack", "Privado y funciona sin conexión si tu teléfono tiene el paquete de idioma")) { v -> set.update { it.copy(preferOnDevice = v) } }
+            val extMic = remember(st.useExternalMic) {
+                act.getSystemService(android.media.AudioManager::class.java)?.let { app.padelumpire.audio.ExternalMic.find(it) }
+            }
+            ToggleRow(tr("Use a plugged-in mic (DJI Mic receiver, USB-C or wired)", "Usar un micro conectado (receptor DJI Mic, USB-C o cable)"), st.useExternalMic,
+                tr("Plug the receiver into the phone and clip the transmitter on. " + (extMic?.let { "Found now: ${app.padelumpire.audio.ExternalMic.label(it)}." } ?: "None plugged in right now.") + " The mic line on the score screen shows which mic is in use.",
+                    "Conecta el receptor al teléfono y ponte el transmisor. " + (extMic?.let { "Detectado: ${app.padelumpire.audio.ExternalMic.label(it)}." } ?: "Ahora no hay ninguno conectado.") + " La línea del micro en el marcador muestra cuál se usa.")) { v ->
+                set.update { it.copy(useExternalMic = v) }
+            }
+            ToggleRow(tr("Keep the umpire on the phone speaker", "Mantener al árbitro en el altavoz del teléfono"), st.umpireOnPhoneSpeaker,
+                tr("A plugged-in receiver can take the sound away from the speaker. Turn off to hear the umpire in headphones plugged into the receiver.",
+                    "Un receptor conectado puede quitarle el sonido al altavoz. Desactívalo para oír al árbitro en auriculares conectados al receptor.")) { v ->
+                set.update { it.copy(umpireOnPhoneSpeaker = v) }
+            }
             ToggleRow(tr("Use Bluetooth headset mic", "Usar el micro de los auriculares Bluetooth"), st.useBluetoothMic, tr("Experimental: routes the mic to a paired earbud/clip-on. Some phones then also play the umpire through the earbud.", "Experimental: usa el micro de un auricular o pinza emparejados. Algunos teléfonos también reproducen al árbitro por el auricular.")) { v -> set.update { it.copy(useBluetoothMic = v) } }
             ToggleRow(tr("Save transcript of everything said", "Guardar la transcripción de todo lo que se dice"), st.transcribeConversation, tr("Text only, stored on this phone. Raw audio is never saved.", "Solo texto, guardado en este teléfono. Nunca se guarda el audio.")) { v -> set.update { it.copy(transcribeConversation = v) } }
             Text(tr("Ignore repeated commands within ${"%.1f".format(st.duplicateWindowMs / 1000f)} s", "Ignorar comandos repetidos en ${"%.1f".format(st.duplicateWindowMs / 1000f)} s"), color = C.Dim)

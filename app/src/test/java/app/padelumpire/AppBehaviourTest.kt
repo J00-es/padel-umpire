@@ -324,4 +324,22 @@ class AppBehaviourTest {
         helper.interpret("x", app.padelumpire.engine.MatchState(app.padelumpire.engine.MatchConfig()), TeamNames(), Lang.EN, Lang.EN) { got = it }
         assertEquals(AiResult.Failed("no API key"), got)
     }
+
+    @Test fun djiReceiverIsFoundAsTheMic() {
+        val am = ctx.getSystemService(android.media.AudioManager::class.java)
+        @Suppress("UNUSED_PARAMETER")
+        fun dev(type: Int, name: String) = org.robolectric.shadows.AudioDeviceInfoBuilder.newBuilder().setType(type).build()
+        val shadow = shadowOf(am)
+        shadow.setInputDevices(listOf(dev(android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC, "phone")))
+        assertEquals(null, app.padelumpire.audio.ExternalMic.find(am))
+        shadow.setInputDevices(listOf(
+            dev(android.media.AudioDeviceInfo.TYPE_BUILTIN_MIC, "phone"),
+            dev(android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, "headset"),
+            dev(android.media.AudioDeviceInfo.TYPE_USB_DEVICE, "DJI MIC"),
+        ))
+        val found = app.padelumpire.audio.ExternalMic.find(am)!!
+        assertEquals(android.media.AudioDeviceInfo.TYPE_USB_DEVICE, found.type)
+        assertTrue(app.padelumpire.audio.ExternalMic.label(found).endsWith("(USB)"))
+        assertTrue(settings.value.useExternalMic)
+    }
 }

@@ -151,6 +151,7 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
                         is Source.AssetSrc -> { setDataSource(src.fd.fileDescriptor, src.fd.startOffset, src.fd.length); src.fd.close() }
                         is Source.FileSrc -> setDataSource(src.file.absolutePath)
                     }
+                    if (android.os.Build.VERSION.SDK_INT >= 28) phoneSpeaker()?.let { setPreferredDevice(it) }
                     prepare()
                 }
             }.onFailure { Log.w(TAG, "clip failed", it) }.getOrNull()
@@ -161,6 +162,13 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
         chain.last().setOnCompletionListener { main.post { if (gen == generation) { releasePlayers(); done() } } }
         chain.forEach { mp -> mp.setOnErrorListener { _, _, _ -> main.post { if (gen == generation) { releasePlayers(); done() } }; true } }
         chain.first().start()
+    }
+
+    /** With a DJI receiver or USB mic plugged in, keep the umpire's clips on the phone speaker. */
+    private fun phoneSpeaker(): android.media.AudioDeviceInfo? {
+        if (!settings.value.umpireOnPhoneSpeaker) return null
+        val am = ctx.getSystemService(android.media.AudioManager::class.java) ?: return null
+        return if (ExternalMic.hasExternalOutput(am)) ExternalMic.phoneSpeaker(am) else null
     }
 
     private fun speakTts(text: String, gen: Int, done: () -> Unit) {

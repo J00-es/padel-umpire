@@ -51,6 +51,10 @@ data class AppSettings(
     val courtsideMode: Boolean = true,
     val preferOnDevice: Boolean = true,
     val useBluetoothMic: Boolean = false,
+    /** Use a plugged-in mic (DJI Mic receiver, USB or wired) whenever one is connected. */
+    val useExternalMic: Boolean = true,
+    /** Keep the umpire on the phone speaker even when a plugged-in device could take the sound. */
+    val umpireOnPhoneSpeaker: Boolean = true,
     val transcribeConversation: Boolean = true,
     val duplicateWindowMs: Long = 2500,
     val recognitionLanguage: String = "",
