@@ -112,7 +112,7 @@ class ListeningService : Service() {
             publish(MicState.NO_PERMISSION, tr("Allow microphone access, then tap Start Listening.", "Permite el acceso al micrófono y toca Empezar a escuchar."))
             stopSelf(); return START_NOT_STICKY
         }
-        val n = app.notifier.listeningNotification(tr("Say “cucu, our point”, “cucu, their point”, “cucu, score” or “cucu, undo”.", "Di «cucu, punto nuestro», «cucu, punto suyo», «cucu, marcador» o «cucu, deshacer»."))
+        val n = app.notifier.listeningNotification(tr("Say “Team A scored”, “Team B scored”, “score” or “undo”.", "Di «punto equipo A», «punto equipo B», «marcador» o «deshacer»."))
         try {
             if (Build.VERSION.SDK_INT >= 30) startForeground(ScoreNotifier.ID_LISTEN, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(ScoreNotifier.ID_LISTEN, n)

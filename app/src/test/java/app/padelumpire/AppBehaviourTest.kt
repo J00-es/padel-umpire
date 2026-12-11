@@ -130,6 +130,7 @@ class AppBehaviourTest {
     }
 
     @Test fun duplicateVoiceResultsCountOnceAndChatterNeverScores() {
+        settings.update { it.copy(needWakeWord = true) }
         val c = controller()
         assertEquals(MatchController.VoiceOutcome.POINT, c.onSpeech(listOf("Cucu, our point"), 1))
         assertEquals(MatchController.VoiceOutcome.DUPLICATE, c.onSpeech(listOf("Cucu, our point"), 1))
@@ -164,7 +165,19 @@ class AppBehaviourTest {
         assertEquals(c2.state, c3.state)
     }
 
+    @Test fun plainTeamCommandsScoreWithoutCucuByDefault() {
+        val c = controller()
+        assertEquals(MatchController.VoiceOutcome.POINT, c.onSpeech(listOf("Team A scored"), 1))
+        now += 5_000
+        assertEquals(MatchController.VoiceOutcome.CONVERSATION, c.onSpeech(listOf("we lost the last one, sorry"), 2))
+        assertEquals(MatchController.VoiceOutcome.CONVERSATION, c.onSpeech(listOf("thirty fifteen"), 3))
+        assertEquals(MatchController.VoiceOutcome.CONVERSATION, c.onSpeech(listOf("we won"), 4))
+        assertEquals(MatchController.VoiceOutcome.POINT, c.onSpeech(listOf("point team B"), 5))
+        assertEquals("15–15", ScoreText.points(c.state))
+    }
+
     @Test fun wakeWordAloneThenCommand() {
+        settings.update { it.copy(needWakeWord = true) }
         val c = controller()
         assertEquals(MatchController.VoiceOutcome.WAKE, c.onSpeech(listOf("Cucu"), 1))
         assertEquals("Listening.", speaker.said.last())

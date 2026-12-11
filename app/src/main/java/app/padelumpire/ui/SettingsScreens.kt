@@ -56,6 +56,7 @@ import app.padelumpire.voice.WakeWordTeacher
 import app.padelumpire.ai.AiResult
 import app.padelumpire.engine.AiProtocol
 import app.padelumpire.engine.Lang
+import app.padelumpire.engine.MatchConfig
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.launch
 import java.io.File
@@ -102,11 +103,9 @@ fun NewMatchScreen(act: MainActivity, go: (Screen) -> Unit) {
             Choice(tr("Golden point (next point wins)", "Punto de oro (gana el siguiente punto)"), st.deuceRule == DeuceRule.GOLDEN_POINT) { act.app.settings.update { it.copy(deuceRule = DeuceRule.GOLDEN_POINT) } }
         }
         Section(tr("Format", "Formato")) {
-            Choice(tr("Best of three sets (default)", "Al mejor de tres sets (por defecto)"), st.setsToWin == 2) { act.app.settings.update { it.copy(setsToWin = 2) } }
-            Choice(tr("One set", "Un set"), st.setsToWin == 1) { act.app.settings.update { it.copy(setsToWin = 1) } }
-            Choice(tr("Best of five sets", "Al mejor de cinco sets"), st.setsToWin == 3) { act.app.settings.update { it.copy(setsToWin = 3) } }
+            SetFormatChoices(st.setsToWin) { n -> act.app.settings.update { it.copy(setsToWin = n) } }
             Text(tr("Every set: first to 6 games, 2 clear. At 6–6 a 7-point tiebreak, win by two.", "Cada set: a 6 juegos con 2 de diferencia. Con 6–6, tie-break a 7 puntos con dos de diferencia."), color = C.Dim, fontSize = 13.sp)
-            if (st.setsToWin > 1) ToggleRow(tr("Deciding set is a 10-point match tiebreak", "El set decisivo es un súper tie-break a 10"), st.finalSetMatchTiebreak, tr("Common in club padel; off = full final set", "Habitual en pádel de club; desactivado = set final completo")) {
+            if (st.setsToWin in 2..MatchConfig.MAX_SETS_TO_WIN) ToggleRow(tr("Deciding set is a 10-point match tiebreak", "El set decisivo es un súper tie-break a 10"), st.finalSetMatchTiebreak, tr("Common in club padel; off = full final set", "Habitual en pádel de club; desactivado = set final completo")) {
                 v -> act.app.settings.update { it.copy(finalSetMatchTiebreak = v) }
             }
         }
@@ -115,6 +114,14 @@ fun NewMatchScreen(act: MainActivity, go: (Screen) -> Unit) {
             Choice(them.ifBlank { "Team B" }, st.firstServer == Team.THEM) { act.app.settings.update { it.copy(firstServer = Team.THEM) } }
             Text(tr("The umpire says who serves before every game and calls the server's score first. Got it wrong? Say “cucu, we serve” or “cucu, they serve” at any time.",
                 "El árbitro dice quién saca antes de cada juego y canta primero los puntos del que saca. ¿Te has equivocado? Di «cucu, sacamos nosotros» o «cucu, sacan ellos» cuando quieras."), color = C.Dim, fontSize = 13.sp)
+        }
+        Section(tr("Players on court", "Jugadores en pista")) {
+            LineupFields(st.lineup, us.ifBlank { "Team A" }, them.ifBlank { "Team B" }) { l -> act.app.settings.update { it.copy(lineup = l) } }
+            CourtView(st.lineup, app.padelumpire.engine.Rotation.serve(st.matchConfig(), emptyList(), st.lineup), us.ifBlank { "A" }, them.ifBlank { "B" }) { l ->
+                act.app.settings.update { it.copy(lineup = l) }
+            }
+            Text(tr("Optional. Left = revés, right = drive, as each team faces the net. Tap a player on the court to set who serves first for that team; the app then rotates the servers for you.",
+                "Opcional. Izquierda = revés, derecha = drive, mirando a la red. Toca un jugador en la pista para elegir quién saca primero en su equipo; la app rota los saques por ti."), color = C.Dim, fontSize = 13.sp)
         }
         Section(tr("Players", "Jugadores")) {
             if (st.players.isEmpty()) Text(tr("No players yet (optional).", "Aún no hay jugadores (opcional)."), color = C.Dim)
@@ -174,6 +181,8 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
     }
     Scroll {
         BackBar(tr("Settings", "Ajustes")) { go(Screen.Score) }
+        Section(tr("Umpire volume", "Volumen del árbitro")) { VolumeControls(act) }
+        Section(tr("Bluetooth clicker", "Mando Bluetooth")) { ClickerSettings(act) }
         Section("Language · Idioma") {
             app.padelumpire.engine.Lang.entries.forEach { l ->
                 Choice(l.label, st.language == l) {
@@ -218,9 +227,10 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
             ToggleRow(tr("Call “Change ends”", "Decir «Cambio de lado»"), st.announceChangeEnds) { v -> set.update { it.copy(announceChangeEnds = v) } }
         }
         Section(tr("Voice commands & microphone", "Comandos de voz y micrófono")) {
-            ToggleRow(tr("Commands start with a wake word: cucu, gamja or guma", "Los comandos empiezan con una palabra: cucu, gamja o guma"), st.requireWakeWord,
-                tr("Recommended. Off = short commands like “our point” count on their own.", "Recomendado. Desactivado = comandos cortos como «punto nuestro» cuentan solos.")) { v ->
-                set.update { it.copy(requireWakeWord = v) }; act.app.controller.settingsChanged()
+            ToggleRow(tr("Commands must start with cucu, gamja or guma", "Los comandos deben empezar con cucu, gamja o guma"), st.needWakeWord,
+                tr("Off (default): just say “Team A scored”. A point needs a team name or “point / scored”, and score words like “thirty fifteen” only count after cucu. Turn on if chatter on court ever scores.",
+                    "Desactivado (por defecto): di solo «punto equipo A». Un punto necesita el nombre del equipo o «punto», y palabras como «treinta quince» solo cuentan tras cucu. Actívalo si alguna charla llega a puntuar.")) { v ->
+                set.update { it.copy(needWakeWord = v) }; act.app.controller.settingsChanged()
             }
             OutlinedTextField(st.extraWakeWords, { v -> set.update { it.copy(extraWakeWords = v) }; act.app.controller.settingsChanged() },
                 label = { Text(tr("Extra spellings of the wake word (comma separated)", "Otras formas de escribir la palabra clave (separadas por comas)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -529,21 +539,33 @@ fun HelpScreen(go: (Screen) -> Unit) {
                 "Watch the BIG number. That's the current game: 0 → 15 → 30 → 40 → game.\n\n" +
                     "• Points win a game. At 40–40: with advantage you need two in a row; with golden point the next point wins.\n" +
                     "• Games win a set: first to 6, two clear. At 6–6 there's a tiebreak (first to 7, two clear).\n" +
-                    "• Sets win the match: best of three = first to two sets.\n\n" +
+                    "• Sets win the match: best of three = first to two sets. Best of 5 or 7, or open play, are in Number of sets; “cucu, one more set” adds one.\n\n" +
                     "You don't need to track games and sets yourself: the umpire calls them when they change and shows them next to the big number. Turn the phone sideways for a giant scoreboard.",
                 "Mira el número GRANDE. Es el juego actual: 0 → 15 → 30 → 40 → juego.\n\n" +
                     "• Los puntos ganan un juego. Con 40–40: con ventajas hacen falta dos seguidos; con punto de oro gana el siguiente punto.\n" +
                     "• Los juegos ganan un set: el primero en llegar a 6 con dos de diferencia. Con 6–6 hay tie-break (a 7, con dos de diferencia).\n" +
-                    "• Los sets ganan el partido: al mejor de tres = el primero con dos sets.\n\n" +
+                    "• Los sets ganan el partido: al mejor de tres = el primero con dos sets. Al mejor de 5 o 7, o juego libre, en Número de sets; «cucu, otro set» añade uno.\n\n" +
                     "No hace falta que lleves la cuenta de juegos y sets: el árbitro los canta cuando cambian y los muestra junto al número grande. Gira el teléfono para ver un marcador gigante.",
             ), fontSize = 16.sp)
         }
-        Section(tr("Always start with “cucu”", "Empieza siempre con «cucu»")) {
+        Section(tr("Just say it", "Dilo sin más")) {
             Text(tr(
-                "Say “cucu” (or “gamja”, “guma”, 쿠쿠, 감자, 구마) and then the command, in one breath: “Cucu, our point.” If you only say the wake word, the umpire answers “Listening” and waits a few seconds for the command.\n\n" +
-                    "Team A is “we / us / our”. Team B is “they / them / their”. Without “cucu” nothing ever scores, so you can talk freely.",
-                "Di «cucu» (o «gamja», «guma», 쿠쿠, 감자, 구마) y después el comando, de un tirón: «Cucu, punto nuestro». Si solo dices la palabra, el árbitro responde «Escuchando» y espera unos segundos.\n\n" +
-                    "El Equipo A es «nosotros / nuestro». El Equipo B es «ellos / suyo». Sin «cucu» nunca se apunta nada, así que podéis hablar con libertad.",
+                "No wake word needed: “Team A scored”, “point Team B”, “our point”, “their point”, “undo”, “score”.\n\n" +
+                    "To stay safe from chatter, a point needs a team name or the word point / scored: “we won” or “nice one” never score, and score words like “thirty fifteen” or “deuce” only count after cucu (that's how the umpire itself talks).\n\n" +
+                    "“Cucu” (or “gamja”, “guma”, 쿠쿠, 감자, 구마) still works in front of anything and unlocks free wording: “cucu, we got that one”. You can make it required in Settings.",
+                "Sin palabra de activación: «punto equipo A», «punto equipo B», «punto nuestro», «punto suyo», «deshacer», «marcador».\n\n" +
+                    "Para evitar charlas, un punto necesita el nombre del equipo o la palabra punto: «ganamos» o «qué bueno» nunca puntúan, y palabras como «treinta quince» o «iguales» solo cuentan tras cucu (así habla el propio árbitro).\n\n" +
+                    "«Cucu» (o «gamja», «guma», 쿠쿠, 감자, 구마) sigue funcionando delante de cualquier cosa y permite hablar libre: «cucu, ese lo ganamos». Puedes hacerla obligatoria en Ajustes.",
+            ), fontSize = 16.sp)
+        }
+        Section(tr("Bluetooth clicker (no voice needed)", "Mando Bluetooth (sin voz)")) {
+            Text(tr(
+                "Pair a selfie / camera remote with the phone, open the app and score with presses:\n" +
+                    "• 1 press = point Team A\n• 2 presses = point Team B\n• 3 presses = undo\n• 4 presses or hold = read the score\n\n" +
+                    "The umpire calls the score after every press as usual. Keep the app on screen; the screen stays on while the clicker is connected.",
+                "Empareja un mando de selfie / cámara con el teléfono, abre la app y puntúa con pulsaciones:\n" +
+                    "• 1 pulsación = punto Equipo A\n• 2 pulsaciones = punto Equipo B\n• 3 pulsaciones = deshacer\n• 4 pulsaciones o mantener = marcador\n\n" +
+                    "El árbitro canta el marcador después de cada pulsación. Deja la app en pantalla; con el mando conectado la pantalla no se apaga.",
             ), fontSize = 16.sp)
         }
         app.padelumpire.engine.CommandGuide.sections(es).forEach { (title, lines) ->
@@ -558,4 +580,48 @@ fun HelpScreen(go: (Screen) -> Unit) {
             ), fontSize = 16.sp)
         }
     }
+}
+
+/** Settings for a Bluetooth camera remote, with a live test line: press the clicker and see what the app got. */
+@Composable
+fun ClickerSettings(act: MainActivity) {
+    val st by act.app.settings.flow.collectAsStateWithLifecycle()
+    val ck by act.app.clicker.status.collectAsStateWithLifecycle()
+    ToggleRow(tr("Score with a Bluetooth clicker", "Puntuar con un mando Bluetooth"), st.clickerEnabled,
+        tr("A selfie / camera remote already paired with the phone", "Un mando de selfie / cámara ya emparejado con el teléfono")) { v ->
+        act.app.settings.update { it.copy(clickerEnabled = v) }
+    }
+    if (!st.clickerEnabled) return
+    val (one, two) = if (st.clickerSwap) tr("Team B", "Equipo B") to tr("Team A", "Equipo A") else tr("Team A", "Equipo A") to tr("Team B", "Equipo B")
+    Text(tr("1 press = point $one\n2 presses = point $two\n3 presses = undo\n4 presses or hold 1 second = read the score",
+        "1 pulsación = punto $one\n2 pulsaciones = punto $two\n3 pulsaciones = deshacer\n4 pulsaciones o mantener 1 segundo = marcador"), fontWeight = FontWeight.SemiBold)
+    Text(
+        if (ck.connected.isEmpty()) tr("No clicker connected right now. Pair it in Android Bluetooth settings, then come back.",
+            "Ahora no hay ningún mando conectado. Empareja el mando en los ajustes Bluetooth de Android y vuelve.")
+        else tr("Connected: ", "Conectado: ") + ck.connected.joinToString(", "),
+        color = if (ck.connected.isEmpty()) C.Amber else C.Ok, fontSize = 14.sp,
+    )
+    Text(
+        tr("Test: press the clicker. ", "Prueba: pulsa el mando. ") +
+            (if (ck.lastKey.isNotBlank()) tr("Key: ${ck.lastKey}. ", "Tecla: ${ck.lastKey}. ") else "") +
+            (ck.lastAction?.let { tr("Last action: ", "Última acción: ") + when (it) {
+                app.padelumpire.engine.ClickAction.POINT_A -> tr("point Team A", "punto Equipo A")
+                app.padelumpire.engine.ClickAction.POINT_B -> tr("point Team B", "punto Equipo B")
+                app.padelumpire.engine.ClickAction.UNDO -> tr("undo", "deshacer")
+                app.padelumpire.engine.ClickAction.SCORE -> tr("read the score", "marcador")
+            } } ?: ""),
+        color = C.Dim, fontSize = 13.sp,
+    )
+    ToggleRow(tr("Swap: 1 press = Team B", "Invertir: 1 pulsación = Equipo B"), st.clickerSwap) { v -> act.app.settings.update { it.copy(clickerSwap = v) } }
+    ToggleRow(tr("Tick on every press", "Pitido en cada pulsación"), st.clickerTick, tr("So you can count presses without looking", "Para contar sin mirar")) { v ->
+        act.app.settings.update { it.copy(clickerTick = v) }
+    }
+    Text(tr("Time between presses: ${st.clickerGapMs} ms", "Tiempo entre pulsaciones: ${st.clickerGapMs} ms"), fontSize = 14.sp)
+    androidx.compose.material3.Slider(
+        value = st.clickerGapMs.toFloat(), valueRange = 350f..1000f,
+        onValueChange = { v -> act.app.settings.update { it.copy(clickerGapMs = (v / 50f).toLong() * 50) } },
+    )
+    Text(tr("Shorter = faster scoring, longer = easier double presses. The app must be on screen: while the clicker is connected the screen stays on and shows over the lock screen. The phone's own volume buttons keep working as normal.",
+        "Más corto = más rápido, más largo = más fácil hacer dobles. La app tiene que estar en pantalla: con el mando conectado la pantalla se queda encendida y se ve sobre la pantalla de bloqueo. Los botones de volumen del teléfono siguen funcionando normal."),
+        color = C.Dim, fontSize = 13.sp)
 }

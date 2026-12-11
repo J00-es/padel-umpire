@@ -18,7 +18,7 @@ object AiProtocol {
     val KINDS = listOf(
         "point", "ace", "double_fault", "undo", "set_server", "set_first_server", "ask", "let", "quiet", "speak",
         "stop_listening", "new_match", "confirm", "swap_server", "golden_rule", "advantage_rule", "louder", "softer",
-        "voice_language", "listen_language", "none",
+        "one_more_set", "voice_language", "listen_language", "none",
     )
     private val ASKS = mapOf(
         "score" to Question.SCORE, "sets" to Question.SETS, "games" to Question.GAMES, "server" to Question.SERVER,
@@ -38,7 +38,7 @@ Return {"actions": [...]} with at most $MAX_ACTIONS actions, each {"kind", "team
 - set_server (team): this team serves now. set_first_server (team): this team served first in the match ("start with team B").
 - ask: value score, sets, games, server, time, points, repeat or help.
 - let, quiet (only call games), speak (call every point), stop_listening, new_match, confirm, swap_server,
-  golden_rule, advantage_rule, louder, softer.
+  golden_rule, advantage_rule, louder, softer, one_more_set (play another set / keep playing after the match).
 - voice_language: value "en" or "es", the language the umpire speaks the scores in.
 - listen_language: value "en" or "es", the language the players will speak commands in.
 Use team "none" and value "" when they do not apply.
@@ -115,6 +115,7 @@ return {"actions": [{"kind": "none", "team": "none", "value": ""}]}. Never guess
                 "advantage_rule" -> Command.Do(Action.ADVANTAGE_RULE)
                 "louder" -> Command.Do(Action.LOUDER)
                 "softer" -> Command.Do(Action.SOFTER)
+                "one_more_set" -> Command.Do(Action.ONE_MORE_SET)
                 "voice_language" -> Command.SetLanguage(lang ?: continue, null)
                 "listen_language" -> Command.SetLanguage(null, lang ?: continue)
                 else -> continue

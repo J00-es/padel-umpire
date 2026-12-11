@@ -5,6 +5,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -81,7 +82,7 @@ class UiSmokeTest {
         val c = rule.activity.app.controller
         rule.runOnUiThread { c.newMatch(); repeat(4) { c.tap(app.padelumpire.engine.Team.US) }; repeat(3) { c.tap(app.padelumpire.engine.Team.THEM) }; c.tap(app.padelumpire.engine.Team.US) }
         rule.waitForIdle()
-        rule.onNodeWithText("TEAM B · SERVING").assertExists()
+        rule.onNodeWithTag("serving", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("GAMES").assertExists()
         rule.onNodeWithText("40").assertExists()
         rule.onNodeWithText("15").assertExists()
@@ -103,7 +104,7 @@ class UiSmokeTest {
         shot("7_spanish")
         rule.onNodeWithText("Menú").performClick()
         rule.onNodeWithText("Comandos de voz y cómo se puntúa").performClick()
-        rule.onNodeWithText("Empieza siempre con «cucu»").assertExists()
+        rule.onNodeWithText("Dilo sin más").assertExists()
         shot("8_comandos")
     }
 }

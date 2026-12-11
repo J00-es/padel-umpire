@@ -83,14 +83,15 @@ fun ToggleRow(label: String, checked: Boolean, sub: String? = null, onChange: (B
 }
 
 @Composable
-fun BigButton(text: String, modifier: Modifier = Modifier, color: Color = C.Ball, textColor: Color = Color.Black, onClick: () -> Unit) {
+fun BigButton(text: String, modifier: Modifier = Modifier, color: Color = C.Ball, textColor: Color = Color.Black,
+              fontSize: androidx.compose.ui.unit.TextUnit? = null, onClick: () -> Unit) {
     Button(
         onClick = onClick,
         modifier = modifier.heightIn(min = 56.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = textColor),
         shape = RoundedCornerShape(14.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
-    ) { Text(text, fontSize = if (text.length > 22) 15.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
+    ) { Text(text, fontSize = fontSize ?: if (text.length > 22) 15.sp else 18.sp, maxLines = if (fontSize != null) 1 else Int.MAX_VALUE, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 @Composable

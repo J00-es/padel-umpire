@@ -22,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.padelumpire.UmpireApp
+import app.padelumpire.engine.MatchRecord
+import app.padelumpire.share.ShareCard
 import app.padelumpire.voice.ListeningService
 import app.padelumpire.voice.MicState
 
@@ -60,7 +62,10 @@ class MainActivity : ComponentActivity() {
                 val settings by app.settings.flow.collectAsStateWithLifecycle()
                 val mic by ListeningService.status.collectAsStateWithLifecycle()
                 UiLang.current = settings.language
-                val courtside = settings.courtsideMode && mic.state != MicState.OFF
+                val clicker by app.clicker.status.collectAsStateWithLifecycle()
+                // Keep the screen on while listening, or while a clicker is connected: its keys only reach the app on screen.
+                val courtside = settings.courtsideMode &&
+                    (mic.state != MicState.OFF || (settings.clickerEnabled && clicker.connected.isNotEmpty()))
                 LaunchedEffect(courtside) { applyCourtside(courtside) }
                 BackHandler(enabled = screen != Screen.Score) { screen = Screen.Score }
                 Box(Modifier.fillMaxSize().background(C.Court).safeDrawingPadding()) {
@@ -78,6 +83,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** A Bluetooth clicker's keys go to the scorer before buttons or the system volume see them. */
+    // Overriding the Activity method is public API; lint only trips over the androidx copy in ComponentActivity.
+    @android.annotation.SuppressLint("RestrictedApi")
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean =
+        app.clicker.onKey(event) || super.dispatchKeyEvent(event)
+
+    override fun onResume() {
+        super.onResume()
+        app.clicker.refresh()
     }
 
     private var lastCourtside: Boolean? = null
@@ -121,6 +137,12 @@ class MainActivity : ComponentActivity() {
         ) { then(true); return }
         afterNotifPermission = then
         notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** Opens the share sheet with the score picture of the current match (or [record]). */
+    fun shareScore(record: MatchRecord = app.controller.record) {
+        runCatching { startActivity(ShareCard.intent(this, record, UiLang.current)) }
+            .onFailure { toast(tr("Could not make the picture: ${it.message}", "No se pudo crear la imagen: ${it.message}")) }
     }
 
     fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()

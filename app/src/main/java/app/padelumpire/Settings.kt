@@ -58,14 +58,31 @@ data class AppSettings(
     val transcribeConversation: Boolean = true,
     val duplicateWindowMs: Long = 2500,
     val recognitionLanguage: String = "",
-    /** Commands must start with "cucu". */
-    val requireWakeWord: Boolean = true,
+    /**
+     * Commands must start with "cucu". Off by default: "Team A scored" scores on its own.
+     * (New key: the old "requireWakeWord" defaulted to on and is ignored.)
+     */
+    val needWakeWord: Boolean = false,
     /** Extra spellings of the wake word, comma separated. */
     val extraWakeWords: String = "",
     val liveScoreboard: Boolean = false,
     /** Optional AI helper for free wording after the wake word (needs the player's own Anthropic API key). */
     val aiEnabled: Boolean = false,
     val aiModel: String = app.padelumpire.engine.AiProtocol.DEFAULT_MODEL,
+    /** Bluetooth camera remote / clicker: 1 press = Team A, 2 = Team B, 3 = undo, 4 or hold = score. */
+    val clickerEnabled: Boolean = true,
+    /** How long to wait after the last press before acting on the count. */
+    val clickerGapMs: Long = 550,
+    /** 1 press = Team B, 2 presses = Team A. */
+    val clickerSwap: Boolean = false,
+    /** A short tick for every press, so you can count without looking. */
+    val clickerTick: Boolean = true,
+    /** Umpire loudness in percent of the clip level. Above 100 the sound is boosted (with a limiter). */
+    val umpireLoudness: Int = 200,
+    /** Show the court with the players on the score screen. */
+    val showCourt: Boolean = true,
+    /** Player names for the next match (left / right for each team). */
+    val lineup: app.padelumpire.engine.Lineup = app.padelumpire.engine.Lineup(),
     val googleWebClientId: String = "",
     val players: List<Player> = emptyList(),
 ) {

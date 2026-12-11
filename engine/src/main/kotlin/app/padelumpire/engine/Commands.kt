@@ -28,7 +28,7 @@ sealed interface Command {
 
 enum class Question { SCORE, SETS, GAMES, SERVER, TIME, POINTS, REPEAT, HELP }
 enum class Action {
-    LET, QUIET, SPEAK, STOP_LISTENING, NEW_MATCH, CONFIRM, SWAP_SERVER, GOLDEN_RULE, ADVANTAGE_RULE, LOUDER, SOFTER,
+    LET, QUIET, SPEAK, STOP_LISTENING, NEW_MATCH, CONFIRM, SWAP_SERVER, GOLDEN_RULE, ADVANTAGE_RULE, LOUDER, SOFTER, ONE_MORE_SET,
 }
 
 /** What one utterance turned out to be. */
@@ -73,7 +73,8 @@ class CommandParser(
     private fun addNamePhrases(name: String, into: MutableSet<String>, words: MutableSet<String>) {
         val n = normalize(name)
         if (n.isBlank() || name.trim().lowercase() in TeamNames.DEFAULT_US || name.trim().lowercase() in TeamNames.DEFAULT_THEM) return
-        into += listOf(n, "point $n", "$n point", "$n wins", "$n win", "point for $n", "punto $n", "punto para $n", "punto de $n")
+        into += listOf(n, "point $n", "$n point", "$n wins", "$n win", "point for $n", "punto $n", "punto para $n", "punto de $n",
+            "$n scored", "$n scores", "$n won", "$n got it", "$n won the point", "$n scored again", "marca $n", "$n marca")
         if (' ' !in n) words += n
     }
 
@@ -84,10 +85,28 @@ class CommandParser(
         val rest = stripWake(n)
         if (rest == null) {
             if (requireWake && !armed) return Heard.Chatter
-            return command(n, loose = armed)?.let { Heard.Cmd(it) } ?: if (armed) Heard.NotUnderstood(n) else Heard.Chatter
+            if (armed) return command(n, loose = true)?.let { Heard.Cmd(it) } ?: Heard.NotUnderstood(n)
+            // No wake word: only plain, explicit commands. Score words ("thirty fifteen", "deuce", "game")
+            // are how the umpire itself talks, so they never score here, and a point must name a team or say "point" / "scored".
+            return when (val c = command(n, loose = false)) {
+                null, is Command.ScoreCall, is Command.ServePoint -> Heard.Chatter
+                is Command.Point -> if (explicitPoint(n)) Heard.Cmd(c) else Heard.Chatter
+                else -> Heard.Cmd(c)
+            }
         }
         if (rest.isEmpty()) return Heard.WakeOnly
         return command(rest, loose = true)?.let { Heard.Cmd(it) } ?: Heard.NotUnderstood(rest)
+    }
+
+    private val teamNames: List<String> = (listOf("team a", "team b", "equipo a", "equipo b", "team", "equipo", "pareja", "teammate") +
+        listOf(names.us, names.them).map { normalize(it) }.filter { it.isNotBlank() })
+
+    /** Without the wake word a point needs a team name or a scoring word, never just "us", "won" or "ellos". */
+    private fun explicitPoint(n: String): Boolean {
+        val words = n.split(' ')
+        if (words.any { it in POINT_WORDS }) return true
+        val padded = " $n "
+        return teamNames.any { padded.contains(" $it ") }
     }
 
     /** Looks at the recognizer's top alternatives and keeps the most useful reading. */
@@ -364,6 +383,10 @@ class CommandParser(
             "our scores", "we got the point", "we got the score", "we got that", "we got one", "we won the point", "we won it",
             "we take the point", "score for us", "one for us", "team a", "point team a", "team a point",
             "point for team a", "point to team a", "team a wins", "team a scored", "team a scores", "point a",
+            "team a won", "team a won it", "team a wins the point", "team a won the point", "team a got it", "team a gets it",
+            "team a takes it", "team a scored again", "team a scored the point", "team a scored that one", "team a got the point",
+            "team a has scored", "team a gets the point", "another one team a", "team a again", "team a one more",
+            "marca team a", "team a marca", "team a ha marcado", "punto otra vez team a", "otro punto team a", "otro para team a",
             // Español
             "punto nuestro", "nuestro punto", "nuestro", "nosotros", "punto nosotros", "punto para nosotros", "ganamos",
             "ganado", "para nosotros", "el punto es nuestro", "punto a favor", "mio", "punto mio", "hemos ganado", "marcamos",
@@ -376,12 +399,17 @@ class CommandParser(
             "they got one", "they won the point", "they won it", "they take the point", "we lost the point", "we lost it",
             "we missed", "score for them", "one for them", "team b", "point team b", "team b point", "point for team b",
             "point to team b", "team b wins", "team b scored", "team b scores", "point b",
+            "team b won", "team b won it", "team b wins the point", "team b won the point", "team b got it", "team b gets it",
+            "team b takes it", "team b scored again", "team b scored the point", "team b scored that one", "team b got the point",
+            "team b has scored", "team b gets the point", "another one team b", "team b again", "team b one more",
+            "marca team b", "team b marca", "team b ha marcado", "punto otra vez team b", "otro punto team b", "otro para team b",
             // Español
             "punto suyo", "su punto", "suyo", "ellos", "punto ellos", "punto para ellos", "punto de ellos", "perdimos",
             "perdido", "para ellos", "ganan ellos", "el punto es suyo", "punto en contra", "tuyo", "punto tuyo", "hemos perdido",
             "han ganado", "marcan ellos", "tanto suyo", "perdimos el punto", "se lo llevan", "fallamos", "punto team b",
             "punto para team b", "gana team b",
         ).map { normalize(it) }.toSet()
+        private val POINT_WORDS = setOf("point", "scored", "scores", "score", "punto", "tanto", "marcamos", "marcan", "marcaron", "anotamos", "anotan")
         private val US_WORDS = setOf("us", "our", "ours", "we", "nosotros", "nuestro", "nuestra", "nuestros")
         private val THEM_WORDS = setOf("them", "their", "theirs", "they", "ellos", "suyo", "suya", "suyos")
 
@@ -458,6 +486,10 @@ class CommandParser(
                 "más volumen", "más fuerte")
             add(Command.Do(Action.SOFTER), "softer", "volume down", "quieter", "speak softer", "turn it down", "más bajo", "baja el volumen",
                 "menos volumen")
+            add(Command.Do(Action.ONE_MORE_SET), "one more set", "another set", "play another set", "lets play another set",
+                "add a set", "add another set", "extra set", "one more", "keep playing", "we keep playing", "lets keep playing",
+                "otro set", "un set más", "uno más", "un set mas", "jugamos otro set", "seguimos jugando", "seguimos", "otro más",
+                "añade un set", "un set extra")
             add(Command.ServePoint(true, "ace"), "ace", "service winner", "saque directo", "punto de saque")
             add(Command.ServePoint(false, "double fault"), "double fault", "double", "doble falta", "doble")
         }

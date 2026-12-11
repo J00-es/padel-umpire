@@ -96,6 +96,8 @@ interface Phrasebook {
     val confirmNewMatch: String
     val louder: String
     val softer: String
+    val oneMoreSet: String
+    val openPlay: String
     fun pointsWon(a: String, na: Int, b: String, nb: Int): String
 }
 
@@ -147,7 +149,7 @@ object English : Phrasebook {
     override val nothingToUndo = "Nothing to undo."
     override val matchOverNoPoint = "The match is over. Say undo, or start a new match."
     override fun serve(t: Team, c: String?) = "${c ?: us(t)} to serve."
-    override fun setNumber(n: Int) = "${listOf("First", "Second", "Third", "Fourth", "Fifth").getOrElse(n - 1) { "Set $n" }} set."
+    override fun setNumber(n: Int) = "${listOf("First", "Second", "Third", "Fourth", "Fifth", "Sixth", "Seventh").getOrElse(n - 1) { "Set $n" }} set."
     override val let = "Let. Replay the point."
     override val sayAgain = "Sorry, say that again."
     override val noMatch = "That doesn't match the score."
@@ -160,6 +162,8 @@ object English : Phrasebook {
     override val confirmNewMatch = "Start a new match? Say cucu, confirm."
     override val louder = "Louder."
     override val softer = "Softer."
+    override val oneMoreSet = "One more set."
+    override val openPlay = "Open play. Keep going as long as you like."
     override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "Points won. $a, $na. $b, $nb."
 }
 
@@ -215,7 +219,7 @@ object Spanish : Phrasebook {
     override val nothingToUndo = "No hay nada que deshacer."
     override val matchOverNoPoint = "El partido ha terminado. Di deshacer, o empieza un partido nuevo."
     override fun serve(t: Team, c: String?) = "Saca ${c ?: eq(t)}."
-    override fun setNumber(n: Int) = "${listOf("Primer", "Segundo", "Tercer", "Cuarto", "Quinto").getOrElse(n - 1) { "Set $n," }} set."
+    override fun setNumber(n: Int) = "${listOf("Primer", "Segundo", "Tercer", "Cuarto", "Quinto", "Sexto", "Séptimo").getOrElse(n - 1) { "Set $n," }} set."
     override val let = "Let. Se repite el punto."
     override val sayAgain = "Perdón, repite."
     override val noMatch = "Eso no cuadra con el marcador."
@@ -228,6 +232,8 @@ object Spanish : Phrasebook {
     override val confirmNewMatch = "¿Empezar un partido nuevo? Di cucu, confirmar."
     override val louder = "Más alto."
     override val softer = "Más bajo."
+    override val oneMoreSet = "Un set más."
+    override val openPlay = "Juego libre. Seguid todo lo que queráis."
     override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "Puntos ganados. $a, $na. $b, $nb."
 }
 
@@ -373,6 +379,12 @@ object Calls {
     }
     fun rulesChanged(config: MatchConfig, lang: Lang) = Announcement(listOf(rules(config, lang)))
     fun confirmNewMatch(lang: Lang) = simple("confirm_new", book(lang).confirmNewMatch)
+    /** "One more set": then where the match stands now. */
+    fun oneMoreSet(state: MatchState, s: CallSettings): Announcement {
+        val head = if (state.config.open) simple("open_play", book(s.lang).openPlay) else simple("one_more_set", book(s.lang).oneMoreSet)
+        return Announcement(head.segs + whatSet(state, s).segs)
+    }
+
     fun volume(up: Boolean, lang: Lang) = if (up) simple("louder", book(lang).louder) else simple("softer", book(lang).softer)
     fun pointsWon(us: Int, them: Int, s: CallSettings) = Announcement(listOf(Seg(null,
         book(s.lang).pointsWon(s.names.label(Team.US, s.lang), us, s.names.label(Team.THEM, s.lang), them))))
@@ -403,7 +415,7 @@ object Calls {
     fun whatSet(state: MatchState, s: CallSettings): Announcement {
         if (state.isOver) return fullScore(state, s)
         val n = state.setNumber
-        val out = mutableListOf(Seg(if (n == 1) "sets_first" else if (n <= 5) "set_no_$n" else null, book(s.lang).setNumber(n)))
+        val out = mutableListOf(Seg(if (n == 1) "sets_first" else if (n <= 7) "set_no_$n" else null, book(s.lang).setNumber(n)))
         if (n > 1) setsStatus(state, s)?.let { out += it }
         return Announcement(out)
     }
@@ -452,12 +464,13 @@ object Calls {
                 m["set_${key(t)}_${wg}_$lg"] = b.setWon(t, wg, lg, null)
             }
             m["set_${key(t)}_tb"] = b.setWonTb(t, null)
-            for (hi in 1..2) for (lo in 0 until hi) m["sets_lead_${key(t)}_${hi}_$lo"] = b.setsLead(t, hi, lo, null)
-            for ((ws, ls) in listOf(1 to 0, 2 to 0, 2 to 1, 3 to 0, 3 to 1, 3 to 2)) m["match_${key(t)}_${ws}_$ls"] = b.match(t, ws, ls, null)
+            for (hi in 1..4) for (lo in 0 until hi) m["sets_lead_${key(t)}_${hi}_$lo"] = b.setsLead(t, hi, lo, null)
+            for ((ws, ls) in listOf(1 to 0, 2 to 0, 2 to 1, 3 to 0, 3 to 1, 3 to 2, 4 to 0, 4 to 1, 4 to 2, 4 to 3)) m["match_${key(t)}_${ws}_$ls"] = b.match(t, ws, ls, null)
         }
         m["sets_first"] = b.setsFirst
         m["sets_all_1"] = b.setsAll(1)
         m["sets_all_2"] = b.setsAll(2)
+        m["sets_all_3"] = b.setsAll(3)
         m["change_ends"] = b.changeEnds
         m["correction"] = b.correction
         m["new_match"] = b.newMatch
@@ -468,7 +481,7 @@ object Calls {
         m["preview"] = b.preview
         m["serve_us"] = b.serve(Team.US, null)
         m["serve_them"] = b.serve(Team.THEM, null)
-        for (n in 2..5) m["set_no_$n"] = b.setNumber(n)
+        for (n in 2..7) m["set_no_$n"] = b.setNumber(n)
         m["let"] = b.let
         m["say_again"] = b.sayAgain
         m["no_match"] = b.noMatch
@@ -480,6 +493,8 @@ object Calls {
         m["confirm_new"] = b.confirmNewMatch
         m["louder"] = b.louder
         m["softer"] = b.softer
+        m["one_more_set"] = b.oneMoreSet
+        m["open_play"] = b.openPlay
         return m
     }
 }

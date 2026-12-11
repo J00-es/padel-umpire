@@ -38,6 +38,8 @@ data class MatchRecord(
     val config: MatchConfig = MatchConfig(),
     val names: TeamNames = TeamNames(),
     val players: List<Player> = emptyList(),
+    /** Player names on court and who serves first in each team. */
+    val lineup: Lineup = Lineup(),
     val rallies: List<Rally> = emptyList(),
     val transcript: List<TranscriptEntry> = emptyList(),
     val undoCount: Int = 0,
@@ -91,6 +93,20 @@ class MatchSession(record: MatchRecord) {
         return true
     }
 
+    /**
+     * "One more set": a finished match carries on into another set, and a match in progress
+     * needs one more set to win. Open play is already endless, so it changes nothing there.
+     */
+    fun addSet(): Boolean {
+        val c = record.config
+        if (c.open) return false
+        if (!state.isOver && c.setsToWin >= MatchConfig.MAX_SETS_TO_WIN) { updateConfig(c.copy(setsToWin = MatchConfig.OPEN)); return true }
+        // A finished match: the leader's set count must no longer be enough.
+        val need = if (state.isOver) maxOf(state.setsUs, state.setsThem) + 1 else c.setsToWin + 1
+        updateConfig(c.copy(setsToWin = if (need > MatchConfig.MAX_SETS_TO_WIN) MatchConfig.OPEN else need))
+        return true
+    }
+
     /** Changes the rules and replays every rally under them. */
     fun updateConfig(config: MatchConfig) {
         record = record.copy(config = config)
@@ -102,6 +118,10 @@ class MatchSession(record: MatchRecord) {
 
     fun updatePlayers(players: List<Player>) { record = record.copy(players = players) }
     fun updateNames(names: TeamNames) { record = record.copy(names = names) }
+    fun updateLineup(l: Lineup) { record = record.copy(lineup = l) }
+
+    /** Who serves and receives now, by name position. Null once the match is over. */
+    fun serveView(): ServeView? = Rotation.serve(record.config, record.rallies, record.lineup)
 }
 
 /** Local JSON storage. Every change is written atomically so a restart never loses the score. */

@@ -14,6 +14,7 @@ class UmpireApp : Application() {
     lateinit var controller: MatchController
     lateinit var aiHelper: app.padelumpire.ai.AiHelper
     val liveServer by lazy { LiveScoreServer(this) }
+    lateinit var clicker: app.padelumpire.input.Clicker
 
     override fun onCreate() {
         super.onCreate()
@@ -26,13 +27,18 @@ class UmpireApp : Application() {
         controller = MatchController(store, settings, announcer, notifier, ai = aiHelper)
         controller.onStopListening = { app.padelumpire.voice.ListeningService.stop(this) }
         controller.onVolume = { up ->
-            getSystemService(android.media.AudioManager::class.java).adjustStreamVolume(
-                android.media.AudioManager.STREAM_MUSIC,
-                if (up) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, 0,
-            )
-            if (up) getSystemService(android.media.AudioManager::class.java).adjustStreamVolume(
-                android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, 0)
+            val am = getSystemService(android.media.AudioManager::class.java)
+            val music = android.media.AudioManager.STREAM_MUSIC
+            val atMax = am.getStreamVolume(music) >= am.getStreamMaxVolume(music)
+            if (up && atMax || !up && settings.value.umpireLoudness > 100) {
+                // Phone already at full volume (or coming down from a boost): change the umpire's own boost.
+                val step = if (up) 50 else -50
+                settings.update { it.copy(umpireLoudness = (it.umpireLoudness + step).coerceIn(app.padelumpire.audio.Announcer.MIN_LOUDNESS, app.padelumpire.audio.Announcer.MAX_LOUDNESS)) }
+            } else repeat(2) {
+                am.adjustStreamVolume(music, if (up) android.media.AudioManager.ADJUST_RAISE else android.media.AudioManager.ADJUST_LOWER, 0)
+            }
         }
+        clicker = app.padelumpire.input.Clicker(this, settings, { controller }).also { it.start() }
         if (settings.value.liveScoreboard) liveServer.start()
     }
 }

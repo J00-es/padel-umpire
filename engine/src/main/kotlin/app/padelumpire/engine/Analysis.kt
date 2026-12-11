@@ -244,8 +244,9 @@ object MatchAnalyzer {
         appendLine(L.t("Teams: ", "Equipos: ") + "${r.names.label(Team.US, L)} vs ${r.names.label(Team.THEM, L)}")
         if (r.players.isNotEmpty()) appendLine(L.t("Players: ", "Jugadores: ") +
             r.players.joinToString { "${it.name}${it.team?.let { t -> " (${r.names.label(t, L)})" } ?: ""}" })
-        val best = r.config.setsToWin * 2 - 1
-        appendLine(L.t("Rules: best of $best, ", "Reglas: al mejor de $best, ") +
+        val best = r.config.bestOf
+        appendLine((if (best == null) L.t("Rules: open play (as many sets as you like), ", "Reglas: juego libre (los sets que queráis), ")
+            else L.t("Rules: best of $best, ", "Reglas: al mejor de $best, ")) +
             (if (r.config.deuceRule == DeuceRule.ADVANTAGE) L.t("advantage", "con ventajas") else L.t("golden point", "punto de oro")) +
             L.t(", tiebreak at ", ", tie-break a ") + "${r.config.gamesPerSet}-${r.config.gamesPerSet}")
         a.durationMinutes?.let { appendLine(L.t("Duration: $it min", "Duración: $it min")) }

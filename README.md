@@ -14,7 +14,11 @@ To build it yourself: `./gradlew :app:assembleDebug` (needs JDK 17+ and the Andr
 
 ## How you score
 
-Every command starts with a wake word: **“cucu”**, **“gamja”** or **“guma”** (also 쿠쿠, 꾸꾸, 감자, 구마). Without one nothing ever scores, so you can talk freely.
+**Just say it: “Team A scored”, “point Team B”, “undo”, “score”.** No wake word needed (new default).
+
+To stay safe from chatter without a wake word, a point needs a team name or the word point / scored: “we won”, “ellos” or “nice one” never score. Score words such as “thirty fifteen”, “deuce” or “game Team A” (the way the umpire itself talks), and “ace” / “double fault”, only count after a wake word.
+
+The wake word **“cucu”**, **“gamja”** or **“guma”** (also 쿠쿠, 꾸꾸, 감자, 구마) still works in front of anything and unlocks the free wording below. If chatter on your court ever scores, Settings › Voice commands › **Commands must start with cucu** brings back the strict mode.
 The two sides are **Team A** (“we / us / our”, the phone owner's team) and **Team B** (“they / them / their”).
 
 | You say | What happens |
@@ -37,8 +41,30 @@ The full script, in English and Spanish, is in [COMMANDS.md](COMMANDS.md) and in
 * Wake word not reacting? Settings › Voice commands › **Teach my wake word**: say it once and the app saves however your phone writes it. Many spellings are built in (cuckoo, cu cu, coco, kuku, gam ja, gooma, the Korean ones…), and a near miss one letter away (“cucoo”, “gamjah”) also wakes it, unless it is an ordinary word such as “cocoa” or “gamma”.
 * The mic pauses while the umpire speaks, so its own calls are never heard as commands.
 * If the same command arrives twice within 2.5 seconds (a duplicate result, an echo, or you repeating yourself), it counts once.
-* The two big **+ TEAM A / + TEAM B** buttons, **Undo** and **Score** always work as a backup.
-* Custom team names (for example Blue and Red) also work: “Cucu, point Blue”.
+* **Tap a team's big score number** to give them the point: each half of the scoreboard is one big button (portrait and sideways). Two taps closer than a third of a second count once.
+* The **+ TEAM A / + TEAM B** buttons, **Undo** and **Score** always work as a backup.
+* Custom team names (for example Blue and Red) also work: “Blue scored”, “point Red”.
+
+### Bluetooth clicker (no voice)
+
+Pair a selfie / camera remote with the phone in Android's Bluetooth settings, open the app, and score with presses:
+
+| Presses | What happens |
+|---|---|
+| 1 | Point Team A |
+| 2 | Point Team B |
+| 3 | Undo |
+| 4, or hold for a second | Read the score aloud |
+
+A short tick sounds for each press so you can count without looking, and the umpire calls the score as usual. Remotes that send two keys per press (volume up plus enter) count once. Only keys from the remote are used: the phone's own volume buttons work as normal. Settings › **Bluetooth clicker** has a live test line (press and see what arrived), a swap option (1 press = Team B) and the gap between presses. Key presses only reach the app while it is on screen, so while a clicker is connected the screen stays on and shows over the lock screen.
+
+### Players on the court
+
+Under **New match** (or by tapping a player on the score screen) enter the four players: left (revés) and right (drive) for each team. The score screen shows a court from above, Team A on the left: the server has a ball and walks to the half they serve from, the receiver is ringed, and a dashed line shows the serve. The app rotates servers inside each team; tap a player to rename them, mark “this player is serving now”, or swap sides with their partner. Menu › Hide the court turns it off.
+
+### Share the score
+
+**Share** (on the score screen, at match end, and in the menu) makes a picture of the score in the Cucu desk look: cream paper, Instrument Serif headline, every set, the current game, players, points won, service games held, longest run and minutes. The picture is made on the phone and handed to the Android share sheet (WhatsApp, Instagram, Photos…). Nothing is uploaded by the app.
 
 ### Serving
 
@@ -56,7 +82,7 @@ Turn the phone to landscape and the whole screen becomes a scoreboard readable f
 
 No. Watch the **big number**: that’s the current game (0, 15, 30, 40, then the game). Points win games, games win sets (first to 6, two clear, tiebreak at 6–6), and sets win the match (best of three). The umpire announces games and sets when they change, and the smaller numbers show them.
 
-Defaults: best of three, **classic advantage**, 7-point tiebreak at 6–6 (win by two). Under **New match** you can switch to golden point, one set or best of five, use a 10-point match tiebreak instead of a deciding set, and choose who serves first.
+Defaults: best of three, **classic advantage**, 7-point tiebreak at 6–6 (win by two). Under **New match** you can switch to golden point, one set, **best of 5 or 7**, or **open play** (keep playing sets until you start a new match), use a 10-point match tiebreak instead of a deciding set, and choose who serves first. Mid-match: Menu › **Number of sets**, or **One more set** (also “cucu, one more set” / “otro set”), which also reopens a finished match for another set.
 
 ## The announcer
 
@@ -111,12 +137,20 @@ Off by default. Settings › **AI helper**: turn it on and paste your own Anthro
 * The key is stored only on the phone, apart from the other settings. **Test the AI helper** checks it without changing the match.
 * Without a connection or a key the umpire just says “Sorry, say that again” as before.
 
+## Volume
+
+The umpire's clips were re-rendered about 7 dB louder (compressed speech, same peak level). On top of that, Menu › **Umpire volume** (also in Settings) has:
+
+* **Umpire loudness**, 25% to 400%. Above 100% the voice is boosted through Android's loudness enhancer, which limits peaks, so it gets louder without crackling. Default 200% (+6 dB).
+* **Phone media volume**, the phone's own slider, and **Max it out** (phone at full, umpire at 300%, then reads the score so you can hear it).
+* “Cucu, louder” raises the phone volume, and once that is at the top it raises the umpire's boost.
+
 ## Two-minute courtside test
 
 1. Connect your Bluetooth speaker if you’re using one. Open the app and tap **Start listening**. The chip should turn green and read “Listening”.
-2. Say **“Cucu, our point”**. You should hear “Fifteen, love.” and see 15–0. If alerts are on, the watch buzzes. Look at the “Heard:” line: if “cucu” was written differently, add that spelling in Settings.
+2. Say **“Team A scored”**. You should hear “Fifteen, love.” and see 15–0. If alerts are on, the watch buzzes. Look at the “Heard:” line: if “cucu” was written differently, add that spelling in Settings.
 3. Say **“Cucu, our point”** again right away. It is ignored as a duplicate. After a few seconds, say **“Cucu, they scored”**. You should hear “Fifteen all.”
-4. Say “our point, that was a great shot” without cucu. The score doesn’t change.
+4. Say “we won that one, great shot” and “thirty fifteen” without cucu. The score doesn’t change.
 5. Say **“Cucu, thirty fifteen”**. Team A gets the point. Then say **“Cucu, 50”**: “That doesn't match the score.”
 6. Say **“Cucu, score”**, then **“Cucu, who serves?”**. You get answers and no watch buzz.
 7. Say **“Cucu, undo”**. You hear “Correction. Fifteen all …”
@@ -127,6 +161,7 @@ Off by default. Settings › **AI helper**: turn it on and paste your own Anthro
 
 ## What was tested (in this build environment)
 
+* **This build**: 83 engine tests and 24 Robolectric tests pass. New: the clicker decoder (1/2/3/4 presses, two keys per press, auto-repeat, long hold, swap); best of 7 and open play; one more set reopening a finished match; serve rotation inside each team, “this player serves now” and swapping sides; old saved matches without players still loading; no-wake-word mode (plain team commands score, chatter, “we won”, score words, “ace” and umpire phrases do not, cucu still unlocks everything); clicker key events through the real Activity, ignored when they come from the phone itself; the court with names, server and receiver; the share picture in English (live) and Spanish (finished) and the share intent through the file provider; volume and clicker settings; number-of-sets dialog; player names from New match.
 * **58 engine tests** (pure Kotlin, no Android): 40–40 under advantage (deuce, AD, back to deuce) and golden point; 6–6 tiebreak to 7–5 and to 9–7 (win by two), with tiebreak serve order; match end at 2–1, with points refused afterwards; undo across a set boundary and across match end; restart recovery with undo history; damaged-save fallback; duplicate voice results counting once; consecutive alert payloads distinct and exact; every clip used in 60 random matches per language existing with matching text. New: the wake word is required and its recognizer spellings work; about 60 ways of awarding a point in English and Spanish; mixed or negated wording is refused; ordinary talk and every umpire phrase in both languages never score; spoken scores (one rally only, server-first order, deuce, advantage, ambiguity, tiebreak numbers, game/set/match calls, “50” rejected); every example in the in-app command guide is understood; Spanish calls and alerts; server announcements; set-server and rule changes keeping every rally. New: cucu/gamja/guma and the Korean wake words, near misses, Hangul kept by the normaliser; “start with team B” and other first-server wording; separate voice and listening languages from one sentence; the AI helper's answer parser (one point at most, junk ignored).
 * **19 Robolectric tests** (Android framework on the JVM): the real `NotificationManager` gets a different notification ID for each consecutive point; score, server and set questions post nothing; undo, new match, reset and match end each alert; alerts off posts nothing; duplicates through the controller; restart across a set boundary; “cucu” alone then a command; spoken scores end to end; server, rules, quiet mode, new match with confirmation and stop listening by voice; a full Spanish sequence; “start with team B” and English commands with Spanish calls by voice; the AI helper used only when turned on, a “none” answer or a failure changing nothing, and the request shape; a plugged-in USB receiver chosen over the phone and wired mics; and UI tests for the portrait screens, the landscape scoreboard and the Spanish screens.
 * Android lint: 0 errors. A sample of clips from all four voices was transcribed with an offline Whisper model. English and Spanish sentences came back correct; a few very short Spanish clips (such as “Diez, cero.”) were transcribed poorly by that model, so listen to those on the phone.
@@ -139,6 +174,10 @@ Off by default. Settings › **AI helper**: turn it on and paste your own Anthro
 * **Bluetooth speaker output** and audio ducking.
 * **Fitbit delivery**: the phone side is tested. Whether the watch shows every alert depends on the Fitbit app and the watch.
 * **Google sign-in**: the code is built in, but it needs your OAuth client ID and wasn’t exercised against Google here.
+
+## Fonts
+
+The share picture uses DM Sans and Instrument Serif, both under the SIL Open Font License 1.1 (see `licenses/`).
 
 ## Not built, and why
 

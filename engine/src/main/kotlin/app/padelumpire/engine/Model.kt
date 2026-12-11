@@ -30,8 +30,20 @@ data class MatchConfig(
     val matchTiebreakPoints: Int = 10,
     val firstServer: Team = Team.US,
 ) {
+    /** Open play: no set count, keep going until you start a new match. */
+    val open: Boolean get() = setsToWin >= OPEN
+
+    /** "best of 3" style number, or null for open play. */
+    val bestOf: Int? get() = if (open) null else setsToWin * 2 - 1
+
+    companion object {
+        const val OPEN = 99
+        /** The longest best-of the app offers: best of seven. */
+        const val MAX_SETS_TO_WIN = 4
+    }
+
     init {
-        require(setsToWin in 1..3) { "setsToWin must be 1..3" }
+        require(setsToWin in 1..OPEN) { "setsToWin must be 1..$OPEN" }
         require(gamesPerSet in 1..9)
         require(tiebreakPoints in 3..15)
     }

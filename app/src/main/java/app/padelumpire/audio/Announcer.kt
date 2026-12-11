@@ -153,6 +153,7 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
                     }
                     if (android.os.Build.VERSION.SDK_INT >= 28) phoneSpeaker()?.let { setPreferredDevice(it) }
                     prepare()
+                    applyLoudness(this)
                 }
             }.onFailure { Log.w(TAG, "clip failed", it) }.getOrNull()
         }
@@ -162,6 +163,20 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
         chain.last().setOnCompletionListener { main.post { if (gen == generation) { releasePlayers(); done() } } }
         chain.forEach { mp -> mp.setOnErrorListener { _, _, _ -> main.post { if (gen == generation) { releasePlayers(); done() } }; true } }
         chain.first().start()
+    }
+
+    private val enhancers = mutableListOf<android.media.audiofx.LoudnessEnhancer>()
+
+    /** Below 100% the clip plays quieter; above, a loudness enhancer boosts it (it limits peaks, so no clipping). */
+    private fun applyLoudness(mp: MediaPlayer) {
+        val pct = settings.value.umpireLoudness.coerceIn(MIN_LOUDNESS, MAX_LOUDNESS)
+        if (pct <= 100) { mp.setVolume(pct / 100f, pct / 100f); return }
+        runCatching {
+            val e = android.media.audiofx.LoudnessEnhancer(mp.audioSessionId)
+            e.setTargetGain(gainMb(pct))
+            e.enabled = true
+            enhancers += e
+        }.onFailure { Log.w(TAG, "loudness enhancer unavailable", it) }
     }
 
     /** With a DJI receiver or USB mic plugged in, keep the umpire's clips on the phone speaker. */
@@ -184,7 +199,8 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) { if (utteranceId == id) main.post { if (gen == generation) done() } }
         })
-        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        val vol = (settings.value.umpireLoudness.coerceIn(MIN_LOUDNESS, MAX_LOUDNESS) / 100f).coerceAtMost(1f)
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, vol) }, id)
     }
 
     private fun finish(gen: Int) {
@@ -203,6 +219,8 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
     private fun releasePlayers() {
         players.forEach { runCatching { it.stop() }; it.release() }
         players.clear()
+        enhancers.forEach { runCatching { it.release() } }
+        enhancers.clear()
     }
 
     private fun requestFocus() {
@@ -218,5 +236,11 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
         focus = null
     }
 
-    companion object { private const val TAG = "Announcer" }
+    companion object {
+        private const val TAG = "Announcer"
+        const val MIN_LOUDNESS = 25
+        const val MAX_LOUDNESS = 400
+        /** 200% = +6 dB, 400% = +12 dB. */
+        fun gainMb(pct: Int): Int = if (pct <= 100) 0 else (2000 * kotlin.math.log10(pct / 100.0)).toInt()
+    }
 }

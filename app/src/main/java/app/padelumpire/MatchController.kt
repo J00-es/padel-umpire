@@ -78,7 +78,7 @@ class MatchController(
     private val lang: Lang get() = settings.value.voiceLang
     private val calls get() = settings.value.calls
 
-    private fun buildParser() = CommandParser(settings.value.names, settings.value.requireWakeWord, settings.value.wakeWords)
+    private fun buildParser() = CommandParser(settings.value.names, settings.value.needWakeWord, settings.value.wakeWords)
 
     private fun snapshot(call: String, heard: String? = null, isCmd: Boolean = false): UiState {
         if (heard != null) { lastHeard = heard; lastHeardCmd = isCmd }
@@ -108,7 +108,8 @@ class MatchController(
     fun newMatch(players: List<Player> = settings.value.players) {
         archive()
         val s = settings.value
-        session = MatchSession(MatchRecord(startedAt = clock(), config = s.matchConfig(), names = s.names, players = players))
+        session = MatchSession(MatchRecord(startedAt = clock(), config = s.matchConfig(), names = s.names, players = players,
+            lineup = s.lineup))
         settingsChanged()
         confirmNewMatchUntil = 0
         val a = Calls.newMatch(session.state.config, calls)
@@ -166,6 +167,37 @@ class MatchController(
         val a = Announcement(Calls.rulesChanged(session.record.config, lang).segs + Calls.fullScore(session.state, calls).segs)
         if (session.state != before) commit(ScoreEvent.RulesChanged(session.state), a) else answer(a)
     }
+
+    /** "One more set": a finished match carries on, or the match in progress needs one more set. */
+    fun oneMoreSet() {
+        gate.noteManualAction(clock())
+        if (session.addSet()) {
+            val c = session.record.config
+            session.log(EntryKind.SYSTEM, if (c.open) "Open play: keep playing sets" else "One more set: best of ${c.bestOf}", clock())
+            commit(ScoreEvent.RulesChanged(session.state), Calls.oneMoreSet(session.state, calls))
+        } else answer(Calls.oneMoreSet(session.state, calls))
+    }
+
+    /** Sets the number of sets for the match in progress (best of 1/3/5/7, or open play) and replays it. */
+    fun setSetsToWin(n: Int) {
+        val c = session.record.config
+        if (c.setsToWin == n) return
+        session.updateConfig(c.copy(setsToWin = n))
+        settings.update { it.copy(setsToWin = n) }
+        session.log(EntryKind.SYSTEM, "Sets changed: ${if (n >= app.padelumpire.engine.MatchConfig.OPEN) "open play" else "best of ${n * 2 - 1}"}", clock())
+        persist()
+        _ui.value = snapshot(_ui.value.lastCall)
+    }
+
+    /** Player names on court for this match; also remembered for the next match. */
+    fun setLineup(l: app.padelumpire.engine.Lineup) {
+        session.updateLineup(l)
+        settings.update { it.copy(lineup = l) }
+        persist()
+        _ui.value = snapshot(_ui.value.lastCall)
+    }
+
+    fun serveView() = session.serveView()
 
     fun updateTeamNamesForCurrentMatch() {
         session.updateNames(settings.value.names)
@@ -335,6 +367,7 @@ class MatchController(
             Action.ADVANTAGE_RULE -> setDeuceRule(DeuceRule.ADVANTAGE)
             Action.LOUDER -> { onVolume?.invoke(true); answer(Calls.volume(true, lang)) }
             Action.SOFTER -> { onVolume?.invoke(false); answer(Calls.volume(false, lang)) }
+            Action.ONE_MORE_SET -> oneMoreSet()
         }
     }
 

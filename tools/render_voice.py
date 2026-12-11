@@ -10,6 +10,7 @@ VOICES = {
     "en": ("en-gb", [("bm_george", "george", 0.9), ("bf_emma", "emma", 0.92)]),
     "es": ("es", [("em_alex", "alex", 0.92), ("ef_dora", "dora", 0.92)]),
 }
+LOUD = "acompressor=threshold=0.03:ratio=8:attack=1:release=50,alimiter=limit=0.4:attack=1:release=20:level=false"
 tools, out = sys.argv[1], sys.argv[2]
 langs = sys.argv[3:] or list(VOICES)
 k = Kokoro("model/model.onnx", "model/voices.npz")
@@ -33,6 +34,13 @@ for lang in langs:
             a = a / (np.max(np.abs(a)) or 1.0) * 0.89
             with tempfile.NamedTemporaryFile(suffix=".wav", delete=False) as t: wav = t.name
             sf.write(wav, a, sr)
-            subprocess.run(["ffmpeg","-y","-loglevel","error","-i",wav,"-ac","1","-ar","24000","-c:a","libvorbis","-q:a","4",os.path.join(d,cid+".ogg")],check=True)
-            os.remove(wav)
+            # Courtside loudness: compress the speech, then bring the peaks back to -0.8 dBFS.
+            # About +7 dB of average loudness compared with plain peak normalising.
+            loud = wav + ".loud.wav"
+            subprocess.run(["ffmpeg","-y","-loglevel","error","-i",wav,"-af",LOUD,loud],check=True)
+            b, _ = sf.read(loud, dtype="float32")
+            b = b / (np.max(np.abs(b)) or 1.0) * 0.912
+            sf.write(loud, b, sr)
+            subprocess.run(["ffmpeg","-y","-loglevel","error","-i",loud,"-ac","1","-ar","24000","-c:a","libvorbis","-q:a","4",os.path.join(d,cid+".ogg")],check=True)
+            os.remove(wav); os.remove(loud)
         print(folder, "done", flush=True)

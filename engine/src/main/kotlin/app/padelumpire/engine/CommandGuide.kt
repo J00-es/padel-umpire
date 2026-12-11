@@ -47,7 +47,9 @@ object CommandGuide {
         ),
         "Partido y árbitro" to listOf(
             "«Cucu, nuevo partido» y después «Cucu, confirmar»", "«Cucu, con punto de oro»  ·  «Cucu, con ventajas»",
-            "«Cucu, silencio» (solo canta juegos)  ·  «Cucu, canta los puntos»", "«Cucu, más alto»  ·  «Cucu, más bajo»",
+            "«Cucu, otro set»  ·  «Cucu, seguimos jugando» (también al acabar el último set)",
+            "«Cucu, silencio» (solo canta juegos)  ·  «Cucu, canta los puntos»",
+            "«Cucu, más alto»  ·  «Cucu, más bajo» (volumen del teléfono y después el refuerzo del árbitro)",
             "«Cucu, deja de escuchar»",
         ),
     ) else listOf(
@@ -94,7 +96,9 @@ object CommandGuide {
         ),
         "Match and umpire" to listOf(
             "“Cucu, new match” then “Cucu, confirm”", "“Cucu, golden point rules”  ·  “Cucu, advantage rules”",
-            "“Cucu, quiet” (only calls games)  ·  “Cucu, call every point”", "“Cucu, louder”  ·  “Cucu, softer”",
+            "“Cucu, one more set”  ·  “Cucu, keep playing” (after the last set too)",
+            "“Cucu, quiet” (only calls games)  ·  “Cucu, call every point”",
+            "“Cucu, louder”  ·  “Cucu, softer” (phone volume, then the umpire's own boost)",
             "“Cucu, stop listening”",
         ),
     )
