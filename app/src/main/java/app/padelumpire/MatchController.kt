@@ -1,5 +1,7 @@
 package app.padelumpire
 
+import app.padelumpire.ai.AiHelper
+import app.padelumpire.ai.AiResult
 import app.padelumpire.audio.Speaker
 import app.padelumpire.engine.Action
 import app.padelumpire.engine.Announcement
@@ -45,6 +47,8 @@ class MatchController(
     private val settings: SettingsRepo,
     private val speaker: Speaker,
     private val notifier: ScoreNotifier,
+    /** Optional: reads free wording the built-in parser does not know. Used only when turned on in Settings. */
+    private val ai: AiHelper? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private var lastHeard = ""
@@ -70,7 +74,8 @@ class MatchController(
 
     val state: MatchState get() = session.state
     val record: MatchRecord get() = session.record
-    private val lang: Lang get() = settings.value.language
+    /** The umpire's spoken language. */
+    private val lang: Lang get() = settings.value.voiceLang
     private val calls get() = settings.value.calls
 
     private fun buildParser() = CommandParser(settings.value.names, settings.value.requireWakeWord, settings.value.wakeWords)
@@ -128,6 +133,28 @@ class MatchController(
         answer(Calls.whoServes(session.state, calls))
     }
 
+    /** Makes [team] the first server of the match ("start with team B"). Every rally is kept and replayed. */
+    fun setFirstServer(team: Team) {
+        if (session.setFirstServer(team)) session.log(EntryKind.SYSTEM, "First server set to ${team.name}", clock())
+        settings.update { it.copy(firstServer = team) }
+        answer(if (session.state.isOver) Calls.fullScore(session.state, calls) else Calls.whoServes(session.state, calls))
+    }
+
+    /** Changes the umpire's voice language and/or the language the microphone listens for. */
+    fun setLanguages(voice: Lang?, listen: Lang?) {
+        settings.update {
+            it.copy(
+                voiceLanguage = voice ?: it.voiceLanguage,
+                listenLanguage = listen ?: it.listenLanguage,
+                recognitionLanguage = if (listen != null) "" else it.recognitionLanguage,
+            )
+        }
+        settingsChanged()
+        session.log(EntryKind.SYSTEM, "Languages: umpire ${settings.value.voiceLang.code}, listening ${settings.value.listenLang.code}", clock())
+        // Said in the new voice, so the players hear the change straight away.
+        answer(Calls.fullScore(session.state, calls))
+    }
+
     /** Switches advantage / golden point for the current match and replays it under the new rule. */
     fun setDeuceRule(rule: DeuceRule) {
         val before = session.state
@@ -156,7 +183,7 @@ class MatchController(
 
     // ---------- Voice ----------
 
-    enum class VoiceOutcome { POINT, ANSWER, UNDO, ACTION, DUPLICATE, WAKE, NOT_UNDERSTOOD, CONVERSATION, EMPTY }
+    enum class VoiceOutcome { POINT, ANSWER, UNDO, ACTION, DUPLICATE, WAKE, NOT_UNDERSTOOD, CONVERSATION, EMPTY, ASKING_AI }
 
     /** One final recognition result. [sessionId] identifies the recognizer session it came from. */
     fun onSpeech(alternatives: List<String>, sessionId: Long): VoiceOutcome {
@@ -182,14 +209,19 @@ class MatchController(
                 return VoiceOutcome.WAKE
             }
             is Heard.NotUnderstood -> {
+                if (aiReady()) {
+                    armedUntil = 0
+                    session.log(EntryKind.COMMAND, top, now, "asking the AI helper")
+                    persist()
+                    _ui.value = snapshot(_ui.value.lastCall, heard = "$top (AI…)", isCmd = true)
+                    val s = settings.value
+                    ai!!.interpret(heard.rest, session.state, s.names, s.voiceLang, s.listenLang) { r -> onAi(r, top, sessionId) }
+                    return VoiceOutcome.ASKING_AI
+                }
                 session.log(EntryKind.IGNORED, top, now, "not understood")
                 persist()
                 _ui.value = snapshot(_ui.value.lastCall, heard = "$top (?)", isCmd = false)
-                if (now - lastSayAgainAt > SAY_AGAIN_EVERY_MS) {
-                    lastSayAgainAt = now
-                    armedUntil = now + ARM_WINDOW_MS
-                    speaker.say(Calls.sayAgain(lang))
-                }
+                sayAgain(now)
                 return VoiceOutcome.NOT_UNDERSTOOD
             }
             is Heard.Cmd -> {
@@ -207,6 +239,40 @@ class MatchController(
                 return run(cmd)
             }
         }
+    }
+
+    private fun sayAgain(now: Long) {
+        if (now - lastSayAgainAt > SAY_AGAIN_EVERY_MS) {
+            lastSayAgainAt = now
+            armedUntil = now + ARM_WINDOW_MS
+            speaker.say(Calls.sayAgain(lang))
+        }
+    }
+
+    private fun aiReady() = ai != null && settings.value.aiEnabled && settings.aiKey.isNotBlank()
+
+    /** The AI helper's answer. Its commands pass the same duplicate gate as spoken ones. */
+    private fun onAi(r: AiResult, top: String, sessionId: Long) {
+        val now = clock()
+        val cmds = (r as? AiResult.Ok)?.commands.orEmpty()
+        if (cmds.isEmpty()) {
+            val why = (r as? AiResult.Failed)?.why ?: "not a command"
+            session.log(EntryKind.IGNORED, top, now, "AI helper: $why")
+            persist()
+            _ui.value = snapshot(_ui.value.lastCall, heard = "$top (?)", isCmd = false)
+            sayAgain(now)
+            return
+        }
+        val verdict = gate.check(cmds.first(), now, sessionId)
+        if (verdict is CommandGate.Verdict.Reject) {
+            session.log(EntryKind.IGNORED, top, now, verdict.why)
+            persist()
+            return
+        }
+        session.log(EntryKind.COMMAND, top, now, "AI helper: " + cmds.joinToString { it.toString() })
+        _ui.value = snapshot(_ui.value.lastCall, heard = top, isCmd = true)
+        // Language first, so whatever is said next is already in the new voice.
+        cmds.sortedBy { if (it is Command.SetLanguage) 0 else 1 }.forEach { run(it) }
     }
 
     private fun run(cmd: Command): VoiceOutcome = when (cmd) {
@@ -230,6 +296,8 @@ class MatchController(
             VoiceOutcome.UNDO
         }
         is Command.SetServer -> { setServer(cmd.team); VoiceOutcome.ACTION }
+        is Command.SetFirstServer -> { setFirstServer(cmd.team); VoiceOutcome.ACTION }
+        is Command.SetLanguage -> { setLanguages(cmd.voice, cmd.listen); VoiceOutcome.ACTION }
         is Command.Do -> { act(cmd.what); VoiceOutcome.ACTION }
     }
 

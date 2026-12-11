@@ -12,6 +12,7 @@ class UmpireApp : Application() {
     lateinit var announcer: Announcer
     lateinit var notifier: ScoreNotifier
     lateinit var controller: MatchController
+    lateinit var aiHelper: app.padelumpire.ai.AiHelper
     val liveServer by lazy { LiveScoreServer(this) }
 
     override fun onCreate() {
@@ -21,7 +22,8 @@ class UmpireApp : Application() {
         store = MatchStore(File(filesDir, "matches"))
         announcer = Announcer(this, settings)
         notifier = ScoreNotifier(this, settings)
-        controller = MatchController(store, settings, announcer, notifier)
+        aiHelper = app.padelumpire.ai.ClaudeAiHelper({ settings.aiKey }, { settings.value.aiModel })
+        controller = MatchController(store, settings, announcer, notifier, ai = aiHelper)
         controller.onStopListening = { app.padelumpire.voice.ListeningService.stop(this) }
         controller.onVolume = { up ->
             getSystemService(android.media.AudioManager::class.java).adjustStreamVolume(

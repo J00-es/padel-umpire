@@ -52,6 +52,11 @@ import app.padelumpire.engine.Seg
 import app.padelumpire.engine.Team
 import app.padelumpire.voice.ListeningService
 import app.padelumpire.voice.MicState
+import app.padelumpire.voice.WakeWordTeacher
+import app.padelumpire.ai.AiResult
+import app.padelumpire.engine.AiProtocol
+import app.padelumpire.engine.Lang
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import kotlinx.coroutines.launch
 import java.io.File
 
@@ -136,6 +141,37 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
     val st by act.app.settings.flow.collectAsStateWithLifecycle()
     val set = act.app.settings
     var wipe by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val teacher = remember { WakeWordTeacher(act) }
+    DisposableEffect(Unit) { onDispose { teacher.cancel() } }
+    var teachMsg by remember { mutableStateOf("") }
+    var aiMsg by remember { mutableStateOf("") }
+    var keyText by remember { mutableStateOf(act.app.settings.aiKey) }
+    fun teach() = act.withMic {
+        val wasOn = ListeningService.status.value.state.ok
+        if (wasOn) act.stopListening()
+        teachMsg = tr("Say your wake word now, on its own…", "Di ahora tu palabra de activación, sola…")
+        scope.launch {
+            kotlinx.coroutines.delay(if (wasOn) 900 else 100) // let the listening service release the mic
+            teacher.listen(set.value.recognizerTag(java.util.Locale.getDefault().toLanguageTag())) { spellings, err ->
+                teachMsg = when {
+                    spellings.isNotEmpty() -> {
+                        set.update { it.copy(extraWakeWords = WakeWordTeacher.merge(it.extraWakeWords, spellings)) }
+                        act.app.controller.settingsChanged()
+                        tr("Saved: ", "Guardado: ") + spellings.joinToString(", ")
+                    }
+                    err == null -> tr("Your phone already writes it a way the umpire knows.", "Tu teléfono ya lo escribe de una forma que el árbitro conoce.")
+                    else -> tr("Didn't catch it ($err). Try again closer to the phone.", "No lo he oído ($err). Prueba otra vez más cerca del teléfono.")
+                }
+                if (wasOn) act.startListening()
+            }
+        }
+    }
+    @Composable fun LangPick(title: String, current: Lang?, pick: (Lang?) -> Unit) {
+        Text(title, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Choice(tr("Same as the screen", "Igual que la pantalla"), current == null) { pick(null) }
+        Lang.entries.forEach { l -> Choice(l.label, current == l) { pick(l) } }
+    }
     Scroll {
         BackBar(tr("Settings", "Ajustes")) { go(Screen.Score) }
         Section("Language · Idioma") {
@@ -146,17 +182,25 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
                     act.app.notifier.createChannels()
                 }
             }
-            Text(tr("Changes the screens, the umpire's voice and the language the microphone expects. Commands in both languages are always understood when the recognizer hears them.",
-                "Cambia las pantallas, la voz del árbitro y el idioma que espera el micrófono. Los comandos en los dos idiomas se entienden siempre que el reconocedor los oiga."), color = C.Dim, fontSize = 13.sp)
+            Text(tr("The screens. The umpire's voice and the microphone follow it unless you pick them below.",
+                "Las pantallas. La voz del árbitro y el micrófono lo siguen salvo que los elijas abajo."), color = C.Dim, fontSize = 13.sp)
+            LangPick(tr("The umpire speaks", "El árbitro habla"), st.voiceLanguage) { l ->
+                set.update { it.copy(voiceLanguage = l) }; act.app.controller.settingsChanged()
+            }
+            LangPick(tr("We speak commands in", "Damos los comandos en"), st.listenLanguage) { l ->
+                set.update { it.copy(listenLanguage = l, recognitionLanguage = "") }; act.app.controller.settingsChanged()
+            }
+            Text(tr("Also by voice: “Cucu, I'll speak English but say the scores in Spanish”. Commands in both languages are always understood when the recognizer hears them.",
+                "También por voz: «Cucu, te hablo en inglés pero canta el marcador en español». Los comandos en los dos idiomas se entienden siempre que el reconocedor los oiga."), color = C.Dim, fontSize = 13.sp)
         }
         Section(tr("Announcer voice", "Voz del árbitro")) {
-            VoiceChoice.entries.forEach { v -> Choice(v.label(st.language), st.voice == v) { set.update { it.copy(voice = v) } } }
+            VoiceChoice.entries.forEach { v -> Choice(v.label(st.voiceLang), st.voice == v) { set.update { it.copy(voice = v) } } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigButton(tr("Hear announcer", "Oír al árbitro"), Modifier.weight(1f)) {
-                    act.app.announcer.say(Calls.preview(st.language))
+                    act.app.announcer.say(Calls.preview(st.voiceLang))
                 }
                 BigButton(tr("Hear a game", "Oír un juego"), Modifier.weight(1f), color = C.Sky) {
-                    act.app.announcer.say(Calls.sampleGame(st.language))
+                    act.app.announcer.say(Calls.sampleGame(st.voiceLang))
                 }
             }
             if (st.voice == VoiceChoice.SYSTEM || st.voice == VoiceChoice.MY_VOICE) {
@@ -174,22 +218,52 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
             ToggleRow(tr("Call “Change ends”", "Decir «Cambio de lado»"), st.announceChangeEnds) { v -> set.update { it.copy(announceChangeEnds = v) } }
         }
         Section(tr("Voice commands & microphone", "Comandos de voz y micrófono")) {
-            ToggleRow(tr("Commands start with “cucu”", "Los comandos empiezan por «cucu»"), st.requireWakeWord,
+            ToggleRow(tr("Commands start with a wake word: cucu, gamja or guma", "Los comandos empiezan con una palabra: cucu, gamja o guma"), st.requireWakeWord,
                 tr("Recommended. Off = short commands like “our point” count on their own.", "Recomendado. Desactivado = comandos cortos como «punto nuestro» cuentan solos.")) { v ->
                 set.update { it.copy(requireWakeWord = v) }; act.app.controller.settingsChanged()
             }
             OutlinedTextField(st.extraWakeWords, { v -> set.update { it.copy(extraWakeWords = v) }; act.app.controller.settingsChanged() },
                 label = { Text(tr("Extra spellings of the wake word (comma separated)", "Otras formas de escribir la palabra clave (separadas por comas)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Text(tr("If the “Heard:” line shows your “cucu” written another way (for example “cool cool”), add that spelling here.",
-                "Si la línea «Oído:» muestra tu «cucu» escrito de otra forma (por ejemplo «cu cú»), añade esa forma aquí."), color = C.Dim, fontSize = 13.sp)
+            Text(tr("Also understood: 쿠쿠, 꾸꾸, 감자, 구마 and near misses like “coco” or “gooma”. If it still doesn't wake, tap below and say your wake word once: the app saves however your phone writes it.",
+                "También entiende 쿠쿠, 꾸꾸, 감자, 구마 y formas parecidas como «coco» o «gooma». Si aun así no reacciona, toca abajo y di tu palabra una vez: la app guarda cómo la escribe tu teléfono."), color = C.Dim, fontSize = 13.sp)
+            BigButton(tr("Teach my wake word", "Enseñar mi palabra"), Modifier.fillMaxWidth(), color = C.Sky) { teach() }
+            if (teachMsg.isNotEmpty()) Text(teachMsg, color = C.Text, fontSize = 14.sp)
             ToggleRow(tr("Prefer on-device recognition", "Preferir reconocimiento en el dispositivo"), st.preferOnDevice, tr("Private and works offline when your phone has the language pack", "Privado y funciona sin conexión si tu teléfono tiene el paquete de idioma")) { v -> set.update { it.copy(preferOnDevice = v) } }
             ToggleRow(tr("Use Bluetooth headset mic", "Usar el micro de los auriculares Bluetooth"), st.useBluetoothMic, tr("Experimental: routes the mic to a paired earbud/clip-on. Some phones then also play the umpire through the earbud.", "Experimental: usa el micro de un auricular o pinza emparejados. Algunos teléfonos también reproducen al árbitro por el auricular.")) { v -> set.update { it.copy(useBluetoothMic = v) } }
             ToggleRow(tr("Save transcript of everything said", "Guardar la transcripción de todo lo que se dice"), st.transcribeConversation, tr("Text only, stored on this phone. Raw audio is never saved.", "Solo texto, guardado en este teléfono. Nunca se guarda el audio.")) { v -> set.update { it.copy(transcribeConversation = v) } }
             Text(tr("Ignore repeated commands within ${"%.1f".format(st.duplicateWindowMs / 1000f)} s", "Ignorar comandos repetidos en ${"%.1f".format(st.duplicateWindowMs / 1000f)} s"), color = C.Dim)
             Slider(st.duplicateWindowMs.toFloat(), { v -> set.update { it.copy(duplicateWindowMs = v.toLong()) } }, valueRange = 1500f..5000f)
             OutlinedTextField(st.recognitionLanguage, { v -> set.update { it.copy(recognitionLanguage = v.trim()) } },
-                label = { Text(tr("Recognition language (blank = follows app language, e.g. en-GB, es-ES)", "Idioma del reconocimiento (vacío = el de la app, p. ej. es-ES, en-GB)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                label = { Text(tr("Exact recognition locale (blank = from the language above, e.g. en-GB, es-ES)", "Variante exacta del reconocimiento (vacío = según el idioma de arriba, p. ej. es-ES, en-GB)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Text(tr("Changes apply the next time you tap Start listening.", "Los cambios se aplican la próxima vez que toques Empezar a escuchar."), color = C.Dim, fontSize = 13.sp)
+        }
+        Section(tr("AI helper (optional, uses your own API key)", "Ayudante IA (opcional, con tu propia clave)")) {
+            Text(tr(
+                "When the umpire hears the wake word but not a command it knows, it can ask Claude what you meant, for example “cucu, change serve to start with team B”. " +
+                    "Only those words and the current score are sent, never audio. It costs a small fraction of a cent per use on your Anthropic account (the Haiku model is the cheapest). " +
+                    "Get a key at console.anthropic.com. It stays on this phone.",
+                "Cuando el árbitro oye la palabra pero no un comando que conoce, puede preguntarle a Claude qué querías decir, por ejemplo «cucu, cambia el saque para empezar con el equipo B». " +
+                    "Solo se envían esas palabras y el marcador, nunca el audio. Cuesta una pequeña fracción de céntimo por uso en tu cuenta de Anthropic (el modelo Haiku es el más barato). " +
+                    "Consigue una clave en console.anthropic.com. Se queda en este teléfono.",
+            ), color = C.Dim, fontSize = 13.sp)
+            ToggleRow(tr("Use the AI helper", "Usar el ayudante IA"), st.aiEnabled) { v -> set.update { it.copy(aiEnabled = v) } }
+            OutlinedTextField(keyText, { v -> keyText = v.trim(); act.app.settings.aiKey = v.trim() },
+                label = { Text(tr("Anthropic API key", "Clave de la API de Anthropic")) }, singleLine = true,
+                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(st.aiModel, { v -> set.update { it.copy(aiModel = v.trim()) } },
+                label = { Text(tr("Model (default ${AiProtocol.DEFAULT_MODEL})", "Modelo (por defecto ${AiProtocol.DEFAULT_MODEL})")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            BigButton(tr("Test the AI helper", "Probar el ayudante IA"), Modifier.fillMaxWidth(), color = C.Sky) {
+                aiMsg = tr("Asking…", "Preguntando…")
+                val s = set.value
+                act.app.aiHelper.interpret("start with team b and say the scores in spanish", act.app.controller.state, s.names, s.voiceLang, s.listenLang) { r ->
+                    aiMsg = when (r) {
+                        is AiResult.Ok -> tr("Works. “start with team b and say the scores in spanish” → ", "Funciona. «start with team b and say the scores in spanish» → ") +
+                            r.commands.joinToString { it.toString() } + tr(" (test only, nothing changed)", " (solo prueba, no cambia nada)")
+                        is AiResult.Failed -> tr("Didn't work: ", "No ha funcionado: ") + r.why
+                    }
+                }
+            }
+            if (aiMsg.isNotEmpty()) Text(aiMsg, color = C.Text, fontSize = 14.sp)
         }
         Section(tr("Courtside", "En pista")) {
             ToggleRow(tr("Courtside mode", "Modo pista"), st.courtsideMode, tr("While listening: keep the screen awake and show over the lock screen. Most reliable for voice scoring. Use Menu › Dim screen to save battery.", "Mientras escucha: mantiene la pantalla encendida y visible sobre el bloqueo. Lo más fiable para la voz. Usa Menú › Atenuar pantalla para ahorrar batería.")) { v -> set.update { it.copy(courtsideMode = v) } }
@@ -453,9 +527,9 @@ fun HelpScreen(go: (Screen) -> Unit) {
         }
         Section(tr("Always start with “cucu”", "Empieza siempre con «cucu»")) {
             Text(tr(
-                "Say “cucu” and then the command, in one breath: “Cucu, our point.” If you only say “cucu”, the umpire answers “Listening” and waits a few seconds for the command.\n\n" +
+                "Say “cucu” (or “gamja”, “guma”, 쿠쿠, 감자, 구마) and then the command, in one breath: “Cucu, our point.” If you only say the wake word, the umpire answers “Listening” and waits a few seconds for the command.\n\n" +
                     "Team A is “we / us / our”. Team B is “they / them / their”. Without “cucu” nothing ever scores, so you can talk freely.",
-                "Di «cucu» y después el comando, de un tirón: «Cucu, punto nuestro». Si solo dices «cucu», el árbitro responde «Escuchando» y espera unos segundos.\n\n" +
+                "Di «cucu» (o «gamja», «guma», 쿠쿠, 감자, 구마) y después el comando, de un tirón: «Cucu, punto nuestro». Si solo dices la palabra, el árbitro responde «Escuchando» y espera unos segundos.\n\n" +
                     "El Equipo A es «nosotros / nuestro». El Equipo B es «ellos / suyo». Sin «cucu» nunca se apunta nada, así que podéis hablar con libertad.",
             ), fontSize = 16.sp)
         }

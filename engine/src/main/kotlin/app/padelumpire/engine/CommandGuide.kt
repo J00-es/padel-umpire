@@ -3,6 +3,10 @@ package app.padelumpire.engine
 /** The voice-command script shown on the Help screen and written to COMMANDS.md. */
 object CommandGuide {
     fun sections(es: Boolean): List<Pair<String, List<String>>> = if (es) listOf(
+        "Palabra de activación" to listOf(
+            "Empieza con cucu, gamja o guma (también 쿠쿠, 꾸꾸, 감자, 구마). Si tu teléfono la escribe distinto, usa Ajustes › Enseñar la palabra.",
+            "También puedes decir solo la palabra, esperar a que el árbitro conteste y decir la orden.",
+        ),
         "Punto para el Equipo A (nosotros)" to listOf(
             "«Cucu, punto nuestro»", "«Cucu, ganamos»  ·  «Cucu, nuestro»  ·  «Cucu, punto para nosotros»",
             "«Cucu, hemos ganado»  ·  «Cucu, Equipo A»  ·  «Cucu, punto Equipo A»", "«Cucu, fallaron»",
@@ -34,6 +38,12 @@ object CommandGuide {
         "Saque" to listOf(
             "«Cucu, sacamos nosotros»  ·  «Cucu, saca el Equipo A»", "«Cucu, sacan ellos»  ·  «Cucu, saca el Equipo B»",
             "«Cucu, cambia el saque»",
+            "Quién sacó primero: «Cucu, empieza el Equipo B»  ·  «Gamja, empezamos nosotros»  ·  «Cucu, cambia el saque para empezar con el Equipo B»",
+        ),
+        "Idiomas" to listOf(
+            "«Cucu, habla en español»  ·  «Cucu, marcador en inglés» (la voz del árbitro)",
+            "«Cucu, te hablo en inglés» (el idioma en que escucha)",
+            "«Cucu, te hablo en inglés pero canta el marcador en español»  ·  «Cucu, todo en español»",
         ),
         "Partido y árbitro" to listOf(
             "«Cucu, nuevo partido» y después «Cucu, confirmar»", "«Cucu, con punto de oro»  ·  «Cucu, con ventajas»",
@@ -41,6 +51,10 @@ object CommandGuide {
             "«Cucu, deja de escuchar»",
         ),
     ) else listOf(
+        "Wake word" to listOf(
+            "Start with cucu, gamja or guma (also 쿠쿠, 꾸꾸, 감자, 구마). If your phone spells it differently, use Settings › Teach my wake word.",
+            "You can also say just the wake word, wait for the umpire to answer, then say the command.",
+        ),
         "Point for Team A (us)" to listOf(
             "“Cucu, our point”", "“Cucu, we scored”  ·  “Cucu, our score”  ·  “Cucu, we win”  ·  “Cucu, we got it”",
             "“Cucu, point us”  ·  “Cucu, Team A”  ·  “Cucu, point Team A”", "“Cucu, they missed”  ·  “Cucu, win”",
@@ -71,6 +85,12 @@ object CommandGuide {
         ),
         "Serve" to listOf(
             "“Cucu, we serve”  ·  “Cucu, Team A serves”", "“Cucu, they serve”  ·  “Cucu, Team B serves”", "“Cucu, switch server”",
+            "Who served first: “Cucu, start with Team B”  ·  “Gamja, Team A starts”  ·  “Cucu, change serve to start with Team B”",
+        ),
+        "Languages" to listOf(
+            "“Cucu, speak Spanish”  ·  “Cucu, scores in English” (the umpire's voice)",
+            "“Cucu, I'll speak English” (what it listens for)",
+            "“Cucu, I'll speak English but say the scores in Spanish”  ·  “Guma, everything in Spanish”",
         ),
         "Match and umpire" to listOf(
             "“Cucu, new match” then “Cucu, confirm”", "“Cucu, golden point rules”  ·  “Cucu, advantage rules”",

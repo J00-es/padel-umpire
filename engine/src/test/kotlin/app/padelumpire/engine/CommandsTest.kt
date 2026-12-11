@@ -90,7 +90,7 @@ class CommandsTest {
             "cucu undo" to Command.Undo, "cucu take it back" to Command.Undo, "cucu wrong" to Command.Undo,
             "cucu deshacer" to Command.Undo, "cucu me equivoqué" to Command.Undo,
             "cucu we serve" to Command.SetServer(US), "cucu team A serves" to Command.SetServer(US),
-            "cucu team B starts serving" to Command.SetServer(THEM), "cucu they serve" to Command.SetServer(THEM),
+            "cucu team B starts serving" to Command.SetFirstServer(THEM), "cucu they serve" to Command.SetServer(THEM),
             "cucu sacamos nosotros" to Command.SetServer(US), "cucu saca el equipo B" to Command.SetServer(THEM),
             "cucu switch server" to Command.Do(Action.SWAP_SERVER), "cucu cambia el saque" to Command.Do(Action.SWAP_SERVER),
             "cucu let" to Command.Do(Action.LET), "cucu se repite" to Command.Do(Action.LET),
@@ -244,6 +244,91 @@ class CommandsTest {
         assertEquals(ScoreCallResult.Award(US), s.say("cucu set"))
         assertEquals(ScoreCallResult.Award(US), s.say("cucu game and set"))
         assertEquals(ScoreCallResult.NoMatch, s.say("cucu match"))
+    }
+}
+
+class WakeServeLanguageTest {
+    private val parser = CommandParser()
+    private fun cmd(text: String, armed: Boolean = false): Command? = (parser.parse(text, armed) as? Heard.Cmd)?.command
+
+    @Test fun newWakeWordsInEveryScript() {
+        for (w in listOf("cucu", "coco", "gamja", "Gam ja", "gamza", "guma", "gooma", "goguma", "쿠쿠", "꾸꾸", "감자", "구마", "쿠쿠야")) {
+            assertEquals(w, Command.Point(US), cmd("$w, our point"))
+            assertEquals(w, Heard.WakeOnly, parser.parse(w))
+        }
+        assertEquals(Command.Point(THEM), cmd("감자 their point"))
+    }
+
+    @Test fun nearMissesOfTheWakeWordStillWake() {
+        for (w in listOf("cucoo", "gamjah", "goomah", "kukku")) assertEquals(w, Command.Undo, cmd("$w undo"))
+        // Ordinary words one letter away are never a wake word.
+        for (w in listOf("cocoa", "gamma", "puma", "loco", "game")) assertEquals(w, Heard.Chatter, parser.parse("$w undo"))
+    }
+
+    @Test fun hangulSurvivesNormalising() {
+        assertEquals("감자 our point", CommandParser.normalize("감자, our point!"))
+        assertEquals("cancion", CommandParser.normalize("Canción"))
+    }
+
+    @Test fun startWithTeamBSetsTheFirstServer() {
+        for (p in listOf("cucu change serve to start with team B", "cucu start with team B", "cucu team B serves first",
+            "cucu they start", "gamja empieza el equipo B", "cucu cambia el saque para empezar con el equipo B",
+            "guma change the serve so that team b starts the match")) {
+            assertEquals(p, Command.SetFirstServer(THEM), cmd(p))
+        }
+        assertEquals(Command.SetFirstServer(US), cmd("cucu we start"))
+        assertEquals(Command.SetServer(THEM), cmd("cucu change serve to team B"))
+        assertEquals(Command.SetServer(US), cmd("cucu change the serve from team b to team a"))
+        // A point said with a serve word stays a point, not a serve change.
+        assertEquals(Command.Point(THEM), cmd("cucu they won the point"))
+    }
+
+    @Test fun voiceAndListeningLanguagesAreSeparate() {
+        assertEquals(Command.SetLanguage(Lang.ES, Lang.EN), cmd("cucu I'll speak English but say the scores in Spanish"))
+        assertEquals(Command.SetLanguage(Lang.ES, Lang.EN), cmd("cucu say like i say in english, but for the scores say speaker in spanish"))
+        assertEquals(Command.SetLanguage(Lang.ES, null), cmd("cucu umpire in Spanish"))
+        assertEquals(Command.SetLanguage(Lang.ES, null), cmd("cucu habla en español"))
+        assertEquals(Command.SetLanguage(null, Lang.EN), cmd("cucu listen in English"))
+        assertEquals(Command.SetLanguage(null, Lang.EN), cmd("cucu te hablo en inglés"))
+        assertEquals(Command.SetLanguage(Lang.ES, Lang.ES), cmd("cucu everything in Spanish"))
+        assertEquals(Heard.Chatter, parser.parse("I'll speak English but say the scores in Spanish"))
+        assertEquals(Heard.NotUnderstood("the spanish team played really well today and won the tournament"),
+            parser.parse("cucu the spanish team played really well today and won the tournament"))
+    }
+
+    @Test fun firstServerChangeKeepsEveryRally() {
+        val m = MatchSession(MatchRecord(startedAt = 0))
+        m.award(US, RallySource.TAP, 1); m.award(US, RallySource.TAP, 2)
+        assertTrue(m.setFirstServer(THEM))
+        assertEquals(THEM, m.state.server)
+        assertEquals(2, m.record.rallies.size)
+        assertEquals("30", m.state.pointLabel(US))
+    }
+}
+
+class AiProtocolTest {
+    @Test fun readsActions() {
+        val cmds = AiProtocol.parse("""{"actions":[{"kind":"set_first_server","team":"B","value":""},
+            {"kind":"voice_language","team":"none","value":"es"},{"kind":"listen_language","team":"none","value":"en"}]}""")
+        assertEquals(listOf(Command.SetFirstServer(THEM), Command.SetLanguage(Lang.ES, Lang.EN)), cmds)
+        assertEquals(listOf(Command.Ask(Question.SCORE)), AiProtocol.parse("""{"actions":[{"kind":"ask","team":"none","value":"score"}]}"""))
+    }
+
+    @Test fun neverMoreThanOnePointAndNothingFromJunk() {
+        val two = AiProtocol.parse("""{"actions":[{"kind":"point","team":"A","value":""},{"kind":"point","team":"A","value":""}]}""")
+        assertEquals(listOf(Command.Point(US)), two)
+        assertEquals(emptyList<Command>(), AiProtocol.parse("""{"actions":[{"kind":"none","team":"none","value":""}]}"""))
+        assertEquals(emptyList<Command>(), AiProtocol.parse("not json"))
+        assertEquals(emptyList<Command>(), AiProtocol.parse("""{"actions":[{"kind":"point","team":"none","value":""},{"kind":"hack"}]}"""))
+    }
+
+    @Test fun promptCarriesStateButNoHistory() {
+        val turn = AiProtocol.userTurn("start with team b", MatchState(MatchConfig()), TeamNames(), Lang.ES, Lang.EN)
+        assertTrue(turn.contains("start with team b"))
+        assertTrue(turn.contains("Umpire voice: es; players speak: en."))
+        assertEquals(AiProtocol.KINDS, ((AiProtocol.SCHEMA["properties"] as Map<*, *>)["actions"] as Map<*, *>).let {
+            (((it["items"] as Map<*, *>)["properties"] as Map<*, *>)["kind"] as Map<*, *>)["enum"]
+        })
     }
 }
 

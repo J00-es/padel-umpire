@@ -15,6 +15,14 @@ sealed interface Command {
 
     /** "Cucu, we serve" / "cucu, they serve": fixes who is serving. */
     data class SetServer(val team: Team) : Command
+
+    /** "Cucu, start with team B": team B served the first game of the match. Every rally is kept. */
+    data class SetFirstServer(val team: Team) : Command
+
+    /**
+     * "Cucu, scores in Spanish" (voice) / "cucu, I'll speak English" (listen). Null leaves that side as it is.
+     */
+    data class SetLanguage(val voice: Lang?, val listen: Lang?) : Command
     data class Do(val what: Action) : Command
 }
 
@@ -104,18 +112,29 @@ class CommandParser(
             if (s == w) return ""
             if (s.startsWith("$w ")) return s.removePrefix("$w ").trim()
         }
+        // Near misses of a one-word wake word: "cucoo", "gamjah", "goomah". Never an ordinary word.
+        val first = s.substringBefore(' ')
+        if (first.length >= 4 && first !in NOT_WAKE && fuzzyWake.any { it.length >= 4 && closeEnough(first, it) }) {
+            return s.substringAfter(' ', "").trim()
+        }
         return null
     }
 
+    private val fuzzyWake = wake.filter { ' ' !in it }
+
     /** [loose] (only after the wake word) also accepts free wording such as "we got that one". */
     private fun command(text: String, loose: Boolean): Command? {
-        if (text.split(' ').size > 8) return null
+        val size = text.split(' ').size
+        if (size > 16) return null
         var n = " $text "
         for ((from, to) in TEAM_ALIASES) n = n.replace(" $from ", " $to ")
         n = n.trim()
         for (p in POLITE) n = n.removeSuffix(" $p").removePrefix("$p ")
         n = n.trim()
         EXACT[n]?.let { return it }
+        // Long sentences are only ever language or serve settings ("I'll speak English but say the scores in Spanish").
+        if (loose) language(n)?.let { return it }
+        if (size > 8) return if (loose) looseServe(n) else null
         point(n)?.let { return it }
         // "our point smash", "punto suyo red", "lose double fault"
         for (reason in REASONS) {
@@ -125,7 +144,70 @@ class CommandParser(
             }
         }
         scoreCall(n)?.let { return it }
-        return if (loose) loosePoint(n) else null
+        if (!loose) return null
+        return looseServe(n) ?: loosePoint(n)
+    }
+
+    /**
+     * "Change serve to start with team B", "team B serves first", "they start", "empieza sacando el equipo B".
+     * A start word means the first server of the match; without one it is the server right now.
+     */
+    private fun looseServe(n: String): Command? {
+        val words = n.split(' ')
+        if (words.any { it in NEGATIONS || it in WIN_WORDS || it in LOSE_WORDS }) return null
+        val start = words.any { it in START_WORDS } || " $n ".contains(" first ")
+        val serve = words.any { it in SERVE_WORDS }
+        if (!start && !serve) return null
+        val a = " $n ".contains(" team a ") || words.any { it in LOOSE_US } || words.any { it in US_SERVE_VERBS }
+        val b = " $n ".contains(" team b ") || words.any { it in LOOSE_THEM } || words.any { it in THEM_SERVE_VERBS }
+        val team = when {
+            a && !b -> Team.US
+            b && !a -> Team.THEM
+            // "change serve to team b": both may appear only when one is the target after "to / with / a / con".
+            else -> targetTeam(words) ?: return null
+        }
+        return if (start) Command.SetFirstServer(team) else Command.SetServer(team)
+    }
+
+    private fun targetTeam(words: List<String>): Team? {
+        for (i in words.indices.reversed()) {
+            if (words[i] in setOf("to", "with", "con", "para", "by", "por") || (words[i] == "a" && (i == 0 || words[i - 1] != "team"))) {
+                val tail = words.drop(i + 1).joinToString(" ")
+                if (tail.startsWith("team a")) return Team.US
+                if (tail.startsWith("team b")) return Team.THEM
+            }
+        }
+        return null
+    }
+
+    /**
+     * Language switches. Each clause ("... but ...", "... y ...") is read on its own: a clause about how the
+     * players talk ("I'll speak English", "escucha en inglés") sets the listening language, any other clause
+     * ("scores in Spanish", "habla en español", "umpire in Spanish") the voice. "Everything in Spanish" sets both.
+     */
+    private fun language(n: String): Command.SetLanguage? {
+        if (LANG_WORDS.keys.none { " $n ".contains(" $it ") }) return null
+        var voice: Lang? = null
+        var listen: Lang? = null
+        for (clause in n.split(Regex(" (but|and|pero|y|while|mientras|then|luego) "))) {
+            val words = clause.split(' ')
+            val lang = words.firstNotNullOfOrNull { LANG_WORDS[it] } ?: continue
+            if (words.any { it in NEGATIONS && it != "if" && it != "si" }) return null
+            val both = words.any { it in BOTH_WORDS }
+            val listenSide = words.any { it in LISTEN_CUES }
+            when {
+                both -> { voice = lang; listen = lang }
+                listenSide -> listen = lang
+                else -> voice = lang
+            }
+        }
+        if (voice == null && listen == null) return null
+        // Anything else in the sentence must be talk about language, not a point.
+        val others = n.split(' ').filterNot {
+            it in LANG_WORDS || it in LANG_FILLER || it in LISTEN_CUES || it in BOTH_WORDS || it in VOICE_CUES
+        }
+        if (others.size > 2) return null
+        return Command.SetLanguage(voice, listen)
     }
 
     /**
@@ -197,9 +279,39 @@ class CommandParser(
     companion object {
         /** How speech recognizers tend to spell "cucu" in English and Spanish. */
         val DEFAULT_WAKE = listOf(
+            // cucu / 쿠쿠 / 꾸꾸
             "cucu", "cu cu", "cuckoo", "cuckoos", "cuco", "cucú", "coo coo", "coocoo", "ku ku", "kuku", "koo koo", "kooku",
             "cuku", "kucu", "cucu's", "cooco", "cuckoo's", "coucou", "cou cou", "q q", "kuckoo", "cucko", "cuko",
+            "coco", "coco's", "koko", "ko ko", "co co", "cookoo", "cukoo", "kukoo", "kuku's", "cuca", "cocu", "gugu", "goo goo",
+            "googoo", "ggu ggu", "kkukku", "kku kku", "cucú cucú", "쿠쿠", "꾸꾸", "꾸꾸야", "쿠쿠야", "구구",
+            // gamja / 감자
+            "gamja", "gam ja", "gamza", "gamcha", "gamjah", "gum ja", "gumja", "gumjah", "kamja", "kam ja", "gamjia", "gamya",
+            "come ja", "comja", "감자", "감자야",
+            // guma / 구마 (goguma)
+            "guma", "goo ma", "gooma", "goomah", "gumma", "gouma", "kuma", "kooma", "goguma", "go guma", "구마", "구마야", "고구마",
         ).map { normalize(it) }.distinct()
+
+        /** Ordinary words one letter away from a wake word, never taken as one. */
+        private val NOT_WAKE = setOf("cocoa", "coca", "cuba", "gamma", "comma", "puma", "duma", "kuna", "cuna", "luma", "gums",
+            "cuca", "coach", "couch", "look", "cook", "book", "good", "game", "gamer", "games", "come", "coma", "gum", "kama", "karma",
+            "goma", "coke", "cocos", "loco", "poco", "foco", "coto", "cono", "guru", "gaza", "kuna", "cucumber").filter { normalize(it) !in DEFAULT_WAKE }.toSet()
+
+        /** Edit distance of at most one (one letter added, dropped or changed). */
+        internal fun closeEnough(a: String, b: String): Boolean {
+            if (a == b) return true
+            if (kotlin.math.abs(a.length - b.length) > 1) return false
+            var i = 0; var j = 0; var edits = 0
+            while (i < a.length && j < b.length) {
+                if (a[i] == b[j]) { i++; j++; continue }
+                if (++edits > 1) return false
+                when {
+                    a.length > b.length -> i++
+                    a.length < b.length -> j++
+                    else -> { i++; j++ }
+                }
+            }
+            return edits + (a.length - i) + (b.length - j) <= 1
+        }
         private val LEAD_INS = listOf("hey", "ok", "okay", "oye", "hola", "eh")
         private val POLITE = listOf("please", "por favor", "now", "ahora")
         private val POINT_VALUES = setOf(0, 15, 30, 40)
@@ -222,6 +334,29 @@ class CommandParser(
         private val THEM_WIN_VERBS = setOf("ganan", "ganaron", "marcan", "marcaron", "anotan")
         private val THEM_LOSE_VERBS = setOf("fallan", "fallaron", "pierden", "perdieron")
         private val SCORE_CORE = setOf("deuce", "adv", "game", "set", "match", "all", "golden")
+
+        private val START_WORDS = setOf("start", "starts", "started", "starting", "begin", "begins", "began", "beginning",
+            "empieza", "empiezan", "empezamos", "empezar", "empezo", "empezaron", "comienza", "comienzan", "comenzamos", "inicia")
+        private val SERVE_WORDS = setOf("serve", "serves", "serving", "served", "server", "service", "saque", "saca", "sacan",
+            "sacamos", "sacar", "sacando", "saco", "servicio", "sirve", "sirven")
+        private val US_SERVE_VERBS = setOf("sacamos", "empezamos", "comenzamos", "saco")
+        private val THEM_SERVE_VERBS = setOf("sacan", "empiezan", "comienzan", "sirven")
+
+        private val LANG_WORDS: Map<String, Lang> = mapOf(
+            "english" to Lang.EN, "ingles" to Lang.EN, "inglish" to Lang.EN,
+            "spanish" to Lang.ES, "espanol" to Lang.ES, "castellano" to Lang.ES, "spain" to Lang.ES,
+        )
+        /** Words that say the sentence is about how the players speak. */
+        private val LISTEN_CUES = setOf("i", "ill", "im", "we", "well", "were", "listen", "listening", "hear", "understand",
+            "escucha", "escuchame", "escuchar", "hablo", "hablamos", "hablare", "entiende", "entiendeme", "yo", "nosotros", "commands", "comandos", "mic", "micro")
+        private val VOICE_CUES = setOf("speak", "speaks", "say", "says", "call", "calls", "umpire", "speaker", "scores", "score",
+            "announce", "announcer", "voice", "talk", "read", "habla", "hablas", "di", "dime", "canta", "marcador", "voz",
+            "arbitro", "puntos", "anuncia", "lee", "you", "tu", "your")
+        private val BOTH_WORDS = setOf("everything", "all", "todo", "switch", "change", "cambia", "cambiar", "mode", "modo", "app")
+        private val LANG_FILLER = setOf("in", "en", "to", "the", "a", "will", "please", "por", "favor", "for", "of", "de", "el",
+            "la", "los", "las", "con", "with", "now", "ahora", "from", "desde", "only", "solo", "it", "its", "be", "lo", "al",
+            "but", "and", "pero", "y", "while", "mientras", "then", "luego", "keep", "stay", "is", "are", "language", "idioma",
+            "say", "said", "que", "me", "te", "le", "les", "us", "them")
 
         private val US = setOf(
             "our point", "point us", "point for us", "point to us", "us point", "us", "ours", "point ours", "we win", "we won",
@@ -285,11 +420,17 @@ class CommandParser(
                 "deshacer", "deshaz", "borrar", "borra", "anular", "anula", "deshacer punto", "atrás", "me equivoqué", "corrige", "corregir",
                 "quita el punto", "borra el punto", "cancelar", "cancela", "error mío")
             add(Command.SetServer(Team.US), "we serve", "our serve", "we are serving", "we're serving", "serve us", "our service", "i serve", "team a serves", "team a serve",
-                "team a to serve", "serve team a", "team a serving", "team a starts", "team a starts serving", "we start", "we start serving",
-                "saca team a", "empieza team a", "empezamos nosotros", "empezamos sacando", "sacamos nosotros", "sacamos", "saque nuestro", "nuestro saque", "saco yo", "nos toca sacar")
+                "team a to serve", "serve team a", "team a serving",
+                "saca team a", "sacamos nosotros", "sacamos", "saque nuestro", "nuestro saque", "saco yo", "nos toca sacar")
+            add(Command.SetFirstServer(Team.US), "team a starts", "team a starts serving", "we start", "we start serving", "start with team a",
+                "team a serves first", "team a first", "we serve first", "we started", "we started serving", "team a started",
+                "empieza team a", "empezamos nosotros", "empezamos sacando", "empezamos", "empieza sacando team a", "empezamos con team a")
             add(Command.SetServer(Team.THEM), "they serve", "their serve", "they are serving", "they're serving", "serve them", "their service", "team b serves",
-                "team b serve", "team b to serve", "serve team b", "team b serving", "team b starts", "team b starts serving", "they start",
-                "they start serving", "saca team b", "empieza team b", "empiezan ellos", "empiezan sacando", "sacan ellos", "sacan", "saque suyo", "su saque", "les toca sacar")
+                "team b serve", "team b to serve", "serve team b", "team b serving",
+                "saca team b", "sacan ellos", "sacan", "saque suyo", "su saque", "les toca sacar")
+            add(Command.SetFirstServer(Team.THEM), "team b starts", "team b starts serving", "they start", "they start serving", "start with team b",
+                "team b serves first", "team b first", "they serve first", "they started", "they started serving", "team b started",
+                "empieza team b", "empiezan ellos", "empiezan sacando", "empiezan", "empieza sacando team b", "empezamos con team b")
             add(Command.Do(Action.LET), "let", "replay", "replay the point", "play a let", "play it again", "let ball", "play two", "repeat the point",
                 "se repite", "repetir punto", "se repite el punto", "repetimos", "repetimos el punto", "bola nula", "nulo")
             add(Command.Do(Action.QUIET), "quiet", "mute", "silence", "be quiet", "quiet mode", "only games", "stop calling points",
@@ -309,6 +450,10 @@ class CommandParser(
                 "golden rules", "no advantage", "no ad", "jugamos con punto de oro", "con punto de oro", "modo punto de oro", "sin ventajas")
             add(Command.Do(Action.ADVANTAGE_RULE), "advantage rules", "use advantage", "play advantage", "advantage mode", "classic rules",
                 "classic scoring", "play with advantage", "jugamos con ventajas", "con ventajas", "modo ventajas", "reglas clásicas")
+            add(Command.SetLanguage(Lang.ES, null), "speak spanish", "speak in spanish", "umpire in spanish", "scores in spanish",
+                "spanish voice", "spanish umpire", "habla en espanol", "habla espanol", "en espanol", "marcador en espanol")
+            add(Command.SetLanguage(Lang.EN, null), "speak english", "speak in english", "umpire in english", "scores in english",
+                "english voice", "english umpire", "habla en ingles", "habla ingles", "en ingles", "marcador en ingles")
             add(Command.Do(Action.LOUDER), "louder", "volume up", "speak up", "speak louder", "turn it up", "más alto", "sube el volumen",
                 "más volumen", "más fuerte")
             add(Command.Do(Action.SOFTER), "softer", "volume down", "quieter", "speak softer", "turn it down", "más bajo", "baja el volumen",
@@ -351,11 +496,14 @@ class CommandParser(
             ).forEach { (w, v) -> put(normalize(w), v.toString()) }
         }
 
-        fun normalize(s: String): String = java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
+        /** Lowercase, accents dropped (Hangul kept whole), punctuation to spaces. */
+        fun normalize(s: String): String = java.text.Normalizer.normalize(
+            java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), ""),
+            java.text.Normalizer.Form.NFC,
+        )
             .replace("’", "'")
             .replace(Regex("(\\d)\\s*[-:–]\\s*(\\d)"), "$1 $2")
-            .replace(Regex("[^a-z0-9' ]"), " ")
+            .replace(Regex("[^a-z0-9' \\p{IsHangul}]"), " ")
             .replace("'", "")
             .replace(Regex("\\s+"), " ")
             .trim()
@@ -496,6 +644,8 @@ class CommandGate(private val windowMs: Long = 2500) {
         is Command.Ask -> "ask-${c.what}"
         Command.Undo -> "undo"
         is Command.SetServer -> "server-${c.team}"
+        is Command.SetFirstServer -> "first-server-${c.team}"
+        is Command.SetLanguage -> "language-${c.voice}-${c.listen}"
         is Command.Do -> "do-${c.what}"
     }
 }

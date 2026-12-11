@@ -10,6 +10,12 @@ import app.padelumpire.engine.Announcement
 import app.padelumpire.engine.MatchStore
 import app.padelumpire.engine.ScoreText
 import app.padelumpire.engine.Team
+import app.padelumpire.engine.Command
+import app.padelumpire.engine.Lang
+import app.padelumpire.engine.MatchState
+import app.padelumpire.engine.TeamNames
+import app.padelumpire.ai.AiHelper
+import app.padelumpire.ai.AiResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -251,5 +257,71 @@ class AppBehaviourTest {
         say("cucu deshacer"); assertTrue(speaker.said.last().startsWith("Corrección. Cuarenta, quince."))
         assertEquals("Deshacer", titles().last())
         assertEquals("40–15 puntos · 0–0 juegos · 0–0 sets", texts().last())
+    }
+
+    private class FakeAi(var answer: AiResult) : AiHelper {
+        val asked = mutableListOf<String>()
+        override fun interpret(words: String, state: MatchState, names: TeamNames, voice: Lang, listen: Lang, done: (AiResult) -> Unit) {
+            asked += words; done(answer)
+        }
+    }
+
+    @Test fun startWithTeamBAndSeparateLanguagesByVoice() {
+        val c = controller()
+        var sid = 300L
+        fun say(t: String): MatchController.VoiceOutcome { now += 20_000; return c.onSpeech(listOf(t), ++sid) }
+        say("cucu change serve to start with team B")
+        assertEquals(Team.THEM, c.state.server)
+        assertEquals(Team.THEM, settings.value.firstServer)
+        assertEquals("Team B to serve.", speaker.said.last())
+        say("gamja I'll speak English but say the scores in Spanish")
+        assertEquals(Lang.ES, settings.value.voiceLang)
+        assertEquals(Lang.EN, settings.value.listenLang)
+        assertEquals(Lang.EN, settings.value.language) // the screens stay as they were
+        assertEquals("en-US", settings.value.recognizerTag("en-US"))
+        // English commands, Spanish calls.
+        say("guma our point")
+        assertTrue(speaker.said.last(), speaker.said.last().contains("quince", ignoreCase = true))
+        say("쿠쿠 their point"); assertTrue(speaker.said.last(), speaker.said.last().contains("iguales"))
+    }
+
+    @Test fun aiHelperReadsFreeWordingOnlyWhenTurnedOn() {
+        val fake = FakeAi(AiResult.Ok(listOf(Command.SetFirstServer(Team.THEM), Command.SetLanguage(Lang.ES, null))))
+        val c = MatchController(MatchStore(dir), settings, speaker, ScoreNotifier(ctx, settings), ai = fake, clock = { now })
+        var sid = 400L
+        fun say(t: String): MatchController.VoiceOutcome { now += 20_000; return c.onSpeech(listOf(t), ++sid) }
+        // Off by default: no call, the umpire asks again.
+        assertEquals(MatchController.VoiceOutcome.NOT_UNDERSTOOD, say("cucu let team bee open the match and talk in castilian"))
+        assertTrue(fake.asked.isEmpty())
+        settings.update { it.copy(aiEnabled = true) }; settings.aiKey = "test-key"
+        assertEquals(MatchController.VoiceOutcome.ASKING_AI, say("cucu let team bee open the match and talk in castilian"))
+        assertEquals(listOf("let team bee open the match and talk in castilian"), fake.asked)
+        assertEquals(Team.THEM, c.state.server)
+        assertEquals(Lang.ES, settings.value.voiceLang)
+        assertEquals("Saca el Equipo B.", speaker.said.last())
+        // Ordinary talk never reaches the AI, and a "none" answer changes nothing.
+        say("what a great rally that was")
+        assertEquals(1, fake.asked.size)
+        fake.answer = AiResult.Ok(emptyList())
+        val rallies = c.record.rallies.size
+        say("cucu the weather is lovely")
+        assertEquals(rallies, c.record.rallies.size)
+        assertEquals("Perdón, repite.", speaker.said.last())
+        // A failure is logged and the umpire asks again; the score is untouched.
+        fake.answer = AiResult.Failed("no connection"); now += 10_000
+        say("cucu something odd")
+        assertEquals(rallies, c.record.rallies.size)
+        assertTrue(c.record.transcript.any { it.note == "AI helper: no connection" })
+    }
+
+    @Test fun claudeRequestIsSmallAndStructured() {
+        val helper = app.padelumpire.ai.ClaudeAiHelper({ "" }, { "" })
+        val p = helper.params("start with team b", app.padelumpire.engine.AiProtocol.DEFAULT_MODEL)
+        assertEquals("claude-haiku-5-5", p.model().asString())
+        val dump = p.toString()
+        assertTrue(dump, dump.contains("set_first_server") && dump.contains("start with team b"))
+        var got: AiResult? = null
+        helper.interpret("x", app.padelumpire.engine.MatchState(app.padelumpire.engine.MatchConfig()), TeamNames(), Lang.EN, Lang.EN) { got = it }
+        assertEquals(AiResult.Failed("no API key"), got)
     }
 }

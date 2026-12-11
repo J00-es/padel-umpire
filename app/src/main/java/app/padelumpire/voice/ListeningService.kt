@@ -271,7 +271,7 @@ class ListeningService : Service() {
         attentionRaised = true
         app.notifier.micAttention(text)
         app.controller.logSystem("Mic attention: $text")
-        app.announcer.say(Calls.micAttention(app.settings.value.language))
+        app.announcer.say(Calls.micAttention(app.settings.value.voiceLang))
         runCatching {
             val v = getSystemService(Vibrator::class.java)
             v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400), -1))
@@ -354,6 +354,8 @@ class ListeningService : Service() {
             "cucu", "cucu our point", "cucu their point", "cucu score", "cucu undo", "cucu deuce", "cucu advantage", "cucu game",
             "cucu who serves", "cucu what set", "cucu punto nuestro", "cucu punto suyo", "cucu marcador", "cucu deshacer",
             "cucu iguales", "cucu ventaja", "cucu juego", "cucu quién saca", "Team A", "Team B", "Equipo A", "Equipo B",
+            "gamja", "guma", "gamja our point", "guma their point", "cucu start with Team B", "cucu speak Spanish",
+            "cucu scores in Spanish", "cucu I'll speak English",
         )
         const val ACTION_STOP = "app.padelumpire.STOP_LISTENING"
         private val _status = MutableStateFlow(MicStatus())

@@ -84,6 +84,13 @@ class MatchSession(record: MatchRecord) {
         return true
     }
 
+    /** Makes [team] the first server of the match and replays every rally from there. */
+    fun setFirstServer(team: Team): Boolean {
+        if (record.config.firstServer == team) return false
+        updateConfig(record.config.copy(firstServer = team))
+        return true
+    }
+
     /** Changes the rules and replays every rally under them. */
     fun updateConfig(config: MatchConfig) {
         record = record.copy(config = config)

@@ -27,7 +27,12 @@ enum class VoiceChoice(private val en: String, private val es: String, private v
 
 @Serializable
 data class AppSettings(
+    /** Screen language; also the voice and listening language unless those are set on their own. */
     val language: Lang = Lang.EN,
+    /** The umpire's spoken language. Null = same as the screen. */
+    val voiceLanguage: Lang? = null,
+    /** The language the players speak commands in. Null = same as the screen. */
+    val listenLanguage: Lang? = null,
     val usName: String = "Team A",
     val themName: String = "Team B",
     val deuceRule: DeuceRule = DeuceRule.ADVANTAGE,
@@ -54,20 +59,25 @@ data class AppSettings(
     /** Extra spellings of the wake word, comma separated. */
     val extraWakeWords: String = "",
     val liveScoreboard: Boolean = false,
+    /** Optional AI helper for free wording after the wake word (needs the player's own Anthropic API key). */
+    val aiEnabled: Boolean = false,
+    val aiModel: String = app.padelumpire.engine.AiProtocol.DEFAULT_MODEL,
     val googleWebClientId: String = "",
     val players: List<Player> = emptyList(),
 ) {
     val names get() = TeamNames(usName.ifBlank { "Team A" }, themName.ifBlank { "Team B" })
-    val calls get() = CallSettings(names, scoreOrder, announceChangeEnds, announceServer, language)
+    val voiceLang: Lang get() = voiceLanguage ?: language
+    val listenLang: Lang get() = listenLanguage ?: language
+    val calls get() = CallSettings(names, scoreOrder, announceChangeEnds, announceServer, voiceLang)
     val wakeWords get() = extraWakeWords.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     fun matchConfig() = MatchConfig(
         setsToWin = setsToWin, deuceRule = deuceRule, finalSetMatchTiebreak = finalSetMatchTiebreak, firstServer = firstServer,
     )
 
-    /** Speech recognizer language tag: the explicit setting, else the app language. */
+    /** Speech recognizer language tag: the explicit setting, else the listening language. */
     fun recognizerTag(deviceTag: String): String = recognitionLanguage.ifBlank {
-        val want = language.code
-        if (deviceTag.lowercase().startsWith(want)) deviceTag else if (language == Lang.ES) "es-ES" else "en-US"
+        val want = listenLang.code
+        if (deviceTag.lowercase().startsWith(want)) deviceTag else if (listenLang == Lang.ES) "es-ES" else "en-US"
     }
 }
 
@@ -87,6 +97,12 @@ class SettingsRepo(ctx: Context) {
         prefs.edit().putString("settings", json.encodeToString(AppSettings.serializer(), n)).apply()
         _flow.value = n
     }
+
+    /** The player's own Anthropic API key. Kept apart from the other settings and never written anywhere else. */
+    var aiKey: String
+        get() = secret.getString("ai_key", "").orEmpty()
+        set(v) { secret.edit().putString("ai_key", v.trim()).apply() }
+    private val secret = ctx.getSharedPreferences("umpire_secret", Context.MODE_PRIVATE)
 
     /** Monotonic notification id so every score alert is a brand-new notification. */
     fun nextNotificationId(): Int {

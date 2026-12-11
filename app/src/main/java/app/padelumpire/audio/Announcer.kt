@@ -49,7 +49,7 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
     private val players = mutableListOf<MediaPlayer>()
     private var focus: AudioFocusRequest? = null
 
-    private val lang get() = settings.value.language
+    private val lang get() = settings.value.voiceLang
     private var ttsLang: app.padelumpire.engine.Lang? = null
 
     /** One folder of recorded clips per language. */

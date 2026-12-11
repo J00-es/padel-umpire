@@ -6,6 +6,11 @@ as long as the phone's recognizer hears them (it listens in the app language).
 
 ## English
 
+### Wake word
+
+- Start with cucu, gamja or guma (also 쿠쿠, 꾸꾸, 감자, 구마). If your phone spells it differently, use Settings › Teach my wake word.
+- You can also say just the wake word, wait for the umpire to answer, then say the command.
+
 ### Point for Team A (us)
 
 - “Cucu, our point”
@@ -53,6 +58,13 @@ as long as the phone's recognizer hears them (it listens in the app language).
 - “Cucu, we serve”  ·  “Cucu, Team A serves”
 - “Cucu, they serve”  ·  “Cucu, Team B serves”
 - “Cucu, switch server”
+- Who served first: “Cucu, start with Team B”  ·  “Gamja, Team A starts”  ·  “Cucu, change serve to start with Team B”
+
+### Languages
+
+- “Cucu, speak Spanish”  ·  “Cucu, scores in English” (the umpire's voice)
+- “Cucu, I'll speak English” (what it listens for)
+- “Cucu, I'll speak English but say the scores in Spanish”  ·  “Guma, everything in Spanish”
 
 ### Match and umpire
 
@@ -63,6 +75,11 @@ as long as the phone's recognizer hears them (it listens in the app language).
 - “Cucu, stop listening”
 
 ## Español
+
+### Palabra de activación
+
+- Empieza con cucu, gamja o guma (también 쿠쿠, 꾸꾸, 감자, 구마). Si tu teléfono la escribe distinto, usa Ajustes › Enseñar la palabra.
+- También puedes decir solo la palabra, esperar a que el árbitro conteste y decir la orden.
 
 ### Punto para el Equipo A (nosotros)
 
@@ -111,6 +128,13 @@ as long as the phone's recognizer hears them (it listens in the app language).
 - «Cucu, sacamos nosotros»  ·  «Cucu, saca el Equipo A»
 - «Cucu, sacan ellos»  ·  «Cucu, saca el Equipo B»
 - «Cucu, cambia el saque»
+- Quién sacó primero: «Cucu, empieza el Equipo B»  ·  «Gamja, empezamos nosotros»  ·  «Cucu, cambia el saque para empezar con el Equipo B»
+
+### Idiomas
+
+- «Cucu, habla en español»  ·  «Cucu, marcador en inglés» (la voz del árbitro)
+- «Cucu, te hablo en inglés» (el idioma en que escucha)
+- «Cucu, te hablo en inglés pero canta el marcador en español»  ·  «Cucu, todo en español»
 
 ### Partido y árbitro
 
