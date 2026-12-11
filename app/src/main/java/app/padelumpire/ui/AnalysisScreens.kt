@@ -49,25 +49,25 @@ fun HistoryScreen(act: MainActivity, go: (Screen) -> Unit) {
     }
     val fmt = remember { SimpleDateFormat("EEE d MMM, HH:mm", Locale.UK) }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
-        BackBar("History") { go(Screen.Score) }
-        if (matches.isEmpty()) Text("No matches yet.", color = C.Dim)
+        BackBar(tr("History", "Historial")) { go(Screen.Score) }
+        if (matches.isEmpty()) Text(tr("No matches yet.", "Aún no hay partidos."), color = C.Dim)
         LazyColumn {
             items(matches, key = { it.id }) { r ->
                 val s = remember(r.id, r.rallies.size) { PadelScoring.replay(r.config, r.rallies) }
                 Column(Modifier.fillMaxWidth().clickable { go(Screen.Analysis(r.id)) }.padding(vertical = 10.dp)) {
                     Text(
-                        "${fmt.format(Date(r.startedAt))}${if (r.id == ui.record.id) "  · current" else ""}",
+                        "${fmt.format(Date(r.startedAt))}${if (r.id == ui.record.id) tr("  · current", "  · actual") else ""}",
                         color = C.Dim, fontSize = 13.sp,
                     )
-                    Text("${r.names.us} vs ${r.names.them}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("${r.names.label(app.padelumpire.engine.Team.US, UiLang.current)} vs ${r.names.label(app.padelumpire.engine.Team.THEM, UiLang.current)}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Text(
                         when (s.winner) {
-                            null -> "In progress · ${ScoreText.compact(s)}"
-                            else -> "${if (s.winner == app.padelumpire.engine.Team.US) "Won" else "Lost"} · ${ScoreText.completedSets(s)}"
+                            null -> "${tr("In progress", "En juego")} · ${ScoreText.compact(s, UiLang.current)}"
+                            else -> "${if (s.winner == app.padelumpire.engine.Team.US) tr("Team A won", "Ganó el Equipo A") else tr("Team B won", "Ganó el Equipo B")} · ${ScoreText.completedSets(s)}"
                         },
                         color = if (s.winner == app.padelumpire.engine.Team.US) C.Ok else if (s.winner != null) C.Warn else C.Text,
                     )
-                    Text("${r.rallies.size} points · ${r.transcript.count { it.kind == EntryKind.SPEECH }} transcript lines", color = C.Dim, fontSize = 13.sp)
+                    Text(tr("${r.rallies.size} points · ${r.transcript.count { it.kind == EntryKind.SPEECH }} transcript lines", "${r.rallies.size} puntos · ${r.transcript.count { it.kind == EntryKind.SPEECH }} líneas de transcripción"), color = C.Dim, fontSize = 13.sp)
                 }
                 HorizontalDivider(color = C.CourtLine)
             }
@@ -84,10 +84,11 @@ fun AnalysisScreen(act: MainActivity, id: String, go: (Screen) -> Unit) {
     var filter by remember { mutableStateOf("All") }
     var confirmDelete by remember { mutableStateOf(false) }
     if (record == null) {
-        Column(Modifier.padding(12.dp)) { BackBar("Analysis") { go(Screen.History) }; Text("Match not found.") }
+        Column(Modifier.padding(12.dp)) { BackBar(tr("Analysis", "Análisis")) { go(Screen.History) }; Text(tr("Match not found.", "Partido no encontrado.")) }
         return
     }
-    val a = remember(record) { MatchAnalyzer.analyze(record) }
+    val lang = UiLang.current
+    val a = remember(record, lang) { MatchAnalyzer.analyze(record, lang) }
     val fmt = remember { SimpleDateFormat("HH:mm:ss", Locale.UK) }
     val entries = record.transcript.filter {
         when (filter) {
@@ -99,16 +100,16 @@ fun AnalysisScreen(act: MainActivity, id: String, go: (Screen) -> Unit) {
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(12.dp)) {
-        item { BackBar("Why we won / lost") { go(Screen.History) } }
+        item { BackBar(tr("Why we won / lost", "Por qué ganamos / perdimos")) { go(Screen.History) } }
         item {
-            Section("The story") {
+            Section(tr("The story", "La historia")) {
                 a.insights.forEachIndexed { i, s ->
                     Text((if (i == 0) "" else "• ") + s, fontSize = if (i == 0) 20.sp else 16.sp, fontWeight = if (i == 0) FontWeight.Bold else FontWeight.Normal)
                 }
             }
         }
         if (a.momentum.size > 1) item {
-            Section("Momentum (up = you on top)") {
+            Section(tr("Momentum (up = you on top)", "Dinámica (arriba = Equipo A por delante)")) {
                 val pts = listOf(0) + a.momentum
                 val max = maxOf(1, pts.maxOf { kotlin.math.abs(it) })
                 Canvas(Modifier.fillMaxWidth().height(140.dp)) {
@@ -122,41 +123,41 @@ fun AnalysisScreen(act: MainActivity, id: String, go: (Screen) -> Unit) {
                     }
                     drawPath(path, C.Ball, style = Stroke(width = 5f))
                 }
-                a.sets.forEach { Text("Set ${it.set}: points ${it.pointsUs}–${it.pointsThem}${it.result?.let { r -> " · games ${r.label()}" } ?: ""}", color = C.Dim) }
+                a.sets.forEach { Text("Set ${it.set}: ${tr("points", "puntos")} ${it.pointsUs}–${it.pointsThem}${it.result?.let { r -> " · ${tr("games", "juegos")} ${r.label()}" } ?: ""}", color = C.Dim) }
             }
         }
         item {
-            Section("Numbers (${record.names.us} · ${record.names.them})") {
-                StatRow("Points won", "${a.us.pointsWon}", "${a.them.pointsWon}")
-                StatRow("Service points won", pct(a.us.servicePointsWon, a.us.servicePointsPlayed), pct(a.them.servicePointsWon, a.them.servicePointsPlayed))
-                StatRow("Service games held", frac(a.us.serviceGamesWon, a.us.serviceGamesPlayed), frac(a.them.serviceGamesWon, a.them.serviceGamesPlayed))
-                StatRow("Break points converted", frac(a.us.breakPointsConverted, a.us.breakPointChances), frac(a.them.breakPointsConverted, a.them.breakPointChances))
-                StatRow("Break points saved", frac(a.us.breakPointsSaved, a.us.breakPointsFaced), frac(a.them.breakPointsSaved, a.them.breakPointsFaced))
-                StatRow("Pressure points won", "${a.us.pressurePointsWon}", "${a.them.pressurePointsWon}")
-                if (a.deuceGames > 0) StatRow("Deuce games won", "${a.us.deuceGamesWon}", "${a.them.deuceGamesWon}")
-                if (a.goldenPoints > 0) StatRow("Golden points won", "${a.us.goldenPointsWon}", "${a.them.goldenPointsWon}")
-                if (a.tiebreaks > 0) StatRow("Tiebreaks won", "${a.us.tiebreaksWon}", "${a.them.tiebreaksWon}")
-                StatRow("Longest point run", "${a.us.longestPointRun}", "${a.them.longestPointRun}")
-                StatRow("Longest game run", "${a.us.longestGameRun}", "${a.them.longestGameRun}")
+            Section("${tr("Numbers", "Números")} (${record.names.label(app.padelumpire.engine.Team.US, lang)} · ${record.names.label(app.padelumpire.engine.Team.THEM, lang)})") {
+                StatRow(tr("Points won", "Puntos ganados"), "${a.us.pointsWon}", "${a.them.pointsWon}")
+                StatRow(tr("Service points won", "Puntos ganados al saque"), pct(a.us.servicePointsWon, a.us.servicePointsPlayed), pct(a.them.servicePointsWon, a.them.servicePointsPlayed))
+                StatRow(tr("Service games held", "Juegos de saque ganados"), frac(a.us.serviceGamesWon, a.us.serviceGamesPlayed), frac(a.them.serviceGamesWon, a.them.serviceGamesPlayed))
+                StatRow(tr("Break points converted", "Bolas de break convertidas"), frac(a.us.breakPointsConverted, a.us.breakPointChances), frac(a.them.breakPointsConverted, a.them.breakPointChances))
+                StatRow(tr("Break points saved", "Bolas de break salvadas"), frac(a.us.breakPointsSaved, a.us.breakPointsFaced), frac(a.them.breakPointsSaved, a.them.breakPointsFaced))
+                StatRow(tr("Pressure points won", "Puntos de presión ganados"), "${a.us.pressurePointsWon}", "${a.them.pressurePointsWon}")
+                if (a.deuceGames > 0) StatRow(tr("Deuce games won", "Juegos con iguales ganados"), "${a.us.deuceGamesWon}", "${a.them.deuceGamesWon}")
+                if (a.goldenPoints > 0) StatRow(tr("Golden points won", "Puntos de oro ganados"), "${a.us.goldenPointsWon}", "${a.them.goldenPointsWon}")
+                if (a.tiebreaks > 0) StatRow(tr("Tiebreaks won", "Tie-breaks ganados"), "${a.us.tiebreaksWon}", "${a.them.tiebreaksWon}")
+                StatRow(tr("Longest point run", "Mejor racha de puntos"), "${a.us.longestPointRun}", "${a.them.longestPointRun}")
+                StatRow(tr("Longest game run", "Mejor racha de juegos"), "${a.us.longestGameRun}", "${a.them.longestGameRun}")
                 reasons(a.us, a.them)?.let { Text(it, color = C.Dim, fontSize = 14.sp) }
-                a.durationMinutes?.let { Text("Duration ≈ $it min", color = C.Dim) }
+                a.durationMinutes?.let { Text(tr("Duration ≈ $it min", "Duración ≈ $it min"), color = C.Dim) }
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-                BigButton("Share report + transcript", Modifier.weight(1f)) {
-                    val text = MatchAnalyzer.report(record, a)
+                BigButton(tr("Share report + transcript", "Compartir informe + transcripción"), Modifier.weight(1f)) {
+                    val text = MatchAnalyzer.report(record, a, lang)
                     act.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_SUBJECT, "Padel match report").putExtra(Intent.EXTRA_TEXT, text), "Share match report"))
+                        .putExtra(Intent.EXTRA_SUBJECT, tr("Padel match report", "Informe del partido de pádel")).putExtra(Intent.EXTRA_TEXT, text), tr("Share match report", "Compartir informe")))
                 }
-                if (record.id != ui.record.id) BigButton("Delete", color = C.Warn) { confirmDelete = true }
+                if (record.id != ui.record.id) BigButton(tr("Delete", "Borrar"), color = C.Warn) { confirmDelete = true }
             }
-            Text("Tip: share to any assistant and ask for coaching on the transcript.", color = C.Dim, fontSize = 13.sp)
+            Text(tr("Tip: share to any assistant and ask for coaching on the transcript.", "Consejo: compártelo con cualquier asistente y pídele consejos sobre la transcripción."), color = C.Dim, fontSize = 13.sp)
         }
         item {
-            Text("Transcript (${record.transcript.size} lines)", fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+            Text(tr("Transcript (${record.transcript.size} lines)", "Transcripción (${record.transcript.size} líneas)"), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("All", "Talk", "Commands", "Umpire").forEach { f -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(f) }) }
+                listOf("All" to "Todo", "Talk" to "Charla", "Commands" to "Comandos", "Umpire" to "Árbitro").forEach { (f, fe) -> FilterChip(selected = filter == f, onClick = { filter = f }, label = { Text(tr(f, fe)) }) }
             }
         }
         items(entries) { e ->
@@ -172,10 +173,10 @@ fun AnalysisScreen(act: MainActivity, id: String, go: (Screen) -> Unit) {
     }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete this match?") },
-        text = { Text("Score, analysis and transcript will be removed from this phone.") },
-        confirmButton = { TextButton(onClick = { confirmDelete = false; act.app.store.delete(record.id); go(Screen.History) }) { Text("Delete") } },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+        title = { Text(tr("Delete this match?", "¿Borrar este partido?")) },
+        text = { Text(tr("Score, analysis and transcript will be removed from this phone.", "El marcador, el análisis y la transcripción se borrarán de este teléfono.")) },
+        confirmButton = { TextButton(onClick = { confirmDelete = false; act.app.store.delete(record.id); go(Screen.History) }) { Text(tr("Delete", "Borrar")) } },
+        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel", "Cancelar")) } },
     )
 }
 
@@ -184,7 +185,7 @@ private fun frac(n: Int, d: Int) = if (d == 0) "–" else "$n/$d"
 
 private fun reasons(us: TeamStats, them: TeamStats): String? {
     if (us.reasons.isEmpty() && them.reasons.isEmpty()) return null
-    return "Called reasons · won: ${us.reasons.entries.joinToString { "${it.key} ${it.value}" }.ifBlank { "–" }} · lost: ${them.reasons.entries.joinToString { "${it.key} ${it.value}" }.ifBlank { "–" }}"
+    return "${tr("Called reasons · Team A won", "Motivos cantados · ganó el Equipo A")}: ${us.reasons.entries.joinToString { "${it.key} ${it.value}" }.ifBlank { "–" }} · ${tr("Team B won", "ganó el Equipo B")}: ${them.reasons.entries.joinToString { "${it.key} ${it.value}" }.ifBlank { "–" }}"
 }
 
 @Composable

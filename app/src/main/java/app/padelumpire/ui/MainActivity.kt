@@ -46,7 +46,7 @@ class MainActivity : ComponentActivity() {
     private var afterNotifPermission: ((Boolean) -> Unit)? = null
 
     private val micPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) afterMicPermission?.invoke() else Toast.makeText(this, "Microphone permission is needed for voice scoring. The buttons still work.", Toast.LENGTH_LONG).show()
+        if (ok) afterMicPermission?.invoke() else Toast.makeText(this, tr("Microphone permission is needed for voice scoring. The buttons still work.", "Hace falta el permiso de micrófono para la voz. Los botones siguen funcionando."), Toast.LENGTH_LONG).show()
         afterMicPermission = null
     }
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -59,6 +59,7 @@ class MainActivity : ComponentActivity() {
             UmpireTheme {
                 val settings by app.settings.flow.collectAsStateWithLifecycle()
                 val mic by ListeningService.status.collectAsStateWithLifecycle()
+                UiLang.current = settings.language
                 val courtside = settings.courtsideMode && mic.state != MicState.OFF
                 LaunchedEffect(courtside) { applyCourtside(courtside) }
                 BackHandler(enabled = screen != Screen.Score) { screen = Screen.Score }

@@ -1,6 +1,6 @@
 # Padel Umpire
 
-A private Android app that acts as your courtside padel umpire. Leave the phone by the court, say “Win” or “Lose” after each rally, and a calm British umpire calls the score. Your Fitbit mirrors a notification after every score change. Everything you say is transcribed as text so you can review afterwards why you won or lost.
+A private Android app that acts as your courtside padel umpire. Leave the phone by the court, say “Cucu, our point” or “Cucu, their point” after each rally (or just say the new score), and a calm umpire calls the score in English or Spanish. Your Fitbit mirrors a notification after every score change. Everything you say is transcribed as text so you can review afterwards why you won or lost.
 
 Everything runs on the phone. There is no cloud backend, no analytics and no paid service, and raw audio is never stored.
 
@@ -14,19 +14,41 @@ To build it yourself: `./gradlew :app:assembleDebug` (needs JDK 17+ and the Andr
 
 ## How you score
 
-| You say (on its own) | What happens |
-|---|---|
-| **“Win”** (or “Our point”, “Point us”) | Your team wins the rally |
-| **“Lose”** (or “Their point”, “Point them”) | They win the rally |
-| **“Score”** (or “What’s the score?”, “Current score”) | Reads points, games and sets. Changes nothing and sends no alert |
-| **“Undo”** | Removes the last rally, even one that ended a game, set or match |
-| “Win smash”, “Lose net”, “Lose out”, “Win volley”, “Lose double fault” … | Same as Win/Lose, and the reason goes into the analysis |
+Every command starts with the wake word **“cucu”**. Without it nothing ever scores, so you can talk freely.
+The two sides are **Team A** (“we / us / our”, the phone owner's team) and **Team B** (“they / them / their”).
 
-* Only a short command on its own counts. Sentences like “we lost that one” go into the transcript and never score.
+| You say | What happens |
+|---|---|
+| **“Cucu, our point”** (or “we scored”, “our score”, “we win”, “we got it”, “Team A”, “they missed” …) | Team A wins the rally |
+| **“Cucu, their point”** (or “they scored”, “their score”, “they win”, “they got it”, “we lost”, “Team B” …) | Team B wins the rally |
+| **“Cucu, forty fifteen”**, “Cucu, 40”, “Cucu, deuce”, “Cucu, advantage us”, “Cucu, game” | Say the new score: the umpire works out who won the rally |
+| **“Cucu, score”**, “what set is it?”, “how many games?”, “who serves?”, “how long have we played?”, “stats”, “repeat” | Answers aloud. Changes nothing and sends no alert |
+| **“Cucu, undo”** (“take it back”, “wrong”) | Removes the last rally, even one that ended a game, set or match |
+| “Cucu, we serve” / “they serve” / “switch server” | Sets who is serving |
+| “Cucu, our point, smash” / “their point, net” / “ace” / “double fault” | Scores, and the reason goes into the analysis |
+| “Cucu, new match” then “Cucu, confirm”; “golden point rules”; “advantage rules”; “quiet”; “call every point”; “louder”; “softer”; “let”; “stop listening” | Match and umpire controls |
+
+The full script, in English and Spanish, is in [COMMANDS.md](COMMANDS.md) and in the app under Menu › Voice commands.
+
+* **Spoken scores are safe.** After a rally only two scores are possible. If what you say fits one, that team gets the point. If it fits both (“advantage” at deuce), the umpire asks whose point. If it fits neither (“cucu, 50”, or a two-point jump), it says “That doesn't match the score” and changes nothing.
+* Say “cucu” on its own and the umpire answers “Listening” and waits about nine seconds for the command.
+* If the “Heard:” line shows your “cucu” spelled some other way, add that spelling in Settings › Voice commands. Common spellings (cuckoo, cu cu, coo coo, kuku, cuco) are built in.
 * The mic pauses while the umpire speaks, so its own calls are never heard as commands.
-* If the same command arrives twice within 2.5 seconds (a duplicate result, an echo, or you repeating yourself), it counts once. You can change the window in Settings.
-* The two big **+ US / + THEM** buttons, **Undo** and **Score** always work as a backup.
-* If you rename the teams (for example Blue and Red), “Blue”, “Point blue” and “Red point” also work.
+* If the same command arrives twice within 2.5 seconds (a duplicate result, an echo, or you repeating yourself), it counts once.
+* The two big **+ TEAM A / + TEAM B** buttons, **Undo** and **Score** always work as a backup.
+* Custom team names (for example Blue and Red) also work: “Cucu, point Blue”.
+
+### Serving
+
+Choose who serves first under **New match**. The umpire says who serves before every game (“Team B to serve.”) and calls the **server's score first**, as umpires do. Wrong server? Say “Cucu, we serve” or “Cucu, switch server”; no points are lost. Settings can switch to “always Team A's score first”.
+
+### Languages
+
+Settings › **Language · Idioma**: English or Español. It changes the screens, the umpire's voice (George/Emma in English, Álex/Dora in Spanish), the notifications, the analysis and the language the microphone expects. Spanish calls follow Spanish padel usage: “Quince, nada”, “Iguales”, “Ventaja para el Equipo A”, “Juego para el Equipo B”, “Saca el Equipo A”.
+
+### Sideways scoreboard
+
+Turn the phone to landscape and the whole screen becomes a scoreboard readable from the back of the court: giant points for each team, games and sets in the middle, a ball marking the server, and a slim bar with + Team A, Undo, Listening, Score and + Team B.
 
 ### Do I need to follow points, games and sets?
 
@@ -36,10 +58,10 @@ Defaults: best of three, **classic advantage**, 7-point tiebreak at 6–6 (win b
 
 ## The announcer
 
-* **George** (British male) and **Emma** (British female) are pre-rendered and bundled: 243 calls each, made with the open Kokoro-82M model (Apache-2.0). Nothing is streamed and nothing is paid per rally. `tools/render_voice.py` regenerates them.
-* Ordinary rallies get a short call (“Thirty, fifteen.”). The umpire also announces games, change of ends, tiebreaks, sets and the match. Saying “Score” gets “Thirty, fifteen. We lead four games to three. One set all.”
+* **George** and **Emma** (British English) and **Álex** and **Dora** (Spanish) are pre-rendered and bundled: 260 calls each, made with the open Kokoro-82M model (Apache-2.0). Nothing is streamed and nothing is paid per rally. `tools/render_voice.py` regenerates them.
+* Ordinary rallies get a short call (“Thirty, fifteen.”). The umpire also announces games, change of ends, tiebreaks, sets and the match. Saying “Cucu, score” gets “Thirty, fifteen. Team A leads four games to three. One set all.”
 * Settings has **Hear announcer** and **Hear a game** previews. **Phone’s system voice** is the fallback (British locale), and it also speaks custom team names.
-* **My voice**: Settings › Record my own voice. You record the umpire lines yourself, most-used first, and any line you skip uses George. This is your own recordings, not AI voice cloning (see “Not built” below).
+* **My voice**: Settings › Record my own voice. You record the umpire lines yourself, most-used first, and any line you skip uses the bundled voice (one set of recordings per language). This is your own recordings, not AI voice cloning (see “Not built” below).
 * Sound plays through the phone’s current media output, including a connected Bluetooth speaker.
 
 ## Fitbit alerts
@@ -74,24 +96,26 @@ Every recognised phrase is saved as text with its time and the score at that mom
 ## Two-minute courtside test
 
 1. Connect your Bluetooth speaker if you’re using one. Open the app and tap **Start listening**. The chip should turn green and read “Listening”.
-2. Say **“Win”**. You should hear “Fifteen, love.” and see 15–0. If alerts are on, the watch buzzes.
-3. Say **“Win”** again right away. It is ignored as a duplicate (shown in amber in the transcript). After a few seconds, say **“Lose”**. You should hear “Fifteen all.”
-4. Say “that was a great shot”. The score doesn’t change, and the line appears under “Heard:”.
-5. Say **“Score”**. You get the full readout and no watch buzz.
-6. Say **“Undo”**. You hear “Correction. Fifteen, love.”
-7. Tap **+ US** three times. You should hear “Our game. We lead one game to love. Change ends.”
-8. Turn the screen off (power button) for 30 seconds, then say **“Win”**. Check whether it counted (see the limits below).
-9. Force-close the app, reopen it, and check that the score is unchanged and **Undo** still works.
+2. Say **“Cucu, our point”**. You should hear “Fifteen, love.” and see 15–0. If alerts are on, the watch buzzes. Look at the “Heard:” line: if “cucu” was written differently, add that spelling in Settings.
+3. Say **“Cucu, our point”** again right away. It is ignored as a duplicate. After a few seconds, say **“Cucu, they scored”**. You should hear “Fifteen all.”
+4. Say “our point, that was a great shot” without cucu. The score doesn’t change.
+5. Say **“Cucu, thirty fifteen”**. Team A gets the point. Then say **“Cucu, 50”**: “That doesn't match the score.”
+6. Say **“Cucu, score”**, then **“Cucu, who serves?”**. You get answers and no watch buzz.
+7. Say **“Cucu, undo”**. You hear “Correction. Fifteen all …”
+8. Turn the phone sideways and check you can read the score from across the court.
+9. Tap **+ Team A** until the game ends. You should hear “Game, Team A. Team A leads one game to love. Change ends. Team B to serve.”
+10. Turn the screen off (power button) for 30 seconds, then say **“Cucu, our point”**. Check whether it counted (see the limits below).
+11. Force-close the app, reopen it, and check that the score is unchanged and **Undo** still works.
 
 ## What was tested (in this build environment)
 
-* **33 engine tests** (pure Kotlin, no Android): 40–40 under advantage (deuce, AD, back to deuce) and golden point; 6–6 tiebreak to 7–5 and to 9–7 (win by two), with tiebreak serve order; sets needing a two-game lead; match end at 2–1, with points refused afterwards; undo across a set boundary and across match end; the match-tiebreak option; change of ends; score recovery after a restart, with undo history intact; fallback to the backup file when the save is damaged; voice parser accepting commands and rejecting chatter and every umpire phrase; duplicate voice results counting once; consecutive alert payloads distinct and exact (“30–15 points · 4–3 games · 1–1 sets”); every clip used in 60 random full matches existing, with matching text.
-* **9 Robolectric tests** (Android framework on the JVM): the real `NotificationManager` gets three different notification IDs for three consecutive points; a score readout posts nothing; undo, new match, reset and match end each alert; alerts off posts nothing; voice duplicates through the controller; restart across a set boundary; and a UI smoke test that launches the app, taps the buttons and opens each screen.
-* Android lint: 0 errors. The voice clips were checked with an offline Whisper transcription.
+* **49 engine tests** (pure Kotlin, no Android): 40–40 under advantage (deuce, AD, back to deuce) and golden point; 6–6 tiebreak to 7–5 and to 9–7 (win by two), with tiebreak serve order; match end at 2–1, with points refused afterwards; undo across a set boundary and across match end; restart recovery with undo history; damaged-save fallback; duplicate voice results counting once; consecutive alert payloads distinct and exact; every clip used in 60 random matches per language existing with matching text. New: the wake word is required and its recognizer spellings work; about 60 ways of awarding a point in English and Spanish; mixed or negated wording is refused; ordinary talk and every umpire phrase in both languages never score; spoken scores (one rally only, server-first order, deuce, advantage, ambiguity, tiebreak numbers, game/set/match calls, “50” rejected); every example in the in-app command guide is understood; Spanish calls and alerts; server announcements; set-server and rule changes keeping every rally.
+* **15 Robolectric tests** (Android framework on the JVM): the real `NotificationManager` gets a different notification ID for each consecutive point; score, server and set questions post nothing; undo, new match, reset and match end each alert; alerts off posts nothing; duplicates through the controller; restart across a set boundary; “cucu” alone then a command; spoken scores end to end; server, rules, quiet mode, new match with confirmation and stop listening by voice; a full Spanish sequence; and UI tests for the portrait screens, the landscape scoreboard and the Spanish screens.
+* Android lint: 0 errors. A sample of clips from all four voices was transcribed with an offline Whisper model. English and Spanish sentences came back correct; a few very short Spanish clips (such as “Diez, cero.”) were transcribed poorly by that model, so listen to those on the phone.
 
 ## Needs your phone or hardware to verify
 
-* **Real speech recognition**: accuracy for your voice and accent, on-device versus Google recognizer, and the recognizer’s restart beeps on some phones.
+* **Real speech recognition**: accuracy for your voice and accent, **how your phone spells “cucu”** (the parser was tested on text, not on live audio), English commands while the mic is set to Spanish and the other way round, on-device versus Google recognizer, and the recognizer’s restart beeps on some phones.
 * **Screen off**: the app runs a microphone foreground service with a wake lock, but some phones still cut the recognizer when the screen is off. **Courtside mode** (on by default) keeps the screen awake while listening. Menu › **Dim screen** lowers brightness to save battery. If the mic stops, the chip turns red, the phone vibrates, the umpire says “Microphone needs attention” and a notification is posted. Points are never dropped silently.
 * **Bluetooth earbud or clip-on mic**: Settings › “Use Bluetooth headset mic” is experimental. Some phones then also play the umpire through the earbud.
 * **Bluetooth speaker output** and audio ducking.

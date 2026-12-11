@@ -18,12 +18,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+/** UI language, mirrored from settings. Reading it inside a composable recomposes on change. */
+object UiLang { var current by androidx.compose.runtime.mutableStateOf(app.padelumpire.engine.Lang.EN) }
+fun tr(en: String, es: String): String = UiLang.current.t(en, es)
 
 object C {
     val Court = Color(0xFF0A3B2C)
@@ -83,13 +89,14 @@ fun BigButton(text: String, modifier: Modifier = Modifier, color: Color = C.Ball
         modifier = modifier.heightIn(min = 56.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = textColor),
         shape = RoundedCornerShape(14.dp),
-    ) { Text(text, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+    ) { Text(text, fontSize = if (text.length > 22) 15.sp else 18.sp, fontWeight = FontWeight.Bold, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
 }
 
 @Composable
 fun BackBar(title: String, onBack: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = onBack) { Text("‹ Back", fontSize = 18.sp, color = C.Ball) }
+        TextButton(onClick = onBack) { Text(tr("‹ Back", "‹ Atrás"), fontSize = 18.sp, color = C.Ball) }
         Text(title, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
     }
 }

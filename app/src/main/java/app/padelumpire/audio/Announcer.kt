@@ -49,7 +49,11 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
     private val players = mutableListOf<MediaPlayer>()
     private var focus: AudioFocusRequest? = null
 
-    val myVoiceDir: File get() = File(ctx.filesDir, "myvoice").apply { mkdirs() }
+    private val lang get() = settings.value.language
+    private var ttsLang: app.padelumpire.engine.Lang? = null
+
+    /** One folder of recorded clips per language. */
+    val myVoiceDir: File get() = File(ctx.filesDir, if (lang == app.padelumpire.engine.Lang.ES) "myvoice_es" else "myvoice").apply { mkdirs() }
 
     init { initTts() }
 
@@ -59,13 +63,21 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
             if (ttsReady) {
                 val t = tts ?: return@TextToSpeech
                 t.setAudioAttributes(attrs)
-                t.language = Locale.UK
-                // Prefer a high-quality, offline en-GB voice when the phone has one.
-                runCatching {
-                    t.voices?.filter { it.locale.language == "en" && it.locale.country == "GB" && !it.isNetworkConnectionRequired }
-                        ?.maxByOrNull { it.quality }?.let { t.voice = it }
-                }
+                applyTtsLanguage()
             }
+        }
+    }
+
+    /** British English or Castilian Spanish system voice, preferring a high-quality offline one. */
+    private fun applyTtsLanguage() {
+        val t = tts ?: return
+        if (!ttsReady || ttsLang == lang) return
+        ttsLang = lang
+        val locale = if (lang == app.padelumpire.engine.Lang.ES) Locale("es", "ES") else Locale.UK
+        t.language = locale
+        runCatching {
+            t.voices?.filter { it.locale.language == locale.language && it.locale.country == locale.country && !it.isNetworkConnectionRequired }
+                ?.maxByOrNull { it.quality }?.let { t.voice = it }
         }
     }
 
@@ -81,8 +93,8 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
         return when (voice) {
             VoiceChoice.SYSTEM -> null
             VoiceChoice.MY_VOICE -> File(myVoiceDir, "$id.m4a").takeIf { it.exists() }?.let { Source.FileSrc(it) }
-                ?: asset("george", id)
-            else -> asset(voice.folder!!, id)
+                ?: asset(VoiceChoice.GEORGE.folder(lang)!!, id)
+            else -> asset(voice.folder(lang)!!, id)
         }
     }
 
@@ -154,6 +166,7 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
     private fun speakTts(text: String, gen: Int, done: () -> Unit) {
         val t = tts
         if (t == null || !ttsReady) { main.postDelayed({ done() }, 50); return }
+        applyTtsLanguage()
         t.setSpeechRate(settings.value.systemSpeechRate)
         t.setPitch(0.95f)
         val id = "u$gen-${System.nanoTime()}"

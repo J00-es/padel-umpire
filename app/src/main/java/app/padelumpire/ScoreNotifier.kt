@@ -25,27 +25,29 @@ class ScoreNotifier(private val ctx: Context, private val settings: SettingsRepo
     private val nm = ctx.getSystemService(NotificationManager::class.java)
     private var lastId: Int? = null
 
+    private val lang get() = settings.value.language
+
     init { createChannels() }
 
     fun createChannels() {
         if (Build.VERSION.SDK_INT < 26) return
         nm.createNotificationChannel(
-            NotificationChannel(CH_SCORE, "Score alerts (Fitbit)", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "One alert after every point, game, set, match, undo or reset. Let your Fitbit mirror this channel."
+            NotificationChannel(CH_SCORE, lang.t("Score alerts (Fitbit)", "Avisos de marcador (Fitbit)"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = lang.t("One alert after every point, game, set, match, undo or reset. Let your Fitbit mirror this channel.", "Un aviso tras cada punto, juego, set, partido, deshacer o reinicio. Deja que tu Fitbit refleje este canal.")
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 120)
                 setShowBadge(false)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_LISTEN, "Listening", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "Shown while the umpire is listening for voice commands."
+            NotificationChannel(CH_LISTEN, lang.t("Listening", "Escuchando"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = lang.t("Shown while the umpire is listening for voice commands.", "Se muestra mientras el árbitro escucha comandos de voz.")
                 setShowBadge(false)
             },
         )
         nm.createNotificationChannel(
-            NotificationChannel(CH_MIC, "Microphone needs attention", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "Tells you when voice scoring has stopped and needs a tap."
+            NotificationChannel(CH_MIC, lang.t("Microphone needs attention", "El micrófono necesita atención"), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = lang.t("Tells you when voice scoring has stopped and needs a tap.", "Te avisa cuando la voz se ha parado y hace falta un toque.")
                 enableVibration(true)
                 vibrationPattern = longArrayOf(0, 300, 150, 300)
             },
@@ -58,10 +60,10 @@ class ScoreNotifier(private val ctx: Context, private val settings: SettingsRepo
     /** Returns the notification id posted, or null when alerts are off or not permitted. */
     fun onScoreEvent(e: ScoreEvent, names: TeamNames): Int? {
         if (!settings.value.alertsEnabled) return null
-        return post(AlertText.of(e, names))
+        return post(AlertText.of(e, names, lang))
     }
 
-    fun postTest(): Int? = post(AlertPayload("Test alert", "30–15 points · 4–3 games · 1–1 sets", "If your Fitbit buzzed, you're set"))
+    fun postTest(): Int? = post(AlertPayload(lang.t("Test alert", "Aviso de prueba"), lang.t("30–15 points · 4–3 games · 1–1 sets", "30–15 puntos · 4–3 juegos · 1–1 sets"), lang.t("If your Fitbit buzzed, you're set", "Si tu Fitbit vibró, está listo")))
 
     private fun post(p: AlertPayload): Int? {
         if (!canPost()) return null
@@ -94,7 +96,7 @@ class ScoreNotifier(private val ctx: Context, private val settings: SettingsRepo
         if (!canPost()) return
         val n = NotificationCompat.Builder(ctx, CH_MIC)
             .setSmallIcon(R.drawable.ic_stat_ball)
-            .setContentTitle("Microphone needs attention")
+            .setContentTitle(lang.t("Microphone needs attention", "El micrófono necesita atención"))
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ERROR)
@@ -109,7 +111,7 @@ class ScoreNotifier(private val ctx: Context, private val settings: SettingsRepo
     fun listeningNotification(text: String): Notification =
         NotificationCompat.Builder(ctx, CH_LISTEN)
             .setSmallIcon(R.drawable.ic_stat_ball)
-            .setContentTitle("Umpire is listening")
+            .setContentTitle(lang.t("Umpire is listening", "El árbitro está escuchando"))
             .setContentText(text)
             .setOngoing(true)
             .setOnlyAlertOnce(true)

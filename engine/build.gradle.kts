@@ -15,5 +15,5 @@ tasks.test { testLogging { events("passed", "failed"); showStandardStreams = fal
 tasks.register<JavaExec>("dumpClips") {
     classpath = sourceSets["main"].runtimeClasspath
     mainClass.set("app.padelumpire.engine.DumpClipsKt")
-    args(rootProject.file("tools/clips.json").absolutePath)
+    args(rootProject.file("tools").absolutePath)
 }

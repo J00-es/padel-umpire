@@ -4,6 +4,7 @@ import android.content.Context
 import app.padelumpire.engine.CallOrder
 import app.padelumpire.engine.CallSettings
 import app.padelumpire.engine.DeuceRule
+import app.padelumpire.engine.Lang
 import app.padelumpire.engine.MatchConfig
 import app.padelumpire.engine.Player
 import app.padelumpire.engine.Team
@@ -14,23 +15,29 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 @Serializable
-enum class VoiceChoice(val label: String, val folder: String?) {
-    GEORGE("George · British male (Kokoro)", "george"),
-    EMMA("Emma · British female (Kokoro)", "emma"),
-    MY_VOICE("My voice (clips you record)", null),
-    SYSTEM("Phone's system voice", null),
+enum class VoiceChoice(private val en: String, private val es: String, private val folderEn: String?, private val folderEs: String?) {
+    GEORGE("George · British male (Kokoro)", "Álex · voz masculina (Kokoro)", "george", "alex"),
+    EMMA("Emma · British female (Kokoro)", "Dora · voz femenina (Kokoro)", "emma", "dora"),
+    MY_VOICE("My voice (clips you record)", "Mi voz (clips que grabas)", null, null),
+    SYSTEM("Phone's system voice", "Voz del sistema del teléfono", null, null);
+
+    fun label(lang: Lang) = lang.t(en, es)
+    fun folder(lang: Lang): String? = if (lang == Lang.ES) folderEs else folderEn
 }
 
 @Serializable
 data class AppSettings(
-    val usName: String = "Us",
-    val themName: String = "Them",
+    val language: Lang = Lang.EN,
+    val usName: String = "Team A",
+    val themName: String = "Team B",
     val deuceRule: DeuceRule = DeuceRule.ADVANTAGE,
     val setsToWin: Int = 2,
     val finalSetMatchTiebreak: Boolean = false,
     val firstServer: Team = Team.US,
-    val callOrder: CallOrder = CallOrder.OURS_FIRST,
+    /** v2 key: the default changed to the server's score first. */
+    val scoreOrder: CallOrder = CallOrder.SERVER_FIRST,
     val announceChangeEnds: Boolean = true,
+    val announceServer: Boolean = true,
     val announceEveryPoint: Boolean = true,
     val voice: VoiceChoice = VoiceChoice.GEORGE,
     val systemSpeechRate: Float = 0.92f,
@@ -42,15 +49,26 @@ data class AppSettings(
     val transcribeConversation: Boolean = true,
     val duplicateWindowMs: Long = 2500,
     val recognitionLanguage: String = "",
+    /** Commands must start with "cucu". */
+    val requireWakeWord: Boolean = true,
+    /** Extra spellings of the wake word, comma separated. */
+    val extraWakeWords: String = "",
     val liveScoreboard: Boolean = false,
     val googleWebClientId: String = "",
     val players: List<Player> = emptyList(),
 ) {
-    val names get() = TeamNames(usName.ifBlank { "Us" }, themName.ifBlank { "Them" })
-    val calls get() = CallSettings(names, callOrder, announceChangeEnds)
+    val names get() = TeamNames(usName.ifBlank { "Team A" }, themName.ifBlank { "Team B" })
+    val calls get() = CallSettings(names, scoreOrder, announceChangeEnds, announceServer, language)
+    val wakeWords get() = extraWakeWords.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     fun matchConfig() = MatchConfig(
         setsToWin = setsToWin, deuceRule = deuceRule, finalSetMatchTiebreak = finalSetMatchTiebreak, firstServer = firstServer,
     )
+
+    /** Speech recognizer language tag: the explicit setting, else the app language. */
+    fun recognizerTag(deviceTag: String): String = recognitionLanguage.ifBlank {
+        val want = language.code
+        if (deviceTag.lowercase().startsWith(want)) deviceTag else if (language == Lang.ES) "es-ES" else "en-US"
+    }
 }
 
 class SettingsRepo(ctx: Context) {

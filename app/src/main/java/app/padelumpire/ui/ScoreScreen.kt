@@ -49,61 +49,61 @@ import app.padelumpire.voice.MicStatus
 fun ScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     val ui by act.app.controller.ui.collectAsStateWithLifecycle()
     val mic by ListeningService.status.collectAsStateWithLifecycle()
+    val lang = UiLang.current
     val s = ui.state
-    val names = ui.record.names
+    val nameA = ui.record.names.label(Team.US, lang)
+    val nameB = ui.record.names.label(Team.THEM, lang)
     var menu by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 
     if (act.dimmed) {
         // Battery saver while courtside: near-black screen, tap anywhere to wake.
         Box(Modifier.fillMaxSize().background(Color.Black).clickable { act.setDim(false) }, contentAlignment = Alignment.Center) {
-            Text("${ScoreText.points(s)}   ·   ${ScoreText.games(s)}\nTap to wake", color = Color(0xFF3A5A4C), fontSize = 28.sp, textAlign = TextAlign.Center)
+            Text("${ScoreText.points(s)}   ·   ${ScoreText.games(s)}\n${tr("Tap to wake", "Toca para despertar")}", color = Color(0xFF3A5A4C), fontSize = 28.sp, textAlign = TextAlign.Center)
         }
         return
     }
 
+    val badge = when {
+        s.isOver -> tr("MATCH OVER · ${if (s.winner == Team.US) nameA else nameB} won", "FIN DEL PARTIDO · ganó ${if (s.winner == Team.US) nameA else nameB}")
+        s.inMatchTiebreak -> tr("MATCH TIEBREAK · first to ${s.config.matchTiebreakPoints}", "SÚPER TIE-BREAK · a ${s.config.matchTiebreakPoints}")
+        s.inTiebreak -> tr("TIEBREAK · first to ${s.config.tiebreakPoints}, win by 2", "TIE-BREAK · a ${s.config.tiebreakPoints}, con 2 de diferencia")
+        s.isGoldenPoint -> tr("GOLDEN POINT · next point wins the game", "PUNTO DE ORO · el siguiente punto gana el juego")
+        s.isDeuce -> tr("DEUCE", "IGUALES")
+        s.advantage != null -> tr("ADVANTAGE ${if (s.advantage == Team.US) nameA else nameB}", "VENTAJA ${if (s.advantage == Team.US) nameA else nameB}").uppercase()
+        s.isBreakPoint -> tr("BREAK POINT", "BOLA DE BREAK")
+        else -> "Set ${s.setNumber}"
+    }
+    val listening = mic.state != MicState.OFF
+    val toggleMic = { if (listening) act.stopListening() else act.startListening() }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val landscape = maxWidth > maxHeight
-        val pointSize = if (landscape) (maxHeight.value / 4.2f).sp else (maxWidth.value / 3.6f).coerceAtMost(150f).sp
+        if (maxWidth > maxHeight) {
+            LandscapeBoard(act, ui, mic, nameA, nameB, badge, listening, toggleMic, maxWidth.value, maxHeight.value)
+            return@BoxWithConstraints
+        }
+        val pointSize = (maxWidth.value / 3.6f).coerceAtMost(150f).sp
 
         Column(Modifier.fillMaxSize().padding(12.dp)) {
             // ---- Mic status + Start/Stop listening ----
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MicChip(mic, Modifier.weight(1f))
                 Spacer(Modifier.width(8.dp))
-                val listening = mic.state != MicState.OFF
                 BigButton(
-                    if (listening) "Stop listening" else "Start listening",
-                    color = if (listening) C.Warn else C.Ok,
-                ) { if (listening) act.stopListening() else act.startListening() }
+                    if (listening) tr("Stop listening", "Parar") else tr("Start listening", "Escuchar"),
+                    color = if (listening) C.Warn else C.Ok, onClick = toggleMic,
+                )
             }
-            if (!mic.state.ok && mic.state != MicState.OFF) {
-                Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(C.Warn).padding(12.dp)) {
-                    Column {
-                        Text(mic.state.label.uppercase(), color = Color.Black, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        Text(mic.detail.ifBlank { "Voice scoring is not reliable right now. Use the big buttons." }, color = Color.Black, fontSize = 15.sp)
-                        TextButton(onClick = { act.stopListening(); act.startListening() }) { Text("Restart mic", color = Color.Black, fontWeight = FontWeight.Bold) }
-                    }
-                }
-            }
+            MicWarning(act, mic)
 
             // ---- Score ----
             Row(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
-                TeamColumn(names.us, Team.US, s.pointLabelOrTb(Team.US), s.gamesUs, s.setsUs, s.server == Team.US && !s.isOver, C.Ball, pointSize, Modifier.weight(1f))
+                TeamColumn(nameA, Team.US, s.pointLabelOrTb(Team.US), s.gamesUs, s.setsUs, s.server == Team.US && !s.isOver, C.Ball, pointSize, Modifier.weight(1f))
                 Box(Modifier.width(2.dp).fillMaxHeight().background(C.CourtLine))
-                TeamColumn(names.them, Team.THEM, s.pointLabelOrTb(Team.THEM), s.gamesThem, s.setsThem, s.server == Team.THEM && !s.isOver, C.Sky, pointSize, Modifier.weight(1f))
+                TeamColumn(nameB, Team.THEM, s.pointLabelOrTb(Team.THEM), s.gamesThem, s.setsThem, s.server == Team.THEM && !s.isOver, C.Sky, pointSize, Modifier.weight(1f))
             }
 
             // ---- Context line ----
-            val badge = when {
-                s.isOver -> "MATCH OVER · ${if (s.winner == Team.US) names.us else names.them} won"
-                s.inMatchTiebreak -> "MATCH TIEBREAK · first to ${s.config.matchTiebreakPoints}"
-                s.inTiebreak -> "TIEBREAK · first to ${s.config.tiebreakPoints}, win by 2"
-                s.isGoldenPoint -> "GOLDEN POINT · next point wins the game"
-                s.isDeuce -> "DEUCE"
-                s.isBreakPoint -> "BREAK POINT"
-                else -> "Set ${s.setNumber}"
-            }
             Text(
                 badge + if (s.completedSets.isNotEmpty()) "   ·   Sets: ${ScoreText.completedSets(s)}" else "",
                 color = if (s.isOver || s.isGoldenPoint || s.inTiebreak) C.Ball else C.Dim,
@@ -114,38 +114,42 @@ fun ScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
                 textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             if (ui.lastHeard.isNotBlank()) Text(
-                (if (ui.lastHeardWasCommand) "✓ Heard: " else "Heard: ") + ui.lastHeard,
+                (if (ui.lastHeardWasCommand) "✓ " else "") + tr("Heard: ", "Oído: ") + ui.lastHeard,
                 color = if (ui.lastHeardWasCommand) C.Ok else C.Dim, fontSize = 15.sp,
                 modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            ) else if (listening) Text(
+                tr("Say “cucu, our point” · “cucu, their point” · “cucu, score”", "Di «cucu, punto nuestro» · «cucu, punto suyo» · «cucu, marcador»"),
+                color = C.Dim, fontSize = 14.sp, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
 
             if (s.isOver) {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    BigButton("Why we won / lost", Modifier.weight(1f)) { go(Screen.Analysis(ui.record.id)) }
-                    BigButton("New match", Modifier.weight(1f), color = C.Sky) { go(Screen.NewMatch) }
+                    BigButton(tr("Why we won / lost", "Por qué ganamos / perdimos"), Modifier.weight(1f)) { go(Screen.Analysis(ui.record.id)) }
+                    BigButton(tr("New match", "Nuevo partido"), Modifier.weight(1f), color = C.Sky) { go(Screen.NewMatch) }
                 }
             }
 
             // ---- Two big team buttons ----
-            Row(Modifier.fillMaxWidth().height(if (landscape) 110.dp else 150.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                TeamButton("+ ${names.us.uppercase()}", C.Ball, Modifier.weight(1f), enabled = !s.isOver) { act.app.controller.tap(Team.US) }
-                TeamButton("+ ${names.them.uppercase()}", C.Sky, Modifier.weight(1f), enabled = !s.isOver) { act.app.controller.tap(Team.THEM) }
+            Row(Modifier.fillMaxWidth().height(150.dp).padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TeamButton("+ ${nameA.uppercase()}", C.Ball, Modifier.weight(1f), enabled = !s.isOver) { act.app.controller.tap(Team.US) }
+                TeamButton("+ ${nameB.uppercase()}", C.Sky, Modifier.weight(1f), enabled = !s.isOver) { act.app.controller.tap(Team.THEM) }
             }
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigButton("Undo", Modifier.weight(1f), color = C.CourtLight, textColor = C.Text) { act.app.controller.undo() }
-                BigButton("Score", Modifier.weight(1f), color = C.CourtLight, textColor = C.Text) { act.app.controller.readScore() }
+                BigButton(tr("Undo", "Deshacer"), Modifier.weight(1f), color = C.CourtLight, textColor = C.Text) { act.app.controller.undo() }
+                BigButton(tr("Score", "Marcador"), Modifier.weight(1f), color = C.CourtLight, textColor = C.Text) { act.app.controller.readScore() }
                 Box(Modifier.weight(1f)) {
-                    BigButton("Menu", Modifier.fillMaxWidth(), color = C.CourtLight, textColor = C.Text) { menu = true }
+                    BigButton(tr("Menu", "Menú"), Modifier.fillMaxWidth(), color = C.CourtLight, textColor = C.Text) { menu = true }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text("New match") }, onClick = { menu = false; go(Screen.NewMatch) })
-                        DropdownMenuItem(text = { Text("Why we won / lost (this match)") }, onClick = { menu = false; go(Screen.Analysis(ui.record.id)) })
-                        DropdownMenuItem(text = { Text("History & transcripts") }, onClick = { menu = false; go(Screen.History) })
-                        DropdownMenuItem(text = { Text("Players & Google sign-in") }, onClick = { menu = false; go(Screen.Players) })
-                        DropdownMenuItem(text = { Text("Fitbit alerts") }, onClick = { menu = false; go(Screen.Fitbit) })
-                        DropdownMenuItem(text = { Text("Settings & announcer") }, onClick = { menu = false; go(Screen.Settings) })
-                        DropdownMenuItem(text = { Text("How scoring & commands work") }, onClick = { menu = false; go(Screen.Help) })
-                        DropdownMenuItem(text = { Text("Dim screen (keeps listening)") }, onClick = { menu = false; act.setDim(true) })
-                        DropdownMenuItem(text = { Text("Reset this match to love all") }, onClick = { menu = false; confirmReset = true })
+                        DropdownMenuItem(text = { Text(tr("New match", "Nuevo partido")) }, onClick = { menu = false; go(Screen.NewMatch) })
+                        DropdownMenuItem(text = { Text(tr("Switch server", "Cambiar el saque")) }, onClick = { menu = false; act.app.controller.setServer(s.server.other()) })
+                        DropdownMenuItem(text = { Text(tr("Voice commands & how scoring works", "Comandos de voz y cómo se puntúa")) }, onClick = { menu = false; go(Screen.Help) })
+                        DropdownMenuItem(text = { Text(tr("Why we won / lost (this match)", "Por qué ganamos / perdimos (este partido)")) }, onClick = { menu = false; go(Screen.Analysis(ui.record.id)) })
+                        DropdownMenuItem(text = { Text(tr("History & transcripts", "Historial y transcripciones")) }, onClick = { menu = false; go(Screen.History) })
+                        DropdownMenuItem(text = { Text(tr("Players & Google sign-in", "Jugadores y acceso con Google")) }, onClick = { menu = false; go(Screen.Players) })
+                        DropdownMenuItem(text = { Text(tr("Fitbit alerts", "Avisos Fitbit")) }, onClick = { menu = false; go(Screen.Fitbit) })
+                        DropdownMenuItem(text = { Text(tr("Settings, language & announcer", "Ajustes, idioma y voz")) }, onClick = { menu = false; go(Screen.Settings) })
+                        DropdownMenuItem(text = { Text(tr("Dim screen (keeps listening)", "Atenuar pantalla (sigue escuchando)")) }, onClick = { menu = false; act.setDim(true) })
+                        DropdownMenuItem(text = { Text(tr("Reset this match to love all", "Reiniciar este partido a cero")) }, onClick = { menu = false; confirmReset = true })
                     }
                 }
             }
@@ -154,11 +158,110 @@ fun ScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
 
     if (confirmReset) AlertDialog(
         onDismissRequest = { confirmReset = false },
-        title = { Text("Reset to love all?") },
-        text = { Text("Removes every point of this match (same rules and transcript). Use Undo for a single point.") },
-        confirmButton = { TextButton(onClick = { confirmReset = false; act.app.controller.resetMatch() }) { Text("Reset") } },
-        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+        title = { Text(tr("Reset to love all?", "¿Reiniciar a cero?")) },
+        text = { Text(tr("Removes every point of this match (same rules and transcript). Use Undo for a single point.", "Borra todos los puntos de este partido (mismas reglas y transcripción). Usa Deshacer para un solo punto.")) },
+        confirmButton = { TextButton(onClick = { confirmReset = false; act.app.controller.resetMatch() }) { Text(tr("Reset", "Reiniciar")) } },
+        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("Cancel", "Cancelar")) } },
     )
+}
+
+@Composable
+private fun MicWarning(act: MainActivity, mic: MicStatus) {
+    if (mic.state.ok || mic.state == MicState.OFF) return
+    Box(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(12.dp)).background(C.Warn).padding(12.dp)) {
+        Column {
+            Text(mic.state.label(UiLang.current).uppercase(), color = Color.Black, fontWeight = FontWeight.Black, fontSize = 18.sp)
+            Text(mic.detail.ifBlank { tr("Voice scoring is not reliable right now. Use the big buttons.", "La voz no es fiable ahora mismo. Usa los botones grandes.") }, color = Color.Black, fontSize = 15.sp)
+            TextButton(onClick = { act.stopListening(); act.startListening() }) { Text(tr("Restart mic", "Reiniciar micro"), color = Color.Black, fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
+/**
+ * Sideways phone = scoreboard you can read from the back of the court:
+ * giant points on each side, games and sets in the middle, a slim control bar underneath.
+ */
+@Composable
+private fun LandscapeBoard(
+    act: MainActivity, ui: app.padelumpire.UiState, mic: MicStatus, nameA: String, nameB: String, badge: String,
+    listening: Boolean, toggleMic: () -> Unit, w: Float, h: Float,
+) {
+    val s = ui.state
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    fun size(dp: Float) = with(density) { dp.dp.toSp() }
+    val barH = 58f
+    val boardH = h - barH - 16f
+    val midW = (w * 0.24f).coerceIn(150f, 300f)
+    val sideW = (w - midW - 24f) / 2f
+    // Two heavy digits are about 1.2 x the font size wide; keep them inside the half.
+    val pointDp = minOf(boardH * 0.74f, sideW / 1.28f)
+    val gamesDp = minOf(boardH * 0.30f, midW / 2.5f)
+
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        if (!mic.state.ok && mic.state != MicState.OFF) Text(
+            "⚠ ${mic.state.label(UiLang.current).uppercase()} · ${tr("use the buttons", "usa los botones")}",
+            color = Color.Black, fontWeight = FontWeight.Black, fontSize = 16.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(C.Warn).clickable { act.stopListening(); act.startListening() }.padding(4.dp),
+        )
+        Row(Modifier.fillMaxWidth().weight(1f)) {
+            BoardSide(nameA, s.pointLabelOrTb(Team.US), s.server == Team.US && !s.isOver, C.Ball, size(pointDp), Modifier.weight(1f))
+            Column(Modifier.width(midW.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceEvenly) {
+                Text(badge, color = if (s.isOver || s.isGoldenPoint || s.inTiebreak) C.Ball else C.Dim, fontSize = 15.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(tr("GAMES", "JUEGOS"), color = C.Dim, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${s.gamesUs}", color = C.Ball, fontSize = size(gamesDp), fontWeight = FontWeight.Black)
+                        Text(" – ", color = C.Dim, fontSize = size(gamesDp * 0.6f), fontWeight = FontWeight.Black)
+                        Text("${s.gamesThem}", color = C.Sky, fontSize = size(gamesDp), fontWeight = FontWeight.Black)
+                    }
+                }
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("SETS", color = C.Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("${s.setsUs}", color = C.Ball, fontSize = size(gamesDp * 0.55f), fontWeight = FontWeight.Black)
+                        Text(" – ", color = C.Dim, fontSize = size(gamesDp * 0.4f), fontWeight = FontWeight.Black)
+                        Text("${s.setsThem}", color = C.Sky, fontSize = size(gamesDp * 0.55f), fontWeight = FontWeight.Black)
+                    }
+                    if (s.completedSets.isNotEmpty()) Text(ScoreText.completedSets(s), color = C.Text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+            }
+            BoardSide(nameB, s.pointLabelOrTb(Team.THEM), s.server == Team.THEM && !s.isOver, C.Sky, size(pointDp), Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().height(barH.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BarButton("+ $nameA", C.Ball, Color.Black, Modifier.weight(1.4f), !s.isOver) { act.app.controller.tap(Team.US) }
+            BarButton(tr("Undo", "Deshacer"), C.CourtLight, C.Text, Modifier.weight(1f)) { act.app.controller.undo() }
+            BarButton(
+                if (listening) "● ${mic.state.label(UiLang.current)}" else tr("Start listening", "Escuchar"),
+                if (!listening) C.Ok else if (mic.state.ok) C.CourtLine else C.Warn, if (listening && mic.state.ok) C.Text else Color.Black,
+                Modifier.weight(1.5f), onClick = toggleMic,
+            )
+            BarButton(tr("Score", "Marcador"), C.CourtLight, C.Text, Modifier.weight(1f)) { act.app.controller.readScore() }
+            BarButton("+ $nameB", C.Sky, Color.Black, Modifier.weight(1.4f), !s.isOver) { act.app.controller.tap(Team.THEM) }
+        }
+    }
+}
+
+@Composable
+private fun BoardSide(name: String, points: String, serving: Boolean, color: Color, pointSize: androidx.compose.ui.unit.TextUnit, modifier: Modifier) {
+    Column(modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (serving) Box(Modifier.size(22.dp).clip(CircleShape).background(C.Ball))
+            if (serving) Spacer(Modifier.width(8.dp))
+            Text(name.uppercase() + if (serving) tr(" · SERVING", " · SACA") else "", color = color, fontSize = 22.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Text(points, color = color, fontSize = pointSize, fontWeight = FontWeight.Black, maxLines = 1, softWrap = false,
+            style = androidx.compose.ui.text.TextStyle(lineHeight = pointSize, platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = false)))
+    }
+}
+
+@Composable
+private fun BarButton(label: String, color: Color, textColor: Color, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
+    Button(
+        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxHeight().padding(vertical = 4.dp), shape = RoundedCornerShape(14.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = textColor, disabledContainerColor = C.CourtLight),
+    ) { Text(label, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 private fun app.padelumpire.engine.MatchState.pointLabelOrTb(t: Team) = pointLabel(t)
@@ -177,7 +280,7 @@ private fun TeamColumn(
         Text(points, color = color, fontSize = pointSize, fontWeight = FontWeight.Black, maxLines = 1)
         Row(verticalAlignment = Alignment.Bottom) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("GAMES", color = C.Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(tr("GAMES", "JUEGOS"), color = C.Dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                 Text("$games", color = C.Text, fontSize = 52.sp, fontWeight = FontWeight.Black)
             }
             Spacer(Modifier.width(22.dp))
@@ -194,8 +297,9 @@ private fun TeamButton(label: String, color: Color, modifier: Modifier, enabled:
     Button(
         onClick = onClick, enabled = enabled, modifier = modifier.fillMaxHeight(),
         shape = RoundedCornerShape(22.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.Black, disabledContainerColor = C.CourtLight),
-    ) { Text(label, fontSize = 30.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    ) { Text(label, fontSize = if (label.length > 9) 24.sp else 30.sp, fontWeight = FontWeight.Black, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -212,7 +316,7 @@ fun MicChip(mic: MicStatus, modifier: Modifier = Modifier) {
         Box(Modifier.size(12.dp).clip(CircleShape).background(if (mic.state == MicState.OFF) C.Dim else Color.Black))
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            Text(mic.state.label, color = if (mic.state == MicState.OFF) C.Text else Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+            Text(mic.state.label(UiLang.current), color = if (mic.state == MicState.OFF) C.Text else Color.Black, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
             if (mic.state != MicState.OFF && mic.engine.isNotBlank()) Text(
                 listOf(mic.engine, mic.route).filter { it.isNotBlank() }.joinToString(" · "),
                 color = Color.Black, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

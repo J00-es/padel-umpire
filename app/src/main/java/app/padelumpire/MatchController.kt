@@ -1,18 +1,25 @@
 package app.padelumpire
 
 import app.padelumpire.audio.Speaker
+import app.padelumpire.engine.Action
 import app.padelumpire.engine.Announcement
 import app.padelumpire.engine.Calls
 import app.padelumpire.engine.Command
 import app.padelumpire.engine.CommandGate
 import app.padelumpire.engine.CommandParser
+import app.padelumpire.engine.DeuceRule
 import app.padelumpire.engine.EntryKind
+import app.padelumpire.engine.Heard
+import app.padelumpire.engine.Lang
 import app.padelumpire.engine.MatchRecord
 import app.padelumpire.engine.MatchSession
 import app.padelumpire.engine.MatchState
 import app.padelumpire.engine.MatchStore
 import app.padelumpire.engine.Player
+import app.padelumpire.engine.Question
 import app.padelumpire.engine.RallySource
+import app.padelumpire.engine.ScoreCallResolver
+import app.padelumpire.engine.ScoreCallResult
 import app.padelumpire.engine.ScoreEvent
 import app.padelumpire.engine.Team
 import app.padelumpire.engine.TranscriptEntry
@@ -47,14 +54,26 @@ class MatchController(
             players = settings.value.players),
     )
     private var gate = CommandGate(settings.value.duplicateWindowMs)
-    private var parser = CommandParser(session.record.names)
+    private var parser = buildParser()
+    private var armedUntil = 0L
+    private var confirmNewMatchUntil = 0L
+    private var lastSayAgainAt = 0L
+    private var lastAnnouncement: Announcement? = null
     private val _ui = MutableStateFlow(snapshot(""))
     val ui: StateFlow<UiState> = _ui
     var lastAlertId: Int? = null
         private set
 
+    /** Set by the app: "cucu, stop listening" and "cucu, louder / softer". */
+    var onStopListening: (() -> Unit)? = null
+    var onVolume: ((up: Boolean) -> Unit)? = null
+
     val state: MatchState get() = session.state
     val record: MatchRecord get() = session.record
+    private val lang: Lang get() = settings.value.language
+    private val calls get() = settings.value.calls
+
+    private fun buildParser() = CommandParser(settings.value.names, settings.value.requireWakeWord, settings.value.wakeWords)
 
     private fun snapshot(call: String, heard: String? = null, isCmd: Boolean = false): UiState {
         if (heard != null) { lastHeard = heard; lastHeardCmd = isCmd }
@@ -73,27 +92,21 @@ class MatchController(
 
     fun undo(fromVoice: Boolean = false) {
         if (!fromVoice) gate.noteManualAction(clock())
-        val e = session.undo() ?: run { speak(Announcement(listOf(app.padelumpire.engine.Seg(null, "Nothing to undo.")))); return }
+        val e = session.undo() ?: run { speak(Calls.nothingToUndo(lang)); return }
         session.log(EntryKind.SYSTEM, "Undo: removed ${e.removed.winner.name} point", clock())
-        commit(e, Calls.undo(e.state, settings.value.calls))
+        commit(e, Calls.undo(e.state, calls))
     }
 
     /** Reads the score aloud. Changes nothing and posts no alert. */
-    fun readScore() {
-        val a = Calls.fullScore(session.state, settings.value.calls)
-        session.log(EntryKind.ANNOUNCER, a.text, clock())
-        persist()
-        speaker.say(a)
-        _ui.value = snapshot(a.text)
-    }
+    fun readScore() = answer(Calls.fullScore(session.state, calls))
 
     fun newMatch(players: List<Player> = settings.value.players) {
         archive()
         val s = settings.value
         session = MatchSession(MatchRecord(startedAt = clock(), config = s.matchConfig(), names = s.names, players = players))
-        parser = CommandParser(s.names)
-        gate = CommandGate(s.duplicateWindowMs)
-        val a = Calls.newMatch(session.state.config)
+        settingsChanged()
+        confirmNewMatchUntil = 0
+        val a = Calls.newMatch(session.state.config, calls)
         session.log(EntryKind.SYSTEM, "New match started", clock())
         commit(ScoreEvent.NewMatch(session.state), a)
     }
@@ -103,48 +116,157 @@ class MatchController(
         gate.noteManualAction(clock())
         while (session.undo() != null) { /* replay back to love all */ }
         session.log(EntryKind.SYSTEM, "Match reset to love all", clock())
-        commit(ScoreEvent.Reset(session.state), Calls.fullScore(session.state, settings.value.calls))
+        commit(ScoreEvent.Reset(session.state), Calls.fullScore(session.state, calls))
+    }
+
+    /** Makes [team] the server of the current game (voice, or the serve button). Rallies are kept. */
+    fun setServer(team: Team) {
+        if (session.setServer(team)) {
+            settings.update { it.copy(firstServer = session.record.config.firstServer) }
+            session.log(EntryKind.SYSTEM, "Server set to ${team.name}", clock())
+        }
+        answer(Calls.whoServes(session.state, calls))
+    }
+
+    /** Switches advantage / golden point for the current match and replays it under the new rule. */
+    fun setDeuceRule(rule: DeuceRule) {
+        val before = session.state
+        if (session.record.config.deuceRule != rule) {
+            session.updateConfig(session.record.config.copy(deuceRule = rule))
+            settings.update { it.copy(deuceRule = rule) }
+            session.log(EntryKind.SYSTEM, "Rules changed to $rule", clock())
+        }
+        val a = Announcement(Calls.rulesChanged(session.record.config, lang).segs + Calls.fullScore(session.state, calls).segs)
+        if (session.state != before) commit(ScoreEvent.RulesChanged(session.state), a) else answer(a)
     }
 
     fun updateTeamNamesForCurrentMatch() {
         session.updateNames(settings.value.names)
         session.updatePlayers(settings.value.players)
-        parser = CommandParser(settings.value.names)
+        settingsChanged()
         persist()
         _ui.value = snapshot(_ui.value.lastCall)
     }
 
+    /** Call after the wake word, language or duplicate window changed. */
+    fun settingsChanged() {
+        parser = buildParser()
+        gate = CommandGate(settings.value.duplicateWindowMs)
+    }
+
     // ---------- Voice ----------
 
-    enum class VoiceOutcome { POINT, SCORE, UNDO, DUPLICATE, CONVERSATION, EMPTY }
+    enum class VoiceOutcome { POINT, ANSWER, UNDO, ACTION, DUPLICATE, WAKE, NOT_UNDERSTOOD, CONVERSATION, EMPTY }
 
     /** One final recognition result. [sessionId] identifies the recognizer session it came from. */
     fun onSpeech(alternatives: List<String>, sessionId: Long): VoiceOutcome {
         val top = alternatives.firstOrNull()?.trim().orEmpty()
         if (top.isEmpty()) return VoiceOutcome.EMPTY
         val now = clock()
-        val cmd = parser.parseAlternatives(alternatives)
-        if (cmd == null) {
-            if (settings.value.transcribeConversation) {
-                session.log(EntryKind.SPEECH, top, now)
-                persist()
+        val armed = now < armedUntil
+        when (val heard = parser.parseAlternatives(alternatives, armed)) {
+            Heard.Chatter -> {
+                if (settings.value.transcribeConversation) {
+                    session.log(EntryKind.SPEECH, top, now)
+                    persist()
+                }
+                _ui.value = snapshot(_ui.value.lastCall, heard = top, isCmd = false)
+                return VoiceOutcome.CONVERSATION
             }
-            _ui.value = snapshot(_ui.value.lastCall, heard = top, isCmd = false)
-            return VoiceOutcome.CONVERSATION
+            Heard.WakeOnly -> {
+                armedUntil = now + ARM_WINDOW_MS
+                session.log(EntryKind.COMMAND, top, now, "wake word")
+                persist()
+                speaker.say(Calls.listening(lang))
+                _ui.value = snapshot(_ui.value.lastCall, heard = "$top …", isCmd = true)
+                return VoiceOutcome.WAKE
+            }
+            is Heard.NotUnderstood -> {
+                session.log(EntryKind.IGNORED, top, now, "not understood")
+                persist()
+                _ui.value = snapshot(_ui.value.lastCall, heard = "$top (?)", isCmd = false)
+                if (now - lastSayAgainAt > SAY_AGAIN_EVERY_MS) {
+                    lastSayAgainAt = now
+                    armedUntil = now + ARM_WINDOW_MS
+                    speaker.say(Calls.sayAgain(lang))
+                }
+                return VoiceOutcome.NOT_UNDERSTOOD
+            }
+            is Heard.Cmd -> {
+                armedUntil = 0
+                val cmd = heard.command
+                val verdict = gate.check(cmd, now, sessionId)
+                if (verdict is CommandGate.Verdict.Reject) {
+                    session.log(EntryKind.IGNORED, top, now, verdict.why)
+                    persist()
+                    _ui.value = snapshot(_ui.value.lastCall, heard = "$top (ignored: ${verdict.why})", isCmd = false)
+                    return VoiceOutcome.DUPLICATE
+                }
+                session.log(EntryKind.COMMAND, top, now)
+                _ui.value = snapshot(_ui.value.lastCall, heard = top, isCmd = true)
+                return run(cmd)
+            }
         }
-        val verdict = gate.check(cmd, now, sessionId)
-        if (verdict is CommandGate.Verdict.Reject) {
-            session.log(EntryKind.IGNORED, top, now, verdict.why)
-            persist()
-            _ui.value = snapshot(_ui.value.lastCall, heard = "$top (ignored: ${verdict.why})", isCmd = false)
-            return VoiceOutcome.DUPLICATE
+    }
+
+    private fun run(cmd: Command): VoiceOutcome = when (cmd) {
+        is Command.Point -> { point(cmd.team, RallySource.VOICE, cmd.reason); VoiceOutcome.POINT }
+        is Command.ServePoint -> {
+            val server = session.state.server
+            point(if (cmd.serverWins) server else server.other(), RallySource.VOICE, cmd.reason); VoiceOutcome.POINT
         }
-        session.log(EntryKind.COMMAND, top, now)
-        _ui.value = snapshot(_ui.value.lastCall, heard = top, isCmd = true)
-        return when (cmd) {
-            is Command.Point -> { point(cmd.team, RallySource.VOICE, cmd.reason); VoiceOutcome.POINT }
-            Command.Score -> { readScore(); VoiceOutcome.SCORE }
-            Command.Undo -> { undo(fromVoice = true); VoiceOutcome.UNDO }
+        is Command.ScoreCall -> when (val r = ScoreCallResolver.resolve(session.state, cmd.tokens, calls.order)) {
+            is ScoreCallResult.Award -> { point(r.team, RallySource.VOICE, null); VoiceOutcome.POINT }
+            ScoreCallResult.AlreadyCurrent -> { readScore(); VoiceOutcome.ANSWER }
+            ScoreCallResult.Ambiguous -> { answer(Calls.whosePoint(lang)); armedUntil = clock() + ARM_WINDOW_MS; VoiceOutcome.NOT_UNDERSTOOD }
+            ScoreCallResult.NoMatch -> {
+                answer(if (session.state.isOver) Calls.matchOverNoPoint(lang) else Calls.noMatch(session.state, calls))
+                VoiceOutcome.NOT_UNDERSTOOD
+            }
+        }
+        is Command.Ask -> { ask(cmd.what); VoiceOutcome.ANSWER }
+        Command.Undo -> {
+            if (clock() < confirmNewMatchUntil) { confirmNewMatchUntil = 0; readScore() } else undo(fromVoice = true)
+            VoiceOutcome.UNDO
+        }
+        is Command.SetServer -> { setServer(cmd.team); VoiceOutcome.ACTION }
+        is Command.Do -> { act(cmd.what); VoiceOutcome.ACTION }
+    }
+
+    private fun ask(q: Question) {
+        val s = session.state
+        when (q) {
+            Question.SCORE -> readScore()
+            Question.SETS -> answer(Calls.whatSet(s, calls))
+            Question.GAMES -> answer(Calls.whatGames(s, calls))
+            Question.SERVER -> answer(if (s.isOver) Calls.fullScore(s, calls) else Calls.whoServes(s, calls))
+            Question.TIME -> {
+                val end = session.record.endedAt ?: clock()
+                answer(Calls.minutesPlayed(((end - session.record.startedAt) / 60_000).toInt().coerceAtLeast(0), lang))
+            }
+            Question.POINTS -> answer(Calls.pointsWon(session.pointsWon(Team.US), session.pointsWon(Team.THEM), calls))
+            Question.REPEAT -> lastAnnouncement?.let { speaker.say(it) } ?: readScore()
+            Question.HELP -> answer(Calls.help(lang))
+        }
+    }
+
+    private fun act(a: Action) {
+        when (a) {
+            Action.LET -> answer(Calls.let(lang))
+            Action.QUIET -> { settings.update { it.copy(announceEveryPoint = false) }; answer(Calls.quiet(true, lang)) }
+            Action.SPEAK -> { settings.update { it.copy(announceEveryPoint = true) }; answer(Calls.quiet(false, lang)) }
+            Action.STOP_LISTENING -> { answer(Calls.micOff(lang)); onStopListening?.invoke() }
+            Action.NEW_MATCH -> {
+                confirmNewMatchUntil = clock() + CONFIRM_WINDOW_MS
+                armedUntil = clock() + ARM_WINDOW_MS
+                answer(Calls.confirmNewMatch(lang))
+            }
+            Action.CONFIRM -> if (clock() < confirmNewMatchUntil) newMatch() else answer(Calls.sayAgain(lang))
+            Action.SWAP_SERVER -> setServer(session.state.server.other())
+            Action.GOLDEN_RULE -> setDeuceRule(DeuceRule.GOLDEN_POINT)
+            Action.ADVANTAGE_RULE -> setDeuceRule(DeuceRule.ADVANTAGE)
+            Action.LOUDER -> { onVolume?.invoke(true); answer(Calls.volume(true, lang)) }
+            Action.SOFTER -> { onVolume?.invoke(false); answer(Calls.volume(false, lang)) }
         }
     }
 
@@ -157,22 +279,28 @@ class MatchController(
     // ---------- Internals ----------
 
     private fun point(team: Team, source: RallySource, reason: String?) {
-        val e = session.award(team, source, clock(), reason) ?: run {
-            speak(Announcement(listOf(app.padelumpire.engine.Seg(null, "The match is over. Say undo, or start a new match."))))
-            return
-        }
-        val call = Calls.afterRally(e.t, settings.value.calls)
+        val e = session.award(team, source, clock(), reason) ?: run { speak(Calls.matchOverNoPoint(lang)); return }
+        val call = Calls.afterRally(e.t, calls)
         val quiet = !settings.value.announceEveryPoint && e.t.gameWinner == null
+        lastAnnouncement = call
         commit(e, if (quiet) null else call, displayCall = call.text)
     }
 
     private fun commit(e: ScoreEvent, a: Announcement?, displayCall: String? = a?.text) {
-        if (a != null) session.log(EntryKind.ANNOUNCER, a.text, clock())
+        if (a != null) { session.log(EntryKind.ANNOUNCER, a.text, clock()); lastAnnouncement = a }
         persist()
         if (session.state.isOver || e is ScoreEvent.NewMatch) archive()
         lastAlertId = notifier.onScoreEvent(e, session.record.names) ?: lastAlertId
         if (a != null) speaker.say(a)
         _ui.value = snapshot(displayCall ?: "")
+    }
+
+    /** Says something that does not change the score: logged, never an alert. */
+    private fun answer(a: Announcement) {
+        session.log(EntryKind.ANNOUNCER, a.text, clock())
+        persist()
+        lastAnnouncement = a
+        speak(a)
     }
 
     private fun speak(a: Announcement) {
@@ -186,4 +314,11 @@ class MatchController(
     }
 
     private fun archive() = store.archive(session.record)
+
+    companion object {
+        /** After "cucu" on its own, the next utterance within this time is taken as the command. */
+        const val ARM_WINDOW_MS = 9_000L
+        const val CONFIRM_WINDOW_MS = 30_000L
+        const val SAY_AGAIN_EVERY_MS = 6_000L
+    }
 }

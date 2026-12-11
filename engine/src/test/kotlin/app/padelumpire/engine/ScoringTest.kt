@@ -14,7 +14,7 @@ class ScoringTest {
     private fun MatchSession.p(vararg w: Team) = w.map { award(it, RallySource.TAP, clock++)!!.t }.last()
     private fun MatchSession.game(w: Team) = repeat(4) { award(w, RallySource.TAP, clock++) }
     private fun MatchSession.games(w: Team, n: Int) = repeat(n) { game(w) }
-    private val calls = CallSettings()
+    private val calls = CallSettings(order = CallOrder.OURS_FIRST, announceServer = false)
 
     @Test fun defaultsAreBestOfThreeAdvantageTiebreakAtSix() {
         val c = MatchConfig()
@@ -42,12 +42,12 @@ class ScoringTest {
         m.p(US)
         assertEquals("AD–40", ScoreText.points(m.state))
         assertEquals(US, m.state.advantage)
-        assertEquals("Advantage us.", Calls.pointCall(m.state, calls).text)
+        assertEquals("Advantage Team A.", Calls.pointCall(m.state, calls).text)
         m.p(THEM) // back to deuce
         assertTrue(m.state.isDeuce)
         m.p(THEM)
         assertEquals("40–AD", ScoreText.points(m.state))
-        assertEquals("Advantage them.", Calls.pointCall(m.state, calls).text)
+        assertEquals("Advantage Team B.", Calls.pointCall(m.state, calls).text)
         val t = m.p(THEM)
         assertEquals(THEM, t.gameWinner)
         assertEquals(0, m.state.gamesUs); assertEquals(1, m.state.gamesThem)
@@ -129,7 +129,7 @@ class ScoringTest {
         assertEquals("Final · 6–0 0–6 6–0 · 2–1 sets", ScoreText.compact(m.state))
         assertNull(m.award(THEM, RallySource.VOICE, clock++))
         assertEquals(
-            "Game, set and match. We win, two sets to one.",
+            "Game, set and match, Team A. Two sets to one.",
             Calls.afterRally(t, calls).text,
         )
     }
@@ -149,7 +149,7 @@ class ScoringTest {
         assertEquals(5, m.state.gamesUs); assertEquals(4, m.state.gamesThem)
         assertEquals("40–0", ScoreText.points(m.state))
         assertTrue(m.state.completedSets.isEmpty())
-        assertEquals("Correction. Forty, love. We lead five games to four. First set.", Calls.undo(m.state, calls).text)
+        assertEquals("Correction. Forty, love. Team A leads five games to four. First set.", Calls.undo(m.state, calls).text)
     }
 
     @Test fun undoAcrossMatchEndReopensMatch() {
@@ -193,7 +193,7 @@ class ScoringTest {
         m.p(US, US, US)
         val t = m.p(US) // 1-0 -> change ends
         assertTrue(t.changeEnds)
-        assertEquals("Our game. We lead one game to love. Change ends.", Calls.afterRally(t, calls).text)
+        assertEquals("Game, Team A. Team A leads one game to love. Change ends.", Calls.afterRally(t, calls).text)
         m.p(THEM, THEM, THEM)
         assertFalse(m.p(THEM).changeEnds) // 1-1
     }
@@ -206,7 +206,7 @@ class ScoringTest {
         m.game(US) // 4-3
         m.p(US, US, THEM)
         assertEquals(
-            "Thirty, fifteen. We lead four games to three. One set all.",
+            "Thirty, fifteen. Team A leads four games to three. One set all.",
             Calls.fullScore(m.state, calls).text,
         )
     }
@@ -219,7 +219,7 @@ class ScoringTest {
     }
 
     @Test fun customTeamNamesUseTextNotClips() {
-        val s = CallSettings(names = TeamNames("Blue", "Red"))
+        val s = CallSettings(names = TeamNames("Blue", "Red"), order = CallOrder.OURS_FIRST)
         val m = session()
         m.p(US, US, US, THEM, THEM, THEM, US)
         val seg = Calls.pointCall(m.state, s)
@@ -228,8 +228,8 @@ class ScoringTest {
     }
 
     @Test fun everyClipUsedInManyRandomMatchesExists() {
-        val catalog = Calls.clipCatalog()
-        for (seed in 1..60) {
+        for (lang in Lang.entries) for (seed in 1..60) {
+            val catalog = Calls.clipCatalog(lang)
             val rnd = java.util.Random(seed.toLong())
             val cfg = MatchConfig(
                 deuceRule = if (seed % 2 == 0) DeuceRule.ADVANTAGE else DeuceRule.GOLDEN_POINT,
@@ -240,8 +240,10 @@ class ScoringTest {
             while (!m.state.isOver) {
                 val t = m.award(if (rnd.nextInt(100) < 50 + (seed % 7)) US else THEM, RallySource.TAP, clock++)!!.t
                 for (order in CallOrder.entries) {
-                    val cs = CallSettings(order = order)
-                    val segs = Calls.afterRally(t, cs).segs + Calls.fullScore(t.after, cs).segs + Calls.undo(t.after, cs).segs
+                    val cs = CallSettings(order = order, lang = lang)
+                    val segs = Calls.afterRally(t, cs).segs + Calls.fullScore(t.after, cs).segs + Calls.undo(t.after, cs).segs +
+                        Calls.whoServes(t.after, cs).segs + Calls.whatSet(t.after, cs).segs + Calls.whatGames(t.after, cs).segs +
+                        Calls.noMatch(t.after, cs).segs + Calls.newMatch(cfg, cs).segs
                     for (seg in segs) {
                         if (seg.clip != null) {
                             assertTrue("missing clip ${seg.clip}", seg.clip in catalog)
@@ -251,5 +253,45 @@ class ScoringTest {
                 }
             }
         }
+    }
+
+    @Test fun serverIsAnnouncedBeforeEachGameAndScoreIsServerFirst() {
+        val cs = CallSettings()
+        val m = session(MatchConfig(firstServer = THEM))
+        assertEquals("New match. Love all. Advantage scoring. Team B to serve.", Calls.newMatch(m.record.config, cs).text)
+        m.p(US)
+        assertEquals("Love, fifteen.", Calls.pointCall(m.state, cs).text) // Team B serves, so their score first
+        val t = m.p(US, US, US)
+        assertEquals("Game, Team A. Team A leads one game to love. Change ends. Team A to serve.", Calls.afterRally(t, cs).text)
+        m.p(US)
+        assertEquals("Fifteen, love.", Calls.pointCall(m.state, cs).text)
+    }
+
+    @Test fun spanishCalls() {
+        val cs = CallSettings(lang = Lang.ES, order = CallOrder.OURS_FIRST)
+        val m = session()
+        m.p(US); assertEquals("Quince, nada.", Calls.pointCall(m.state, cs).text)
+        m.p(THEM); assertEquals("Quince iguales.", Calls.pointCall(m.state, cs).text)
+        m.p(US, US, THEM, THEM); assertEquals("Iguales.", Calls.pointCall(m.state, cs).text)
+        m.p(THEM); assertEquals("Ventaja para el Equipo B.", Calls.pointCall(m.state, cs).text)
+        val t = m.p(THEM)
+        assertEquals("Juego para el Equipo B. Gana el Equipo B un juego a cero. Cambio de lado. Saca el Equipo B.", Calls.afterRally(t, cs).text)
+        assertEquals("Cero iguales. Gana el Equipo B un juego a cero. Primer set.", Calls.fullScore(m.state, cs).text)
+        assertEquals("0–0 puntos · 0–1 juegos · 0–0 sets", ScoreText.compact(m.state, Lang.ES))
+        assertEquals("Juego Equipo B", AlertText.of(ScoreEvent.Point(t), TeamNames(), Lang.ES).title)
+    }
+
+    @Test fun setServerAndRuleChangeKeepEveryRally() {
+        val m = session()
+        m.p(US, THEM, US)
+        assertEquals(US, m.state.server)
+        assertTrue(m.setServer(THEM))
+        assertEquals(THEM, m.state.server)
+        assertEquals("30–15", ScoreText.points(m.state))
+        assertFalse(m.setServer(THEM))
+        m.p(US, THEM, THEM) // 40-40
+        m.updateConfig(m.record.config.copy(deuceRule = DeuceRule.GOLDEN_POINT))
+        assertTrue(m.state.isGoldenPoint)
+        assertEquals(3, m.pointsWon(US)); assertEquals(3, m.pointsWon(THEM))
     }
 }

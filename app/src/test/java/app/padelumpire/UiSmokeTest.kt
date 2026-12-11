@@ -37,9 +37,9 @@ class UiSmokeTest {
 
     @Test fun launchScoreAndNavigate() {
         rule.onNodeWithText("Start listening").assertExists()
-        rule.onNodeWithText("+ US").performClick()
-        rule.onNodeWithText("+ US").performClick()
-        rule.onNodeWithText("+ THEM").performClick()
+        rule.onNodeWithText("+ TEAM A").performClick()
+        rule.onNodeWithText("+ TEAM A").performClick()
+        rule.onNodeWithText("+ TEAM B").performClick()
         rule.waitForIdle()
         assertEquals("30–15", ScoreText.points(rule.activity.app.controller.state))
         rule.onNodeWithText("30").assertExists()
@@ -47,7 +47,7 @@ class UiSmokeTest {
         shot("1_scoreboard")
 
         rule.onNodeWithText("Menu").performClick()
-        rule.onNodeWithText("Settings & announcer").performClick()
+        rule.onNodeWithText("Settings, language & announcer").performClick()
         rule.onNodeWithText("Hear announcer").assertExists()
         shot("2_settings")
         rule.onNodeWithText("‹ Back").performClick()
@@ -74,5 +74,36 @@ class UiSmokeTest {
         rule.onNodeWithText("Undo").performClick()
         rule.waitForIdle()
         assertEquals("30–0", ScoreText.points(rule.activity.app.controller.state))
+    }
+
+    @Test @Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xxhdpi")
+    fun landscapeShowsGiantScoreboard() {
+        val c = rule.activity.app.controller
+        rule.runOnUiThread { c.newMatch(); repeat(4) { c.tap(app.padelumpire.engine.Team.US) }; repeat(3) { c.tap(app.padelumpire.engine.Team.THEM) }; c.tap(app.padelumpire.engine.Team.US) }
+        rule.waitForIdle()
+        rule.onNodeWithText("TEAM B · SERVING").assertExists()
+        rule.onNodeWithText("GAMES").assertExists()
+        rule.onNodeWithText("40").assertExists()
+        rule.onNodeWithText("15").assertExists()
+        shot("6_landscape")
+        rule.onNodeWithText("+ Team B").performClick()
+        rule.waitForIdle()
+        assertEquals(1, c.state.gamesThem)
+    }
+
+    @Test fun spanishScreens() {
+        rule.runOnUiThread {
+            rule.activity.app.settings.update { it.copy(language = app.padelumpire.engine.Lang.ES) }
+            rule.activity.app.controller.newMatch()
+            rule.activity.app.controller.tap(app.padelumpire.engine.Team.US)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("+ EQUIPO A").assertExists()
+        rule.onNodeWithText("“Quince, nada.”").assertExists()
+        shot("7_spanish")
+        rule.onNodeWithText("Menú").performClick()
+        rule.onNodeWithText("Comandos de voz y cómo se puntúa").performClick()
+        rule.onNodeWithText("Empieza siempre con «cucu»").assertExists()
+        shot("8_comandos")
     }
 }

@@ -5,7 +5,6 @@ import app.padelumpire.engine.Team.US
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -14,77 +13,25 @@ import java.nio.file.Files
 class VoiceAndStorageTest {
     private val parser = CommandParser()
 
-    @Test fun easyPointWords() {
-        assertEquals(Command.Point(US), parser.parse("Win"))
-        assertEquals(Command.Point(US), parser.parse("win."))
-        assertEquals(Command.Point(THEM), parser.parse("Lose"))
-        assertEquals(Command.Point(THEM), parser.parse("lost"))
-        assertEquals(Command.Point(US), parser.parse("Our point"))
-        assertEquals(Command.Point(THEM), parser.parse("their point"))
-        assertEquals(Command.Point(US), parser.parse("point us"))
-        assertEquals(Command.Point(THEM), parser.parse("Point them!"))
-    }
-
-    @Test fun reasonsAreAttached() {
-        assertEquals(Command.Point(US, "smash"), parser.parse("win smash"))
-        assertEquals(Command.Point(THEM, "net"), parser.parse("Lose, net"))
-        assertEquals(Command.Point(THEM, "double fault"), parser.parse("lose double fault"))
-        assertNull(parser.parse("win banana"))
-    }
-
-    @Test fun scoreAndUndo() {
-        assertEquals(Command.Score, parser.parse("What's the score?"))
-        assertEquals(Command.Score, parser.parse("current score"))
-        assertEquals(Command.Score, parser.parse("Score"))
-        assertEquals(Command.Undo, parser.parse("Undo"))
-        assertEquals(Command.Undo, parser.parse("undo that"))
-    }
-
-    @Test fun ordinaryConversationNeverScores() {
-        val chatter = listOf(
-            "we lost the last one", "I think we win this", "nice shot", "sorry my fault", "come on",
-            "they always win the long rallies", "thirty fifteen", "deuce", "advantage us", "our game",
-            "we lead four games to three", "change ends", "what a point", "point", "it was out", "net",
-            "can you undo the thing later", "",
-        )
-        for (c in chatter) assertNull("should ignore: $c", parser.parse(c))
-    }
-
-    @Test fun announcerOwnPhrasesNeverScore() {
-        for ((_, text) in Calls.clipCatalog()) assertNull("announcer phrase parsed: $text", parser.parse(text))
-    }
-
-    @Test fun alternativesOnlyTrustedForShortTopResult() {
-        assertEquals(Command.Point(US), parser.parseAlternatives(listOf("when", "win")))
-        assertNull(parser.parseAlternatives(listOf("I was going to say", "win")))
-    }
-
-    @Test fun customTeamNamesBecomeCommands() {
-        val p = CommandParser(TeamNames("Blue", "Red"))
-        assertEquals(Command.Point(US), p.parse("blue"))
-        assertEquals(Command.Point(THEM), p.parse("point red"))
-        assertEquals(Command.Point(THEM), p.parse("Red point"))
-    }
-
     @Test fun duplicateVoiceResultsCountOnce() {
         val gate = CommandGate(windowMs = 2500)
         val m = MatchSession(MatchRecord(startedAt = 0))
         fun hear(text: String, at: Long, session: Long) {
-            val c = parser.parse(text) ?: return
+            val c = (parser.parse(text) as? Heard.Cmd)?.command ?: return
             if (gate.check(c, at, session) == CommandGate.Verdict.Accept && c is Command.Point) {
                 m.award(c.team, RallySource.VOICE, at)
             }
         }
-        hear("win", 10_000, 1)
-        hear("win", 10_050, 1)   // same final result delivered twice
-        hear("win", 10_400, 2)   // echo / second recognizer pass
-        hear("Win.", 11_900, 3)  // person repeated themselves
+        hear("cucu our point", 10_000, 1)
+        hear("cucu our point", 10_050, 1)   // same final result delivered twice
+        hear("cucu our point", 10_400, 2)   // echo / second recognizer pass
+        hear("Cucu, our point.", 11_900, 3) // person repeated themselves
         assertEquals(1, m.state.pointsUs)
-        hear("win", 30_000, 4)   // next real rally
+        hear("cucu our point", 30_000, 4)   // next real rally
         assertEquals(2, m.state.pointsUs)
-        hear("lose", 30_500, 5)  // contradictory call straight after: rejected, use undo instead
+        hear("cucu their point", 30_500, 5) // contradictory call straight after: rejected, use undo instead
         assertEquals(0, m.state.pointsThem)
-        hear("lose", 50_000, 6)
+        hear("cucu their point", 50_000, 6)
         assertEquals(1, m.state.pointsThem)
     }
 
@@ -106,7 +53,7 @@ class VoiceAndStorageTest {
         assertEquals("30–0 points · 0–0 games · 0–0 sets", payloads[1].text)
         assertEquals("30–15 points · 0–0 games · 0–0 sets", payloads[2].text)
         assertEquals("40–15 points · 0–0 games · 0–0 sets", payloads[3].text)
-        assertEquals("Game Us", payloads[4].title)
+        assertEquals("Game Team A", payloads[4].title)
         assertEquals("0–0 points · 1–0 games · 0–0 sets", payloads[4].text)
         assertEquals("Undo", payloads[5].title)
         assertEquals("40–15 points · 0–0 games · 0–0 sets", payloads[5].text)

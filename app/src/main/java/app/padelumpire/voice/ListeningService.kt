@@ -24,24 +24,26 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import app.padelumpire.ScoreNotifier
 import app.padelumpire.UmpireApp
-import app.padelumpire.engine.Announcement
-import app.padelumpire.engine.Seg
+import app.padelumpire.engine.Calls
+import app.padelumpire.engine.Lang
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 
-enum class MicState(val label: String, val ok: Boolean) {
-    OFF("Not listening", false),
-    STARTING("Starting mic…", true),
-    LISTENING("Listening", true),
-    HEARING("Hearing speech…", true),
-    PAUSED_FOR_SPEECH("Paused while umpire speaks", true),
-    RESTARTING("Restarting mic…", true),
-    ATTENTION("Mic needs attention", false),
-    NO_PERMISSION("Microphone permission needed", false),
-    UNAVAILABLE("Speech recognition unavailable", false),
+enum class MicState(private val en: String, private val es: String, val ok: Boolean) {
+    OFF("Not listening", "Sin escuchar", false),
+    STARTING("Starting mic…", "Iniciando micro…", true),
+    LISTENING("Listening", "Escuchando", true),
+    HEARING("Hearing speech…", "Oyendo voz…", true),
+    PAUSED_FOR_SPEECH("Paused while umpire speaks", "En pausa mientras habla el árbitro", true),
+    RESTARTING("Restarting mic…", "Reiniciando micro…", true),
+    ATTENTION("Mic needs attention", "El micro necesita atención", false),
+    NO_PERMISSION("Microphone permission needed", "Falta el permiso de micrófono", false),
+    UNAVAILABLE("Speech recognition unavailable", "Reconocimiento de voz no disponible", false);
+
+    fun label(lang: Lang) = lang.t(en, es)
 }
 
 data class MicStatus(
@@ -86,17 +88,17 @@ class ListeningService : Service() {
         if (recognizer != null) return START_STICKY
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            publish(MicState.NO_PERMISSION, "Allow microphone access, then tap Start Listening.")
+            publish(MicState.NO_PERMISSION, tr("Allow microphone access, then tap Start Listening.", "Permite el acceso al micrófono y toca Empezar a escuchar."))
             stopSelf(); return START_NOT_STICKY
         }
-        val n = app.notifier.listeningNotification("Say “win”, “lose”, “score” or “undo”.")
+        val n = app.notifier.listeningNotification(tr("Say “cucu, our point”, “cucu, their point”, “cucu, score” or “cucu, undo”.", "Di «cucu, punto nuestro», «cucu, punto suyo», «cucu, marcador» o «cucu, deshacer»."))
         try {
             if (Build.VERSION.SDK_INT >= 30) startForeground(ScoreNotifier.ID_LISTEN, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
             else startForeground(ScoreNotifier.ID_LISTEN, n)
         } catch (e: Exception) {
             // Android refuses a microphone service that was not started from the visible app.
             Log.w(TAG, "startForeground failed", e)
-            publish(MicState.ATTENTION, "Open the app and tap Start Listening (Android blocks mic start from the background).")
+            publish(MicState.ATTENTION, tr("Open the app and tap Start Listening (Android blocks mic start from the background).", "Abre la app y toca Empezar a escuchar (Android bloquea el micro en segundo plano)."))
             stopSelf(); return START_NOT_STICKY
         }
         stopped = false
@@ -121,7 +123,7 @@ class ListeningService : Service() {
         val wantOnDevice = app.settings.value.preferOnDevice && !onDeviceFailed &&
             Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
         if (!wantOnDevice && !SpeechRecognizer.isRecognitionAvailable(this)) {
-            publish(MicState.UNAVAILABLE, "No speech recognizer on this phone. Install/enable Google app speech services, or use the buttons.")
+            publish(MicState.UNAVAILABLE, tr("No speech recognizer on this phone. Install/enable Google app speech services, or use the buttons.", "Este teléfono no tiene reconocimiento de voz. Instala o activa los servicios de voz de Google, o usa los botones."))
             raiseAttention("No speech recognition service. Use the buttons.")
             return
         }
@@ -129,6 +131,8 @@ class ListeningService : Service() {
         recognizer = (if (wantOnDevice && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(this)
         else SpeechRecognizer.createSpeechRecognizer(this)).apply { setRecognitionListener(listener) }
     }
+
+    private fun tr(en: String, es: String) = app.settings.value.language.t(en, es)
 
     private fun engineLabel() = if (onDevice) "On-device recognizer" else "System recognizer (offline preferred)"
 
@@ -138,7 +142,9 @@ class ListeningService : Service() {
         putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
         putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, app.settings.value.preferOnDevice)
         putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-        app.settings.value.recognitionLanguage.takeIf { it.isNotBlank() }?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+        putExtra(RecognizerIntent.EXTRA_LANGUAGE, app.settings.value.recognizerTag(java.util.Locale.getDefault().toLanguageTag()))
+        // Android 13+: nudge the recognizer towards the wake word and the usual commands.
+        if (Build.VERSION.SDK_INT >= 33) putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(BIAS))
     }
 
     private fun listen() {
@@ -218,7 +224,7 @@ class ListeningService : Service() {
             when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> { healthy(); scheduleRestart(80) }
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
-                    publish(MicState.NO_PERMISSION, "Microphone permission was removed.")
+                    publish(MicState.NO_PERMISSION, tr("Microphone permission was removed.", "Se ha quitado el permiso de micrófono."))
                     raiseAttention("Microphone permission missing. Voice scoring stopped.")
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> onFailure("Recognizer busy", recreate = true)
@@ -249,8 +255,8 @@ class ListeningService : Service() {
         errorTimes.addLast(now)
         while (errorTimes.isNotEmpty() && now - errorTimes.first() > 30_000) errorTimes.removeFirst()
         if (errorTimes.size >= 6) {
-            publish(MicState.ATTENTION, "$why. Still retrying every few seconds; use the big buttons meanwhile.")
-            raiseAttention("$why. Voice scoring is unreliable right now; use the buttons.")
+            publish(MicState.ATTENTION, tr("$why. Still retrying every few seconds; use the big buttons meanwhile.", "$why. Sigo reintentando; usa los botones grandes mientras tanto."))
+            raiseAttention(tr("$why. Voice scoring is unreliable right now; use the buttons.", "$why. La voz no es fiable ahora mismo; usa los botones."))
             if (recreate) createRecognizer()
             scheduleRestart(5000)
             return
@@ -265,7 +271,7 @@ class ListeningService : Service() {
         attentionRaised = true
         app.notifier.micAttention(text)
         app.controller.logSystem("Mic attention: $text")
-        app.announcer.say(Announcement(listOf(Seg("mic_attention", "Microphone needs attention."))))
+        app.announcer.say(Calls.micAttention(app.settings.value.language))
         runCatching {
             val v = getSystemService(Vibrator::class.java)
             v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400), -1))
@@ -335,8 +341,8 @@ class ListeningService : Service() {
             recognizer?.destroy(); recognizer = null
             unrouteAudio()
             wakeLock?.let { if (it.isHeld) it.release() }
-            _status.value = MicStatus(MicState.ATTENTION, "Android stopped the listening service. Tap Start Listening.")
-            app.notifier.micAttention("Android stopped voice scoring. Open the app and tap Start Listening.")
+            _status.value = MicStatus(MicState.ATTENTION, tr("Android stopped the listening service. Tap Start Listening.", "Android paró el servicio de escucha. Toca Empezar a escuchar."))
+            app.notifier.micAttention(tr("Android stopped voice scoring. Open the app and tap Start Listening.", "Android paró la voz. Abre la app y toca Empezar a escuchar."))
         }
         scope.cancel()
         super.onDestroy()
@@ -344,6 +350,11 @@ class ListeningService : Service() {
 
     companion object {
         private const val TAG = "ListeningService"
+        private val BIAS = listOf(
+            "cucu", "cucu our point", "cucu their point", "cucu score", "cucu undo", "cucu deuce", "cucu advantage", "cucu game",
+            "cucu who serves", "cucu what set", "cucu punto nuestro", "cucu punto suyo", "cucu marcador", "cucu deshacer",
+            "cucu iguales", "cucu ventaja", "cucu juego", "cucu quién saca", "Team A", "Team B", "Equipo A", "Equipo B",
+        )
         const val ACTION_STOP = "app.padelumpire.STOP_LISTENING"
         private val _status = MutableStateFlow(MicStatus())
         val status: StateFlow<MicStatus> = _status

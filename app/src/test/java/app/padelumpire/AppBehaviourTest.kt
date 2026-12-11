@@ -90,9 +90,13 @@ class AppBehaviourTest {
         c.tap(Team.US)
         val before = shadowOf(nm).allNotifications.size
         c.readScore()
-        c.onSpeech(listOf("what's the score"), 77)
+        c.onSpeech(listOf("cucu what's the score"), 77)
+        now += 10_000
+        c.onSpeech(listOf("cucu who serves"), 78)
+        now += 10_000
+        c.onSpeech(listOf("cucu what set is it"), 79)
         assertEquals(before, shadowOf(nm).allNotifications.size)
-        assertTrue(speaker.said.last().startsWith("Fifteen, love."))
+        assertEquals(listOf("Fifteen, love. New set. First set.", "Team A to serve.", "First set."), speaker.said.takeLast(3))
     }
 
     @Test fun undoResetNewMatchAndMatchEndAllAlert() {
@@ -105,8 +109,8 @@ class AppBehaviourTest {
         val t = titles()
         assertEquals("New match", t.first())
         assertTrue(t.contains("Undo"))
-        assertTrue(t.contains("Game Us"))
-        assertEquals("Match Us", t.last())
+        assertTrue(t.contains("Game Team A"))
+        assertEquals("Match Team A", t.last())
         assertEquals("Final · 6–0 · 1–0 sets", texts().last())
         c.resetMatch()
         assertEquals("Match reset", titles().last())
@@ -121,14 +125,15 @@ class AppBehaviourTest {
 
     @Test fun duplicateVoiceResultsCountOnceAndChatterNeverScores() {
         val c = controller()
-        assertEquals(MatchController.VoiceOutcome.POINT, c.onSpeech(listOf("Win"), 1))
-        assertEquals(MatchController.VoiceOutcome.DUPLICATE, c.onSpeech(listOf("Win"), 1))
+        assertEquals(MatchController.VoiceOutcome.POINT, c.onSpeech(listOf("Cucu, our point"), 1))
+        assertEquals(MatchController.VoiceOutcome.DUPLICATE, c.onSpeech(listOf("Cucu, our point"), 1))
         now += 400
-        assertEquals(MatchController.VoiceOutcome.DUPLICATE, c.onSpeech(listOf("win"), 2))
+        assertEquals(MatchController.VoiceOutcome.DUPLICATE, c.onSpeech(listOf("cuckoo our point"), 2))
         assertEquals(MatchController.VoiceOutcome.CONVERSATION, c.onSpeech(listOf("we lost the last one, sorry"), 3))
+        assertEquals(MatchController.VoiceOutcome.CONVERSATION, c.onSpeech(listOf("our point"), 31))
         assertEquals("15–0", ScoreText.points(c.state))
         now += 30_000
-        c.onSpeech(listOf("lose net"), 4)
+        c.onSpeech(listOf("cucu their point net"), 4)
         assertEquals("15–15", ScoreText.points(c.state))
         assertEquals("net", c.record.rallies.last().reason)
         val kinds = c.record.transcript.map { it.kind.name }
@@ -151,5 +156,100 @@ class AppBehaviourTest {
         assertEquals("40–0", ScoreText.points(c2.state))
         val c3 = controller()
         assertEquals(c2.state, c3.state)
+    }
+
+    @Test fun wakeWordAloneThenCommand() {
+        val c = controller()
+        assertEquals(MatchController.VoiceOutcome.WAKE, c.onSpeech(listOf("Cucu"), 1))
+        assertEquals("Listening.", speaker.said.last())
+        now += 3_000
+        assertEquals(MatchController.VoiceOutcome.POINT, c.onSpeech(listOf("we scored"), 2))
+        assertEquals("15–0", ScoreText.points(c.state))
+        now += 30_000 // the armed window has passed: plain talk again
+        assertEquals(MatchController.VoiceOutcome.CONVERSATION, c.onSpeech(listOf("we scored"), 3))
+        assertEquals("15–0", ScoreText.points(c.state))
+    }
+
+    @Test fun spokenScoresMoveExactlyOnePointOrNone() {
+        settings.update { it.copy(alertsEnabled = true, keepOnlyLatestAlert = false) }
+        val c = controller()
+        var sid = 0L
+        fun say(t: String): MatchController.VoiceOutcome { now += 20_000; return c.onSpeech(listOf(t), ++sid) }
+        assertEquals(MatchController.VoiceOutcome.POINT, say("cucu fifteen love"))
+        assertEquals(MatchController.VoiceOutcome.POINT, say("cucu 30"))
+        assertEquals(MatchController.VoiceOutcome.POINT, say("cucu thirty fifteen"))
+        assertEquals("30–15", ScoreText.points(c.state))
+        assertEquals(MatchController.VoiceOutcome.NOT_UNDERSTOOD, say("cucu 50"))
+        assertTrue(speaker.said.last().startsWith("That doesn't match the score. Thirty, fifteen."))
+        assertEquals(MatchController.VoiceOutcome.NOT_UNDERSTOOD, say("cucu game"))
+        assertEquals(MatchController.VoiceOutcome.ANSWER, say("cucu thirty fifteen")) // already the score: just read back
+        assertEquals("30–15", ScoreText.points(c.state))
+        assertEquals(3, shadowOf(nm).allNotifications.size) // only the three real points alerted
+        say("cucu forty fifteen"); say("cucu game")
+        assertEquals("0–0", ScoreText.points(c.state)); assertEquals(1, c.state.gamesUs)
+        assertEquals("Game, Team A. Team A leads one game to love. Change ends. Team B to serve.", speaker.said.last())
+        say("cucu love fifteen") // Team B serves now, so its score comes first: Team A won the point
+        assertEquals("15–0", ScoreText.points(c.state))
+        assertEquals("Love, fifteen.", speaker.said.last())
+        say("cucu deuce") // not reachable in one rally
+        assertEquals("15–0", ScoreText.points(c.state))
+        say("cucu undo")
+        assertEquals("0–0", ScoreText.points(c.state))
+    }
+
+    @Test fun serverRulesQuietAndNewMatchByVoice() {
+        val c = controller()
+        var sid = 100L
+        var stopped = 0
+        c.onStopListening = { stopped++ }
+        fun say(t: String): MatchController.VoiceOutcome { now += 20_000; return c.onSpeech(listOf(t), ++sid) }
+        say("cucu team B serves")
+        assertEquals(Team.THEM, c.state.server); assertEquals("Team B to serve.", speaker.said.last())
+        say("cucu our point")
+        assertEquals("Love, fifteen.", speaker.said.last())
+        say("cucu switch server")
+        assertEquals(Team.US, c.state.server); assertEquals("15–0", ScoreText.points(c.state))
+        say("cucu ace"); say("cucu double fault")
+        assertEquals("30–15", ScoreText.points(c.state)); assertEquals("double fault", c.record.rallies.last().reason)
+        say("cucu quiet")
+        val n = speaker.said.size
+        say("cucu our point")
+        assertEquals(n, speaker.said.size); assertEquals("40–15", ScoreText.points(c.state))
+        say("cucu call every point")
+        say("cucu their point"); say("cucu their point")
+        assertEquals("Deuce.", speaker.said.last())
+        say("cucu golden point rules")
+        assertTrue(c.state.isGoldenPoint); assertEquals("Golden point scoring. Deuce. Golden point. New set. First set.", speaker.said.last())
+        say("cucu new match")
+        assertEquals("Start a new match? Say cucu, confirm.", speaker.said.last())
+        assertEquals(6, c.record.rallies.size)
+        say("cucu confirm")
+        assertEquals(0, c.record.rallies.size)
+        assertEquals("New match. Love all. Golden point scoring. Team A to serve.", speaker.said.last())
+        say("cucu let"); assertEquals("Let. Replay the point.", speaker.said.last())
+        say("cucu stats"); assertEquals("Points won. Team A, 0. Team B, 0.", speaker.said.last())
+        say("cucu stop listening")
+        assertEquals(1, stopped)
+        assertEquals(MatchController.VoiceOutcome.NOT_UNDERSTOOD, say("cucu purple monkey"))
+        assertEquals("Sorry, say that again.", speaker.said.last())
+    }
+
+    @Test fun spanishMatchByVoice() {
+        settings.update { it.copy(language = app.padelumpire.engine.Lang.ES, alertsEnabled = true, keepOnlyLatestAlert = false) }
+        val c = controller()
+        c.settingsChanged()
+        var sid = 200L
+        fun say(t: String): MatchController.VoiceOutcome { now += 20_000; return c.onSpeech(listOf(t), ++sid) }
+        say("Cucu, punto nuestro")
+        assertEquals("Quince, nada.", speaker.said.last())
+        say("cucu punto suyo"); say("cucu treinta quince"); say("cucu ganamos")
+        assertEquals("Cuarenta, quince.", speaker.said.last())
+        say("cucu juego")
+        assertEquals("Juego para el Equipo A. Gana el Equipo A un juego a cero. Cambio de lado. Saca el Equipo B.", speaker.said.last())
+        say("cucu ¿quién saca?"); assertEquals("Saca el Equipo B.", speaker.said.last())
+        say("cucu marcador"); assertEquals("Cero iguales. Gana el Equipo A un juego a cero. Primer set.", speaker.said.last())
+        say("cucu deshacer"); assertTrue(speaker.said.last().startsWith("Corrección. Cuarenta, quince."))
+        assertEquals("Deshacer", titles().last())
+        assertEquals("40–15 puntos · 0–0 juegos · 0–0 sets", texts().last())
     }
 }

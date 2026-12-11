@@ -10,140 +10,333 @@ data class Announcement(val segs: List<Seg>) {
 }
 
 @Serializable
+enum class Lang(val code: String, val label: String) {
+    EN("en", "English"),
+    ES("es", "Español");
+
+    fun t(en: String, es: String) = if (this == ES) es else en
+}
+
+@Serializable
 enum class CallOrder { OURS_FIRST, SERVER_FIRST }
 
 @Serializable
-data class TeamNames(val us: String = "Us", val them: String = "Them") {
-    /** Pre-rendered clips only exist for the default "us / them" wording. */
-    val isDefault: Boolean get() = us.equals("Us", true) && them.equals("Them", true)
+data class TeamNames(val us: String = "Team A", val them: String = "Team B") {
+    /** Pre-rendered clips only exist for the default "Team A / Team B" ("Equipo A / Equipo B") wording. */
+    val isDefault: Boolean
+        get() = us.trim().lowercase() in DEFAULT_US && them.trim().lowercase() in DEFAULT_THEM
+
     fun of(t: Team) = if (t == Team.US) us else them
+
+    /** Name to show: default names follow the chosen language. */
+    fun label(t: Team, lang: Lang): String = if (isDefault) {
+        if (t == Team.US) lang.t("Team A", "Equipo A") else lang.t("Team B", "Equipo B")
+    } else of(t)
+
+    companion object {
+        val DEFAULT_US = setOf("team a", "equipo a", "us", "nosotros", "")
+        val DEFAULT_THEM = setOf("team b", "equipo b", "them", "ellos", "")
+        fun defaults(lang: Lang) = TeamNames(lang.t("Team A", "Equipo A"), lang.t("Team B", "Equipo B"))
+    }
 }
 
 data class CallSettings(
     val names: TeamNames = TeamNames(),
-    val order: CallOrder = CallOrder.OURS_FIRST,
+    /** Umpires call the server's score first. */
+    val order: CallOrder = CallOrder.SERVER_FIRST,
     val announceChangeEnds: Boolean = true,
+    /** Say who serves before each new game. */
+    val announceServer: Boolean = true,
+    val lang: Lang = Lang.EN,
 )
 
-/**
- * Builds everything the umpire says. Calm British umpire wording; short calls for ordinary rallies.
- */
-object Calls {
-    private val WORDS = listOf(
+/** Everything the umpire can say, in one language. [c] is a custom team name, or null for Team A / Team B. */
+interface Phrasebook {
+    fun ptsAll(i: Int): String
+    fun pts(a: Int, b: Int): String
+    val deuce: String
+    val golden: String
+    fun adv(t: Team, c: String?): String
+    fun game(t: Team, c: String?): String
+    val gamesAllZero: String
+    fun gamesAll(n: Int): String
+    fun gamesLead(t: Team, hi: Int, lo: Int, c: String?): String
+    val tiebreak: String
+    val matchTiebreak: String
+    fun tbAll(n: Int): String
+    fun tb(a: Int, b: Int): String
+    fun setWon(t: Team, wg: Int, lg: Int, c: String?): String
+    fun setWonTb(t: Team, c: String?): String
+    val setsFirst: String
+    fun setsAll(n: Int): String
+    fun setsLead(t: Team, hi: Int, lo: Int, c: String?): String
+    fun match(t: Team, ws: Int, ls: Int, c: String?): String
+    fun matchOverReadout(t: Team, c: String?, ws: Int, ls: Int, sets: List<SetResult>): String
+    val changeEnds: String
+    val correction: String
+    val newMatch: String
+    val rulesAdv: String
+    val rulesGolden: String
+    val listening: String
+    val micAttention: String
+    val preview: String
+    val nothingToUndo: String
+    val matchOverNoPoint: String
+    fun serve(t: Team, c: String?): String
+    fun setNumber(n: Int): String
+    val let: String
+    val sayAgain: String
+    val noMatch: String
+    val whosePoint: String
+    val quietOn: String
+    val quietOff: String
+    val micOff: String
+    val help: String
+    fun minutesPlayed(n: Int): String
+    val confirmNewMatch: String
+    val louder: String
+    val softer: String
+    fun pointsWon(a: String, na: Int, b: String, nb: Int): String
+}
+
+private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
+
+object English : Phrasebook {
+    private val W = listOf(
         "love", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
         "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty",
     )
-    private val POINT_WORDS = listOf("love", "fifteen", "thirty", "forty")
+    private val P = listOf("love", "fifteen", "thirty", "forty")
+    fun num(n: Int, zero: String = "love") = if (n == 0) zero else W.getOrElse(n) { n.toString() }
+    private fun us(t: Team) = if (t == Team.US) "Team A" else "Team B"
+    private fun leads(t: Team, c: String?) = c?.let { "$it lead" } ?: "${us(t)} leads"
+    private fun pl(n: Int, w: String) = if (n == 1) w else "${w}s"
+
+    override fun ptsAll(i: Int) = "${cap(P[i])} all."
+    override fun pts(a: Int, b: Int) = "${cap(P[a])}, ${P[b]}."
+    override val deuce = "Deuce."
+    override val golden = "Deuce. Golden point."
+    override fun adv(t: Team, c: String?) = "Advantage ${c ?: us(t)}."
+    override fun game(t: Team, c: String?) = "Game, ${c ?: us(t)}."
+    override val gamesAllZero = "New set."
+    override fun gamesAll(n: Int) = "${cap(num(n))} ${pl(n, "game")} all."
+    override fun gamesLead(t: Team, hi: Int, lo: Int, c: String?) = "${leads(t, c)} ${num(hi)} ${pl(hi, "game")} to ${num(lo)}."
+    override val tiebreak = "Tiebreak."
+    override val matchTiebreak = "Match tiebreak."
+    override fun tbAll(n: Int) = "${cap(num(n, "zero"))} all."
+    override fun tb(a: Int, b: Int) = "${cap(num(a, "zero"))}, ${num(b, "zero")}."
+    override fun setWon(t: Team, wg: Int, lg: Int, c: String?) = "Set to ${c ?: us(t)}, ${num(wg)} ${num(lg)}."
+    override fun setWonTb(t: Team, c: String?) = "Set to ${c ?: us(t)}."
+    override val setsFirst = "First set."
+    override fun setsAll(n: Int) = "${cap(num(n))} ${pl(n, "set")} all."
+    override fun setsLead(t: Team, hi: Int, lo: Int, c: String?) = "${leads(t, c)} ${num(hi)} ${pl(hi, "set")} to ${num(lo)}."
+    override fun match(t: Team, ws: Int, ls: Int, c: String?) = 
+        "Game, set and match, ${c ?: us(t)}. ${cap(num(ws))} ${pl(ws, "set")} to ${num(ls)}."
+    override fun matchOverReadout(t: Team, c: String?, ws: Int, ls: Int, sets: List<SetResult>) =
+        "Match over. ${c ?: us(t)} won, ${num(ws)} sets to ${num(ls)}. " + sets.joinToString(", ") { r ->
+            if (r.matchTiebreak) "match tiebreak ${r.tiebreakUs} ${r.tiebreakThem}" else "${num(r.us)} ${num(r.them)}"
+        } + "."
+    override val changeEnds = "Change ends."
+    override val correction = "Correction."
+    override val newMatch = "New match. Love all."
+    override val rulesAdv = "Advantage scoring."
+    override val rulesGolden = "Golden point scoring."
+    override val listening = "Listening."
+    override val micAttention = "Microphone needs attention."
+    override val preview = "Good afternoon. I'll be your umpire today. Thirty, fifteen. Team A leads four games to three. One set all."
+    override val nothingToUndo = "Nothing to undo."
+    override val matchOverNoPoint = "The match is over. Say undo, or start a new match."
+    override fun serve(t: Team, c: String?) = "${c ?: us(t)} to serve."
+    override fun setNumber(n: Int) = "${listOf("First", "Second", "Third", "Fourth", "Fifth").getOrElse(n - 1) { "Set $n" }} set."
+    override val let = "Let. Replay the point."
+    override val sayAgain = "Sorry, say that again."
+    override val noMatch = "That doesn't match the score."
+    override val whosePoint = "Whose point? Say cucu, our point. Or cucu, their point."
+    override val quietOn = "Quiet mode. I'll only call games."
+    override val quietOff = "Calling every point."
+    override val micOff = "Microphone off."
+    override val help = "Say cucu, then: our point, their point, or the new score. You can also ask: score, what set, who serves. Or say undo, or new match."
+    override fun minutesPlayed(n: Int) = if (n == 1) "One minute played." else "$n minutes played."
+    override val confirmNewMatch = "Start a new match? Say cucu, confirm."
+    override val louder = "Louder."
+    override val softer = "Softer."
+    override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "Points won. $a, $na. $b, $nb."
+}
+
+/** Spanish padel umpire wording (Spain): "quince, nada", "iguales", "ventaja para nosotros". */
+object Spanish : Phrasebook {
+    private val W = listOf(
+        "cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez",
+        "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte",
+    )
+    private val P = listOf("nada", "quince", "treinta", "cuarenta")
+    fun num(n: Int) = W.getOrElse(n) { n.toString() }
+    /** Counting form before a masculine noun: "un juego", "dos sets". */
+    private fun count(n: Int) = if (n == 1) "un" else num(n)
+    private fun eq(t: Team) = if (t == Team.US) "el Equipo A" else "el Equipo B"
+    private fun para(t: Team, c: String?) = "para ${c ?: eq(t)}"
+    private fun lead(t: Team, c: String?) = "Gana ${c ?: eq(t)}"
+    private fun juegos(n: Int) = if (n == 1) "juego" else "juegos"
+    private fun sets(n: Int) = if (n == 1) "set" else "sets"
+
+    override fun ptsAll(i: Int) = if (i == 0) "Cero iguales." else "${cap(P[i])} iguales."
+    override fun pts(a: Int, b: Int) = "${cap(P[a])}, ${P[b]}."
+    override val deuce = "Iguales."
+    override val golden = "Iguales. Punto de oro."
+    override fun adv(t: Team, c: String?) = "Ventaja ${para(t, c)}."
+    override fun game(t: Team, c: String?) = "Juego ${para(t, c)}."
+    override val gamesAllZero = "Nuevo set."
+    override fun gamesAll(n: Int) = "Iguales a ${count(n)} ${juegos(n)}."
+    override fun gamesLead(t: Team, hi: Int, lo: Int, c: String?) = "${lead(t, c)} ${count(hi)} ${juegos(hi)} a ${num(lo)}."
+    override val tiebreak = "Tie-break."
+    override val matchTiebreak = "Súper tie-break."
+    override fun tbAll(n: Int) = "${cap(num(n))} iguales."
+    override fun tb(a: Int, b: Int) = "${cap(num(a))}, ${num(b)}."
+    override fun setWon(t: Team, wg: Int, lg: Int, c: String?) = "Set ${para(t, c)}, ${num(wg)} ${num(lg)}."
+    override fun setWonTb(t: Team, c: String?) = "Set ${para(t, c)}."
+    override val setsFirst = "Primer set."
+    override fun setsAll(n: Int) = "Iguales a ${count(n)} ${sets(n)}."
+    override fun setsLead(t: Team, hi: Int, lo: Int, c: String?) = "${lead(t, c)} ${count(hi)} ${sets(hi)} a ${num(lo)}."
+    override fun match(t: Team, ws: Int, ls: Int, c: String?) = 
+        "Juego, set y partido ${para(t, c)}. ${cap(count(ws))} ${sets(ws)} a ${num(ls)}."
+    override fun matchOverReadout(t: Team, c: String?, ws: Int, ls: Int, sets: List<SetResult>) =
+        "Partido terminado. Ganó ${c ?: eq(t)}, ${count(ws)} ${sets(ws)} a ${num(ls)}. " +
+            sets.joinToString(", ") { r ->
+                if (r.matchTiebreak) "súper tie-break ${r.tiebreakUs} ${r.tiebreakThem}" else "${num(r.us)} ${num(r.them)}"
+            } + "."
+    override val changeEnds = "Cambio de lado."
+    override val correction = "Corrección."
+    override val newMatch = "Nuevo partido. Cero iguales."
+    override val rulesAdv = "Con ventajas."
+    override val rulesGolden = "Con punto de oro."
+    override val listening = "Escuchando."
+    override val micAttention = "El micrófono necesita atención."
+    override val preview = "Buenas tardes. Hoy seré su árbitro. Treinta, quince. Gana el Equipo A cuatro juegos a tres. Iguales a un set."
+    override val nothingToUndo = "No hay nada que deshacer."
+    override val matchOverNoPoint = "El partido ha terminado. Di deshacer, o empieza un partido nuevo."
+    override fun serve(t: Team, c: String?) = "Saca ${c ?: eq(t)}."
+    override fun setNumber(n: Int) = "${listOf("Primer", "Segundo", "Tercer", "Cuarto", "Quinto").getOrElse(n - 1) { "Set $n," }} set."
+    override val let = "Let. Se repite el punto."
+    override val sayAgain = "Perdón, repite."
+    override val noMatch = "Eso no cuadra con el marcador."
+    override val whosePoint = "¿De quién es el punto? Di cucu, punto nuestro. O cucu, punto suyo."
+    override val quietOn = "Modo silencio. Solo cantaré los juegos."
+    override val quietOff = "Cantaré todos los puntos."
+    override val micOff = "Micrófono apagado."
+    override val help = "Di cucu y después: punto nuestro, punto suyo, o el marcador nuevo. También puedes preguntar: marcador, qué set, quién saca. O di deshacer, o nuevo partido."
+    override fun minutesPlayed(n: Int) = if (n == 1) "Lleváis un minuto." else "Lleváis $n minutos."
+    override val confirmNewMatch = "¿Empezar un partido nuevo? Di cucu, confirmar."
+    override val louder = "Más alto."
+    override val softer = "Más bajo."
+    override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "Puntos ganados. $a, $na. $b, $nb."
+}
+
+/**
+ * Builds everything the umpire says. Calm umpire wording; short calls for ordinary rallies.
+ * Clip ids are the same in every language; only the words differ.
+ */
+object Calls {
     const val MAX_TB_CLIP = 10
 
-    fun num(n: Int, zero: String = "love"): String = if (n == 0) zero else WORDS.getOrElse(n) { n.toString() }
-    private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
+    fun book(lang: Lang): Phrasebook = if (lang == Lang.ES) Spanish else English
 
     private fun first(state: MatchState, s: CallSettings): Team =
         if (s.order == CallOrder.SERVER_FIRST) state.server else Team.US
 
+    private fun key(t: Team) = if (t == Team.US) "us" else "them"
+    private fun custom(t: Team, s: CallSettings): String? = if (s.names.isDefault) null else s.names.of(t)
+
     /** The short call after an ordinary rally, e.g. "Thirty, fifteen." */
     fun pointCall(state: MatchState, s: CallSettings): Seg {
-        val a = first(state, s)
-        val b = a.other()
-        val pa = state.points(a)
-        val pb = state.points(b)
+        val b = book(s.lang)
+        val ta = first(state, s)
+        val pa = state.points(ta)
+        val pb = state.points(ta.other())
         if (state.inTiebreak) {
-            return if (pa == pb) {
-                Seg(if (pa <= MAX_TB_CLIP) "tb_all_$pa" else null, "${cap(num(pa, "zero"))} all.")
-            } else {
-                val clip = if (pa <= MAX_TB_CLIP && pb <= MAX_TB_CLIP) "tb_${pa}_$pb" else null
-                Seg(clip, "${cap(num(pa, "zero"))}, ${num(pb, "zero")}.")
-            }
+            return if (pa == pb) Seg(if (pa <= MAX_TB_CLIP) "tb_all_$pa" else null, b.tbAll(pa))
+            else Seg(if (pa <= MAX_TB_CLIP && pb <= MAX_TB_CLIP) "tb_${pa}_$pb" else null, b.tb(pa, pb))
         }
-        if (state.isGoldenPoint) return Seg("golden_point", "Deuce. Golden point.")
-        if (state.isDeuce) return Seg("deuce", "Deuce.")
+        if (state.isGoldenPoint) return Seg("golden_point", b.golden)
+        if (state.isDeuce) return Seg("deuce", b.deuce)
         state.advantage?.let { adv ->
-            return if (s.names.isDefault) {
-                Seg(if (adv == Team.US) "adv_us" else "adv_them", "Advantage ${if (adv == Team.US) "us" else "them"}.")
-            } else Seg(null, "Advantage ${s.names.of(adv)}.")
+            val c = custom(adv, s)
+            return Seg(if (c == null) "adv_${key(adv)}" else null, b.adv(adv, c))
         }
         val ia = minOf(pa, 3)
         val ib = minOf(pb, 3)
-        return if (ia == ib) Seg("pts_all_$ia", "${cap(POINT_WORDS[ia])} all.")
-        else Seg("pts_${ia}_$ib", "${cap(POINT_WORDS[ia])}, ${POINT_WORDS[ib]}.")
+        return if (ia == ib) Seg("pts_all_$ia", b.ptsAll(ia)) else Seg("pts_${ia}_$ib", b.pts(ia, ib))
     }
 
     fun gamesStatus(state: MatchState, s: CallSettings): Seg {
+        val b = book(s.lang)
         val gu = state.gamesUs
         val gt = state.gamesThem
-        if (gu == gt) {
-            return if (gu == 0) Seg("games_all_0", "New set.") else Seg("games_all_$gu", "${cap(num(gu))} ${if (gu == 1) "game" else "games"} all.")
-        }
+        if (gu == gt) return if (gu == 0) Seg("games_all_0", b.gamesAllZero) else Seg("games_all_$gu", b.gamesAll(gu))
         val leader = if (gu > gt) Team.US else Team.THEM
         val hi = maxOf(gu, gt)
         val lo = minOf(gu, gt)
-        val game = if (hi == 1) "game" else "games"
-        return if (s.names.isDefault) {
-            val who = if (leader == Team.US) "We" else "They"
-            Seg("games_lead_${if (leader == Team.US) "us" else "them"}_${hi}_$lo", "$who lead ${num(hi)} $game to ${num(lo)}.")
-        } else Seg(null, "${s.names.of(leader)} lead ${num(hi)} $game to ${num(lo)}.")
+        val c = custom(leader, s)
+        return Seg(if (c == null) "games_lead_${key(leader)}_${hi}_$lo" else null, b.gamesLead(leader, hi, lo, c))
     }
 
     fun setsStatus(state: MatchState, s: CallSettings): Seg? {
+        val b = book(s.lang)
         val su = state.setsUs
         val st = state.setsThem
         if (state.config.setsToWin == 1) return null
-        if (su == 0 && st == 0) return Seg("sets_first", "First set.")
-        if (su == st) return Seg("sets_all_$su", "${cap(num(su))} set${if (su > 1) "s" else ""} all.")
+        if (su == 0 && st == 0) return Seg("sets_first", b.setsFirst)
+        if (su == st) return Seg("sets_all_$su", b.setsAll(su))
         val leader = if (su > st) Team.US else Team.THEM
         val hi = maxOf(su, st)
         val lo = minOf(su, st)
-        val set = if (hi == 1) "set" else "sets"
-        return if (s.names.isDefault) {
-            val who = if (leader == Team.US) "We" else "They"
-            Seg("sets_lead_${if (leader == Team.US) "us" else "them"}_${hi}_$lo", "$who lead ${num(hi)} $set to ${num(lo)}.")
-        } else Seg(null, "${s.names.of(leader)} lead ${num(hi)} $set to ${num(lo)}.")
+        val c = custom(leader, s)
+        return Seg(if (c == null) "sets_lead_${key(leader)}_${hi}_$lo" else null, b.setsLead(leader, hi, lo, c))
+    }
+
+    private fun serveSeg(state: MatchState, s: CallSettings): Seg {
+        val c = custom(state.server, s)
+        return Seg(if (c == null) "serve_${key(state.server)}" else null, book(s.lang).serve(state.server, c))
     }
 
     /** What the umpire says after a rally. */
     fun afterRally(t: Transition, s: CallSettings): Announcement {
+        val b = book(s.lang)
         val st = t.after
         val out = ArrayList<Seg>()
-        val def = s.names.isDefault
-        val wKey = if (t.pointWinner == Team.US) "us" else "them"
         when {
             t.matchWinner != null -> {
                 val w = t.matchWinner
                 val ws = st.sets(w)
                 val ls = st.sets(w.other())
-                val sets = "${num(ws)} set${if (ws == 1) "" else "s"} to ${num(ls)}"
-                if (def) {
-                    out += Seg("match_${wKey}_${ws}_$ls",
-                        "Game, set and match. ${if (w == Team.US) "We win" else "They win"}, $sets.")
-                } else out += Seg(null, "Game, set and match, ${s.names.of(w)}. $sets.")
+                val c = custom(w, s)
+                out += Seg(if (c == null) "match_${key(w)}_${ws}_$ls" else null, b.match(w, ws, ls, c))
             }
             t.setWinner != null -> {
                 val r = st.completedSets.last()
                 val w = t.setWinner
-                if (r.matchTiebreak) {
-                    out += if (def) Seg("set_${wKey}_tb", "Set to ${if (w == Team.US) "us" else "them"}.")
-                    else Seg(null, "Set to ${s.names.of(w)}.")
-                } else {
+                val c = custom(w, s)
+                out += if (r.matchTiebreak) Seg(if (c == null) "set_${key(w)}_tb" else null, b.setWonTb(w, c))
+                else {
                     val wg = if (w == Team.US) r.us else r.them
                     val lg = if (w == Team.US) r.them else r.us
-                    out += if (def) Seg("set_${wKey}_${wg}_$lg", "Set to ${if (w == Team.US) "us" else "them"}, ${num(wg)} ${num(lg)}.")
-                    else Seg(null, "Set to ${s.names.of(w)}, ${num(wg)} ${num(lg)}.")
+                    Seg(if (c == null) "set_${key(w)}_${wg}_$lg" else null, b.setWon(w, wg, lg, c))
                 }
                 setsStatus(st, s)?.let { out += it }
-                if (t.matchTiebreakStarted) out += Seg("match_tiebreak", "Match tiebreak.")
-                if (t.changeEnds && s.announceChangeEnds) out += Seg("change_ends", "Change ends.")
+                if (t.matchTiebreakStarted) out += Seg("match_tiebreak", b.matchTiebreak)
+                if (t.changeEnds && s.announceChangeEnds) out += Seg("change_ends", b.changeEnds)
+                if (s.announceServer) out += serveSeg(st, s)
             }
             t.gameWinner != null -> {
-                out += if (def) Seg("game_$wKey", if (t.pointWinner == Team.US) "Our game." else "Their game.")
-                else Seg(null, "Game, ${s.names.of(t.pointWinner)}.")
+                val c = custom(t.pointWinner, s)
+                out += Seg(if (c == null) "game_${key(t.pointWinner)}" else null, b.game(t.pointWinner, c))
                 out += gamesStatus(st, s)
-                if (t.tiebreakStarted) out += Seg("tiebreak", "Tiebreak.")
-                if (t.changeEnds && s.announceChangeEnds) out += Seg("change_ends", "Change ends.")
+                if (t.tiebreakStarted) out += Seg("tiebreak", b.tiebreak)
+                if (t.changeEnds && s.announceChangeEnds) out += Seg("change_ends", b.changeEnds)
+                if (s.announceServer) out += serveSeg(st, s)
             }
             else -> {
                 out += pointCall(st, s)
-                if (t.changeEnds && s.announceChangeEnds) out += Seg("change_ends", "Change ends.")
+                if (t.changeEnds && s.announceChangeEnds) out += Seg("change_ends", b.changeEnds)
             }
         }
         return Announcement(out)
@@ -151,17 +344,15 @@ object Calls {
 
     /** "What's the score?" — reads points, games in this set and sets, changing nothing. */
     fun fullScore(state: MatchState, s: CallSettings): Announcement {
+        val b = book(s.lang)
         if (state.isOver) {
             val w = state.winner!!
-            val sets = state.completedSets.joinToString(", ") { r ->
-                if (r.matchTiebreak) "match tiebreak ${r.tiebreakUs} ${r.tiebreakThem}" else "${num(r.us)} ${num(r.them)}"
-            }
-            val who = if (s.names.isDefault) (if (w == Team.US) "We won" else "They won") else "${s.names.of(w)} won"
-            return Announcement(listOf(Seg(null, "Match over. $who, ${num(state.sets(w))} sets to ${num(state.sets(w.other()))}. $sets.")))
+            return Announcement(listOf(Seg(null,
+                b.matchOverReadout(w, custom(w, s), state.sets(w), state.sets(w.other()), state.completedSets))))
         }
         val out = ArrayList<Seg>()
-        if (state.inMatchTiebreak) out += Seg("match_tiebreak", "Match tiebreak.")
-        else if (state.inTiebreak) out += Seg("tiebreak", "Tiebreak.")
+        if (state.inMatchTiebreak) out += Seg("match_tiebreak", b.matchTiebreak)
+        else if (state.inTiebreak) out += Seg("tiebreak", b.tiebreak)
         out += pointCall(state, s)
         if (!state.inMatchTiebreak) out += gamesStatus(state, s)
         setsStatus(state, s)?.let { out += it }
@@ -169,65 +360,126 @@ object Calls {
     }
 
     fun undo(state: MatchState, s: CallSettings): Announcement =
-        Announcement(listOf(Seg("correction", "Correction.")) + fullScore(state, s).segs)
+        Announcement(listOf(Seg("correction", book(s.lang).correction)) + fullScore(state, s).segs)
 
-    fun newMatch(config: MatchConfig): Announcement {
-        val rule = if (config.deuceRule == DeuceRule.ADVANTAGE) Seg("rules_adv", "Advantage scoring.")
-        else Seg("rules_golden", "Golden point scoring.")
-        return Announcement(listOf(Seg("new_match", "New match. Love all."), rule))
+    fun newMatch(config: MatchConfig, s: CallSettings): Announcement {
+        val b = book(s.lang)
+        return Announcement(listOf(Seg("new_match", b.newMatch), rules(config, s.lang), serveSeg(PadelScoring.initial(config), s)))
     }
 
-    /** Every clip the app can play, with its text. Used to render the bundled voice. */
-    fun clipCatalog(): Map<String, String> {
+    fun rules(config: MatchConfig, lang: Lang): Seg {
+        val b = book(lang)
+        return if (config.deuceRule == DeuceRule.ADVANTAGE) Seg("rules_adv", b.rulesAdv) else Seg("rules_golden", b.rulesGolden)
+    }
+    fun rulesChanged(config: MatchConfig, lang: Lang) = Announcement(listOf(rules(config, lang)))
+    fun confirmNewMatch(lang: Lang) = simple("confirm_new", book(lang).confirmNewMatch)
+    fun volume(up: Boolean, lang: Lang) = if (up) simple("louder", book(lang).louder) else simple("softer", book(lang).softer)
+    fun pointsWon(us: Int, them: Int, s: CallSettings) = Announcement(listOf(Seg(null,
+        book(s.lang).pointsWon(s.names.label(Team.US, s.lang), us, s.names.label(Team.THEM, s.lang), them))))
+
+    fun nothingToUndo(lang: Lang) = Announcement(listOf(Seg(null, book(lang).nothingToUndo)))
+    fun matchOverNoPoint(lang: Lang) = Announcement(listOf(Seg(null, book(lang).matchOverNoPoint)))
+    fun micAttention(lang: Lang) = Announcement(listOf(Seg("mic_attention", book(lang).micAttention)))
+    fun listening(lang: Lang) = Announcement(listOf(Seg("listening", book(lang).listening)))
+    fun preview(lang: Lang) = Announcement(listOf(Seg("preview", book(lang).preview)))
+
+    private fun simple(clip: String, text: String) = Announcement(listOf(Seg(clip, text)))
+    fun let(lang: Lang) = simple("let", book(lang).let)
+    fun sayAgain(lang: Lang) = simple("say_again", book(lang).sayAgain)
+    fun whosePoint(lang: Lang) = simple("whose_point", book(lang).whosePoint)
+    fun quiet(on: Boolean, lang: Lang) = if (on) simple("quiet_on", book(lang).quietOn) else simple("quiet_off", book(lang).quietOff)
+    fun micOff(lang: Lang) = simple("mic_off", book(lang).micOff)
+    fun help(lang: Lang) = simple("help", book(lang).help)
+    fun minutesPlayed(n: Int, lang: Lang) = Announcement(listOf(Seg(null, book(lang).minutesPlayed(n))))
+
+    /** "That doesn't match the score." followed by the real score. */
+    fun noMatch(state: MatchState, s: CallSettings) =
+        Announcement(listOf(Seg("no_match", book(s.lang).noMatch)) + fullScore(state, s).segs)
+
+    /** "Who serves?" */
+    fun whoServes(state: MatchState, s: CallSettings) = Announcement(listOf(serveSeg(state, s)))
+
+    /** "What set is it?" -> "Second set. One set all." */
+    fun whatSet(state: MatchState, s: CallSettings): Announcement {
+        if (state.isOver) return fullScore(state, s)
+        val n = state.setNumber
+        val out = mutableListOf(Seg(if (n == 1) "sets_first" else if (n <= 5) "set_no_$n" else null, book(s.lang).setNumber(n)))
+        if (n > 1) setsStatus(state, s)?.let { out += it }
+        return Announcement(out)
+    }
+
+    /** "How many games?" -> "We lead four games to three. One set all." */
+    fun whatGames(state: MatchState, s: CallSettings): Announcement {
+        if (state.isOver || state.inMatchTiebreak) return fullScore(state, s)
+        return Announcement(listOfNotNull(gamesStatus(state, s), setsStatus(state, s)))
+    }
+
+    /** A short sample game, for the "Hear a game" button. */
+    fun sampleGame(lang: Lang): Announcement {
+        val b = book(lang)
+        return Announcement(listOf(
+            Seg("deuce", b.deuce), Seg("adv_us", b.adv(Team.US, null)), Seg("game_us", b.game(Team.US, null)),
+            Seg("games_lead_us_4_3", b.gamesLead(Team.US, 4, 3, null)), Seg("change_ends", b.changeEnds),
+        ))
+    }
+
+    /** Every clip the app can play, with its text, for one language. Used to render the bundled voices. */
+    fun clipCatalog(lang: Lang = Lang.EN): Map<String, String> {
+        val b = book(lang)
         val m = LinkedHashMap<String, String>()
-        for (a in 0..3) for (b in 0..3) {
-            if (a == b) m["pts_all_$a"] = "${cap(POINT_WORDS[a])} all."
-            else m["pts_${a}_$b"] = "${cap(POINT_WORDS[a])}, ${POINT_WORDS[b]}."
+        for (a in 0..3) for (c in 0..3) {
+            if (a == c) m["pts_all_$a"] = b.ptsAll(a) else m["pts_${a}_$c"] = b.pts(a, c)
         }
-        m["deuce"] = "Deuce."
-        m["golden_point"] = "Deuce. Golden point."
-        m["adv_us"] = "Advantage us."
-        m["adv_them"] = "Advantage them."
-        m["game_us"] = "Our game."
-        m["game_them"] = "Their game."
-        m["games_all_0"] = "New set."
-        for (g in 1..6) m["games_all_$g"] = "${cap(num(g))} ${if (g == 1) "game" else "games"} all."
-        for (who in listOf("us", "them")) for (hi in 1..7) for (lo in 0 until hi) {
+        m["deuce"] = b.deuce
+        m["golden_point"] = b.golden
+        m["adv_us"] = b.adv(Team.US, null)
+        m["adv_them"] = b.adv(Team.THEM, null)
+        m["game_us"] = b.game(Team.US, null)
+        m["game_them"] = b.game(Team.THEM, null)
+        m["games_all_0"] = b.gamesAllZero
+        for (g in 1..6) m["games_all_$g"] = b.gamesAll(g)
+        for (t in Team.entries) for (hi in 1..7) for (lo in 0 until hi) {
             if (hi == 7 && lo < 5) continue
-            val w = if (who == "us") "We" else "They"
-            m["games_lead_${who}_${hi}_$lo"] = "$w lead ${num(hi)} ${if (hi == 1) "game" else "games"} to ${num(lo)}."
+            m["games_lead_${key(t)}_${hi}_$lo"] = b.gamesLead(t, hi, lo, null)
         }
-        m["tiebreak"] = "Tiebreak."
-        m["match_tiebreak"] = "Match tiebreak."
-        for (a in 0..MAX_TB_CLIP) for (b in 0..MAX_TB_CLIP) {
-            if (a == b) m["tb_all_$a"] = "${cap(num(a, "zero"))} all."
-            else m["tb_${a}_$b"] = "${cap(num(a, "zero"))}, ${num(b, "zero")}."
+        m["tiebreak"] = b.tiebreak
+        m["match_tiebreak"] = b.matchTiebreak
+        for (a in 0..MAX_TB_CLIP) for (c in 0..MAX_TB_CLIP) {
+            if (a == c) m["tb_all_$a"] = b.tbAll(a) else m["tb_${a}_$c"] = b.tb(a, c)
         }
-        for (who in listOf("us", "them")) {
+        for (t in Team.entries) {
             for ((wg, lg) in listOf(6 to 0, 6 to 1, 6 to 2, 6 to 3, 6 to 4, 7 to 5, 7 to 6)) {
-                m["set_${who}_${wg}_$lg"] = "Set to $who, ${num(wg)} ${num(lg)}."
+                m["set_${key(t)}_${wg}_$lg"] = b.setWon(t, wg, lg, null)
             }
-            m["set_${who}_tb"] = "Set to $who."
-            for (hi in 1..2) for (lo in 0 until hi) {
-                val w = if (who == "us") "We" else "They"
-                m["sets_lead_${who}_${hi}_$lo"] = "$w lead ${num(hi)} ${if (hi == 1) "set" else "sets"} to ${num(lo)}."
-            }
-            for ((ws, ls) in listOf(1 to 0, 2 to 0, 2 to 1, 3 to 0, 3 to 1, 3 to 2)) {
-                m["match_${who}_${ws}_$ls"] = "Game, set and match. ${if (who == "us") "We win" else "They win"}, " +
-                    "${num(ws)} set${if (ws == 1) "" else "s"} to ${num(ls)}."
-            }
+            m["set_${key(t)}_tb"] = b.setWonTb(t, null)
+            for (hi in 1..2) for (lo in 0 until hi) m["sets_lead_${key(t)}_${hi}_$lo"] = b.setsLead(t, hi, lo, null)
+            for ((ws, ls) in listOf(1 to 0, 2 to 0, 2 to 1, 3 to 0, 3 to 1, 3 to 2)) m["match_${key(t)}_${ws}_$ls"] = b.match(t, ws, ls, null)
         }
-        m["sets_first"] = "First set."
-        m["sets_all_1"] = "One set all."
-        m["sets_all_2"] = "Two sets all."
-        m["change_ends"] = "Change ends."
-        m["correction"] = "Correction."
-        m["new_match"] = "New match. Love all."
-        m["rules_adv"] = "Advantage scoring."
-        m["rules_golden"] = "Golden point scoring."
-        m["listening"] = "Listening."
-        m["mic_attention"] = "Microphone needs attention."
-        m["preview"] = "Good afternoon. I'll be your umpire today. Thirty, fifteen. We lead four games to three. One set all."
+        m["sets_first"] = b.setsFirst
+        m["sets_all_1"] = b.setsAll(1)
+        m["sets_all_2"] = b.setsAll(2)
+        m["change_ends"] = b.changeEnds
+        m["correction"] = b.correction
+        m["new_match"] = b.newMatch
+        m["rules_adv"] = b.rulesAdv
+        m["rules_golden"] = b.rulesGolden
+        m["listening"] = b.listening
+        m["mic_attention"] = b.micAttention
+        m["preview"] = b.preview
+        m["serve_us"] = b.serve(Team.US, null)
+        m["serve_them"] = b.serve(Team.THEM, null)
+        for (n in 2..5) m["set_no_$n"] = b.setNumber(n)
+        m["let"] = b.let
+        m["say_again"] = b.sayAgain
+        m["no_match"] = b.noMatch
+        m["whose_point"] = b.whosePoint
+        m["quiet_on"] = b.quietOn
+        m["quiet_off"] = b.quietOff
+        m["mic_off"] = b.micOff
+        m["help"] = b.help
+        m["confirm_new"] = b.confirmNewMatch
+        m["louder"] = b.louder
+        m["softer"] = b.softer
         return m
     }
 }

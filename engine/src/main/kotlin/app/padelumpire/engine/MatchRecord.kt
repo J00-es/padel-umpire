@@ -77,6 +77,22 @@ class MatchSession(record: MatchRecord) {
         )
     }
 
+    /** Makes [team] the server of the current game by switching who served first; every rally is kept. */
+    fun setServer(team: Team): Boolean {
+        if (state.isOver || state.server == team) return false
+        updateConfig(record.config.copy(firstServer = record.config.firstServer.other()))
+        return true
+    }
+
+    /** Changes the rules and replays every rally under them. */
+    fun updateConfig(config: MatchConfig) {
+        record = record.copy(config = config)
+        state = PadelScoring.replay(config, record.rallies)
+        if (!state.isOver) record = record.copy(endedAt = null)
+    }
+
+    fun pointsWon(team: Team) = record.rallies.count { it.winner == team }
+
     fun updatePlayers(players: List<Player>) { record = record.copy(players = players) }
     fun updateNames(names: TeamNames) { record = record.copy(names = names) }
 }
