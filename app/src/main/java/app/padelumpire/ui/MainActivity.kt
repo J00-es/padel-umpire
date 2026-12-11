@@ -37,6 +37,10 @@ sealed interface Screen {
     data object Fitbit : Screen
     data object MyVoice : Screen
     data object Help : Screen
+    /** V3 only: your player card and character. */
+    data object PlayerCard : Screen
+    /** V3 only: every match on this phone as esports cards. */
+    data object Matches : Screen
 }
 
 class MainActivity : ComponentActivity() {
@@ -68,9 +72,13 @@ class MainActivity : ComponentActivity() {
                     (mic.state != MicState.OFF || (settings.clickerEnabled && clicker.connected.isNotEmpty()))
                 LaunchedEffect(courtside) { applyCourtside(courtside) }
                 BackHandler(enabled = screen != Screen.Score) { screen = Screen.Score }
-                Box(Modifier.fillMaxSize().background(C.Court).safeDrawingPadding()) {
+                val v3 = app.padelumpire.BuildConfig.V3
+                Box(Modifier.fillMaxSize().background(if (v3) app.padelumpire.ui.v3.E.Bg else C.Court).safeDrawingPadding()) {
                     when (val s = screen) {
-                        Screen.Score -> ScoreScreen(this@MainActivity) { screen = it }
+                        Screen.Score -> if (v3) app.padelumpire.ui.v3.VersusScoreScreen(this@MainActivity) { screen = it }
+                            else ScoreScreen(this@MainActivity) { screen = it }
+                        Screen.PlayerCard -> app.padelumpire.ui.v3.PlayerCardScreen(this@MainActivity) { screen = it }
+                        Screen.Matches -> app.padelumpire.ui.v3.MatchesScreen(this@MainActivity) { screen = it }
                         Screen.NewMatch -> NewMatchScreen(this@MainActivity) { screen = it }
                         Screen.Settings -> SettingsScreen(this@MainActivity) { screen = it }
                         Screen.History -> HistoryScreen(this@MainActivity) { screen = it }

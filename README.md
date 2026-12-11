@@ -10,7 +10,25 @@ Everything runs on the phone. There is no cloud backend, no analytics and no pai
 2. Open it and allow “Install unknown apps” for your file manager or browser when Android asks.
 3. Open **Padel Umpire**. Allow the microphone when you tap **Start listening**. Allow notifications if you want Fitbit alerts.
 
-To build it yourself: `./gradlew :app:assembleDebug` (needs JDK 17+ and the Android SDK).
+To build it yourself (needs JDK 17+ and the Android SDK), there are two apps in this project:
+
+* `./gradlew :app:assembleClassicDebug` builds the original Padel Umpire (app id `app.padelumpire`).
+* `./gradlew :app:assembleV3Debug` builds **Padel Umpire V3** (app id `app.padelumpire.v3`), the esports redesign described below.
+
+Both can be installed on the same phone at the same time. Tests: `./gradlew :engine:test :app:testClassicDebugUnitTest`.
+
+## Padel Umpire V3 (esports look)
+
+V3 is the same umpire with a new face. Everything above (voice commands, the bundled voices, the clicker, screen-off listening, Fitbit alerts, the analysis, the Wi-Fi scoreboard, the AI helper, every settings screen) works the same, because both apps share the engine and the controller. What changes:
+
+* **Versus scoreboard.** A blue-versus-red split background, a notched top bar with set, game, games and rule, the sets in the corners, and two framed panels with the giant points in heavy italic (Rubik). Each whole panel is the "point for this team" button.
+* **Who serves, and from where.** The serving team's panel gets a thick glowing frame and a SERVING tag; the other says RECEIVING. Under each panel a slanted pill says SERVE RIGHT / SERVE LEFT (or RETURN …), following the padel rule: right on even points, left on odd. The current server's character is bigger and ringed.
+* **Characters.** Flat geometric players that breathe, turn their heads, blink and swing a racket. Players on court get a character made from their name; yours comes from your player card.
+* **Hidden controls.** The control bar (Undo, Score, Listen, Switch server, Lock taps, Share, Menu) starts hidden. Swipe up from the bottom edge to show it; swipe it down or tap Hide to put it away. A plain tap on the edge does nothing, so a stray touch never opens it. Lock taps stops the panels from scoring, for clicker-only play.
+* **Your player card** (Menu › Your player card): pick skin, hair, style and kit colour, your name, level and side. Your record (matches, win rate, streak, last five) comes from the matches on this phone. Share it as text.
+* **Your matches** (Menu › Your matches): every match on this phone as cards, with a WIN / LOSS / LIVE chip. Tap one for the full analysis.
+
+V3 has its own app id, so Google sign-in needs its own Android OAuth client: package `app.padelumpire.v3` with the same SHA-1. Finding and joining matches with other players online is not in V3: it needs a server.
 
 ## How you score
 
@@ -177,7 +195,7 @@ The umpire's clips were re-rendered about 7 dB louder (compressed speech, same p
 
 ## Fonts
 
-The share picture uses DM Sans and Instrument Serif, both under the SIL Open Font License 1.1 (see `licenses/`).
+The share picture uses DM Sans and Instrument Serif, and V3 uses Rubik, all under the SIL Open Font License 1.1 (see `licenses/`).
 
 ## Not built, and why
 

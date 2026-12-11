@@ -17,6 +17,24 @@ android {
         versionName = "1.0"
     }
 
+    // Two apps from one codebase. "classic" is the original Padel Umpire, unchanged.
+    // "v3" is the esports redesign: its own app id, so both install side by side on the same phone.
+    flavorDimensions += "ui"
+    productFlavors {
+        create("classic") {
+            dimension = "ui"
+            resValue("string", "app_name", "Padel Umpire")
+            buildConfigField("boolean", "V3", "false")
+        }
+        create("v3") {
+            dimension = "ui"
+            applicationIdSuffix = ".v3"
+            versionNameSuffix = "-v3"
+            resValue("string", "app_name", "Padel Umpire V3")
+            buildConfigField("boolean", "V3", "true")
+        }
+    }
+
     signingConfigs {
         // A fixed debug key kept in the repo, so the SHA-1 you register for Google sign-in never changes.
         getByName("debug") {
