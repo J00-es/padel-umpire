@@ -83,13 +83,16 @@ fun IText(
     )
 }
 
+/** Switches off V3's looping animations (background pulse, characters). Tests set it false, as they never settle otherwise. */
+object V3Motion { @Volatile var enabled = true }
+
 /**
  * The diagonal split background: blue and violet on Team A's side, dark crimson to red on Team B's,
  * with a slowly pulsing light band where they meet. [solo] gives one player's colour instead (player card).
  */
 @Composable
 fun EsportsBackground(modifier: Modifier = Modifier, solo: Color? = null, animate: Boolean = true) {
-    val pulse: Float = if (animate) {
+    val pulse: Float = if (animate && V3Motion.enabled) {
         val p by rememberInfiniteTransition(label = "band").animateFloat(
             0.65f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Reverse), label = "bandAlpha",
         )

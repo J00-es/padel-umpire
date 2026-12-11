@@ -1,5 +1,10 @@
 package app.padelumpire.ui
 
+import app.padelumpire.BuildConfig
+import app.padelumpire.ui.v3.E
+import app.padelumpire.ui.v3.MatchesScreen
+import app.padelumpire.ui.v3.PlayerCardScreen
+import app.padelumpire.ui.v3.VersusScoreScreen
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -72,13 +77,13 @@ class MainActivity : ComponentActivity() {
                     (mic.state != MicState.OFF || (settings.clickerEnabled && clicker.connected.isNotEmpty()))
                 LaunchedEffect(courtside) { applyCourtside(courtside) }
                 BackHandler(enabled = screen != Screen.Score) { screen = Screen.Score }
-                val v3 = app.padelumpire.BuildConfig.V3
-                Box(Modifier.fillMaxSize().background(if (v3) app.padelumpire.ui.v3.E.Bg else C.Court).safeDrawingPadding()) {
+                val v3 = BuildConfig.V3
+                Box(Modifier.fillMaxSize().background(if (v3) E.Bg else C.Court).safeDrawingPadding()) {
                     when (val s = screen) {
-                        Screen.Score -> if (v3) app.padelumpire.ui.v3.VersusScoreScreen(this@MainActivity) { screen = it }
+                        Screen.Score -> if (v3) VersusScoreScreen(this@MainActivity) { screen = it }
                             else ScoreScreen(this@MainActivity) { screen = it }
-                        Screen.PlayerCard -> app.padelumpire.ui.v3.PlayerCardScreen(this@MainActivity) { screen = it }
-                        Screen.Matches -> app.padelumpire.ui.v3.MatchesScreen(this@MainActivity) { screen = it }
+                        Screen.PlayerCard -> PlayerCardScreen(this@MainActivity) { screen = it }
+                        Screen.Matches -> MatchesScreen(this@MainActivity) { screen = it }
                         Screen.NewMatch -> NewMatchScreen(this@MainActivity) { screen = it }
                         Screen.Settings -> SettingsScreen(this@MainActivity) { screen = it }
                         Screen.History -> HistoryScreen(this@MainActivity) { screen = it }

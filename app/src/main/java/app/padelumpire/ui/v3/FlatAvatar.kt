@@ -124,7 +124,7 @@ fun FlatAvatar(
 ) {
     // Each character starts at its own point of the loop, so a group does not move in step.
     val offset = remember { (Math.random() * 3.0).toFloat() }
-    val time: Float = if (animate) {
+    val time: Float = if (animate && V3Motion.enabled) {
         val t by rememberInfiniteTransition(label = "avatar").animateFloat(
             0f, 600f, infiniteRepeatable(tween(600_000, easing = LinearEasing)), label = "avatarClock",
         )

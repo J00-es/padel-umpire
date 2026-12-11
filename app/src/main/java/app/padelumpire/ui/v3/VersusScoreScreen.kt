@@ -11,11 +11,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -122,6 +122,7 @@ private fun badge(s: MatchState, nameA: String, nameB: String): String = when {
  * tap a team's half to score, Undo, read the score, mic on and off, the clicker, the menu with every other screen.
  * The control bar hides off the bottom of the screen; swipe up from the bottom edge to bring it back.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     val ui by act.app.controller.ui.collectAsStateWithLifecycle()
@@ -166,7 +167,7 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
         EsportsBackground()
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val landscape = maxWidth > maxHeight
-            val bottomGap = if (dock) 86.dp else 14.dp
+            val bottomGap = if (dock) 212.dp else 14.dp // the dock wraps to up to three rows on a phone held upright
             if (landscape) {
                 Column(Modifier.fillMaxSize()) {
                     TopBar(s)
@@ -183,7 +184,7 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
                 }
             } else {
                 Column(Modifier.fillMaxSize()) {
-                    TopBar(s)
+                    TopBar(s, compact = true)
                     TeamStrip(Team.US, nameA, whoA, serve, s, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 12.dp))
                     TeamPanel(Team.US, s.pointLabel(Team.US), serve, s, canTap, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) { ctrl.tap(Team.US) }
                     CenterInfo(tag, ui.lastCall, clickerLine, mic, listening, toggleMic, act, Modifier.fillMaxWidth().padding(vertical = 6.dp))
@@ -222,10 +223,10 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
                         },
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.width(50.dp).height(5.dp).clip(CircleShape).background(E.Muted)) }
-                Row(
-                    Modifier.clip(RoundedCornerShape(32.dp)).background(E.Bg).border(1.dp, E.Edge, RoundedCornerShape(32.dp))
-                        .horizontalScroll(rememberScrollState()).padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+                // Wraps onto a second row on a narrow screen, so every control (Menu included) is visible without scrolling.
+                FlowRow(
+                    Modifier.clip(RoundedCornerShape(32.dp)).background(E.Bg).border(1.dp, E.Edge, RoundedCornerShape(32.dp)).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     DockButton(tr("UNDO", "DESHACER"), E.Volt, E.VoltInk) { ctrl.undo() }
                     DockButton(tr("SCORE", "MARCADOR")) { ctrl.readScore() }
@@ -272,7 +273,7 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
 }
 
 @Composable
-private fun TopBar(s: MatchState) {
+private fun TopBar(s: MatchState, compact: Boolean = false) {
     Box(Modifier.fillMaxWidth().height(72.dp)) {
         Column(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 6.dp)) {
             IText("SETS", 13.sp, color = Color(0xFFA9B4FF))
@@ -283,11 +284,13 @@ private fun TopBar(s: MatchState) {
             IText("${s.setsThem}", 40.sp, color = E.Red, glow = E.Red)
         }
         Row(
-            Modifier.align(Alignment.TopCenter).widthIn(min = 320.dp).height(66.dp).clip(Notch).background(E.Bg).padding(horizontal = 44.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.align(Alignment.TopCenter).then(if (compact) Modifier else Modifier.widthIn(min = 320.dp)).height(66.dp).clip(Notch).background(E.Bg)
+                .padding(horizontal = if (compact) 34.dp else 44.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
         ) {
             Stat("SET", "${s.setNumber}")
-            Stat(tr("GAME", "JUEGO"), "${s.gamesUs + s.gamesThem + 1}")
+            // On a phone held upright the notch must leave the corners free for the sets, so the game counter goes.
+            if (!compact) Stat(tr("GAME", "JUEGO"), "${s.gamesUs + s.gamesThem + 1}")
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IText("${s.gamesUs}", 40.sp, glow = E.Violet)
                 Box(Modifier.width(40.dp).height(3.dp).clip(CircleShape).background(E.Blue))
