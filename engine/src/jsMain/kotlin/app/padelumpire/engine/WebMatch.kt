@@ -80,6 +80,8 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
     private var lastCall = ""
     private var lastHeard = ""
     private var lastHeardCmd = false
+    /** "Who serves first?" shows on the board until a point is scored or someone answers it. */
+    private var askServe = session.record.rallies.isEmpty() && !session.state.isOver
 
     // Effects collected since the last takeEffects().
     private val speak = mutableListOf<Announcement>()
@@ -145,7 +147,21 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
         undoInternal()
     }
 
+    /** Takes the last point back in silence: a clicker press that turned out to belong to the pattern before it. */
+    fun undoQuiet(nowMs: Double) {
+        at(nowMs)
+        val e = session.undo() ?: return
+        session.log(EntryKind.SYSTEM, "Clicker: ${e.removed.winner.name} point taken back, the next press joined it", now)
+        persist()
+        lastCall = ""
+    }
+
     private fun undoInternal() {
+        session.undoEdit()?.let { r ->
+            session.log(EntryKind.SYSTEM, "Undo: score edit taken back", now)
+            commit(r, Calls.fullScore(r.state, calls))
+            return
+        }
         val e = session.undo() ?: run { say(Calls.nothingToUndo(lang)); return }
         session.log(EntryKind.SYSTEM, "Undo: removed ${e.removed.winner.name} point", now)
         commit(e, Calls.undo(e.state, calls))
@@ -158,6 +174,7 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
         archive()
         session = MatchSession(freshRecord())
         rebuild()
+        askServe = true
         confirmNewMatchUntil = 0
         session.log(EntryKind.SYSTEM, "New match started", now)
         commit(ScoreEvent.NewMatch(session.state), Calls.newMatch(session.state.config, calls))
@@ -172,8 +189,83 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
         archive()
         session = MatchSession(freshRecord())
         rebuild()
+        askServe = true
         lastCall = ""
     }
+
+    /** The answer to "Who serves first?" before the first point. */
+    fun chooseFirstServer(team: String, nowMs: Double) {
+        at(nowMs)
+        askServe = false
+        val t = Team.valueOf(team)
+        if (session.setFirstServer(t)) session.log(EntryKind.SYSTEM, "First server set to ${t.name}", now)
+        update { it.copy(firstServer = t) }
+        persist()
+    }
+
+    /** Closes "Who serves first?" without changing anything. */
+    fun dismissServe() { askServe = false }
+
+    /**
+     * What "Edit score" needs to start from and to check its steppers: the rules and the score as raw counts.
+     * {"gamesPerSet","tiebreakPoints","matchTiebreakPoints","setsToWin","open","finalSetMatchTiebreak","deuceRule",
+     *  "sets":[{"us","them","tiebreakUs","tiebreakThem","matchTiebreak"}],"gamesUs","gamesThem","pointsUs","pointsThem","server"}
+     */
+    fun editStart(): String {
+        val c = session.record.config
+        val s = session.state
+        return buildJsonObject {
+            put("gamesPerSet", c.gamesPerSet); put("tiebreakPoints", c.tiebreakPoints); put("matchTiebreakPoints", c.matchTiebreakPoints)
+            put("setsToWin", c.setsToWin); put("open", c.open); put("finalSetMatchTiebreak", c.finalSetMatchTiebreak)
+            put("deuceRule", c.deuceRule.name)
+            put("sets", JsonArray(s.completedSets.map { setJson(it) }))
+            put("gamesUs", s.gamesUs); put("gamesThem", s.gamesThem)
+            put("pointsUs", s.pointsUs); put("pointsThem", s.pointsThem)
+            put("server", s.server.name)
+        }.toString()
+    }
+
+    /** A finished set as the editor offers it (7-6 gets a 7-5 tiebreak to the winner). */
+    fun editSet(us: Int, them: Int): String = setJson(ScoreEdit.set(us, them, session.record.config)).toString()
+
+    /** True when the score in [targetJson] (same shape as [editStart]) can happen under this match's rules. */
+    fun canReach(targetJson: String): Boolean {
+        val t = target(targetJson) ?: return false
+        return ScoreEdit.build(session.record.config, emptyList(), t, 0) != null
+    }
+
+    /** "Edit score": puts the match straight at [targetJson]. False, and nothing changed, when that score can't happen. */
+    fun setScore(targetJson: String, nowMs: Double): Boolean {
+        at(nowMs)
+        val t = target(targetJson) ?: return false
+        gate.noteManualAction(now)
+        if (!session.setScore(t, now)) return false
+        askServe = false
+        session.log(EntryKind.SYSTEM, "Score edited to ${ScoreText.compact(session.state)}", now)
+        if (settings.firstServer != session.record.config.firstServer) update { it.copy(firstServer = session.record.config.firstServer) }
+        commit(ScoreEvent.Reset(session.state), Calls.fullScore(session.state, calls))
+        return true
+    }
+
+    private fun setJson(r: SetResult) = buildJsonObject {
+        put("us", r.us); put("them", r.them)
+        put("tiebreakUs", r.tiebreakUs); put("tiebreakThem", r.tiebreakThem); put("matchTiebreak", r.matchTiebreak)
+    }
+
+    private fun target(targetJson: String): ScoreTarget? = runCatching {
+        val o = json.parseToJsonElement(targetJson) as JsonObject
+        fun int(k: String) = (o[k] as JsonPrimitive).content.toInt()
+        fun intOrNull(e: kotlinx.serialization.json.JsonElement?) = (e as? JsonPrimitive)?.content?.toIntOrNull()
+        val sets = (o["sets"] as JsonArray).map {
+            val x = it as JsonObject
+            SetResult(
+                (x["us"] as JsonPrimitive).content.toInt(), (x["them"] as JsonPrimitive).content.toInt(),
+                intOrNull(x["tiebreakUs"]), intOrNull(x["tiebreakThem"]), (x["matchTiebreak"] as? JsonPrimitive)?.content == "true",
+            )
+        }
+        val server = (o["server"] as? JsonPrimitive)?.content?.takeIf { it == "US" || it == "THEM" }?.let { Team.valueOf(it) }
+        ScoreTarget(sets, int("gamesUs"), int("gamesThem"), int("pointsUs"), int("pointsThem"), server)
+    }.getOrNull()
 
     fun setServer(team: String, nowMs: Double) { at(nowMs); setServerInternal(Team.valueOf(team)) }
 
@@ -347,6 +439,7 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
 
     private fun point(team: Team, source: RallySource, reason: String?) {
         val e = session.award(team, source, now, reason) ?: run { say(Calls.matchOverNoPoint(lang)); return }
+        askServe = false
         var call = Calls.afterRally(e.t, calls)
         // Arena adds one hype line on big moments; the biggest one wins.
         if (settings.voice == "arena") {
@@ -441,6 +534,9 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
             put("lastCall", lastCall)
             put("lastHeard", lastHeard)
             put("lastHeardWasCommand", lastHeardCmd)
+            put("canUndoEdit", session.canUndoEdit)
+            put("askServe", askServe && r.rallies.isEmpty() && !s.isOver)
+            put("firstServer", r.config.firstServer.name)
         }.toString()
     }
 
