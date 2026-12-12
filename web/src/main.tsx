@@ -6,13 +6,15 @@ import './styles.css'
 import './pop.css'
 
 // Auto-update: a new version downloads in the background. It switches over at once on the home screen, and waits
-// (with a banner) while a match is on screen so the scoreboard never reloads mid-rally.
+// (with a banner) while the intro or a match is on screen so the scoreboard never reloads mid-rally.
 let applyUpdate: () => void = () => {}
 let notify: (ready: boolean) => void = () => {}
 const update = registerSW({
   onNeedRefresh() {
-    applyUpdate = () => void update(true)
-    if (!document.querySelector('.board')) applyUpdate()
+    // The reload that switches versions skips the intro, so it never plays twice.
+    applyUpdate = () => { sessionStorage.setItem('pp.skipIntro', '1'); void update(true) }
+    // Never reload during the intro or a match: show the banner on the home screen instead.
+    if (!document.querySelector('.board, .intro, .press-start')) applyUpdate()
     else notify(true)
   },
   onRegisteredSW(_url, reg) {
