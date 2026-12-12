@@ -5,6 +5,13 @@ declare module '@engine' {
     applySettings(settingsJson: string, nowMs: number): void
     tap(team: string, nowMs: number): void
     undo(nowMs: number): void
+    undoQuiet(nowMs: number): void
+    chooseFirstServer(team: string, nowMs: number): void
+    dismissServe(): void
+    editStart(): string
+    editSet(us: number, them: number): string
+    canReach(targetJson: string): boolean
+    setScore(targetJson: string, nowMs: number): boolean
     readScore(nowMs: number): void
     newMatch(nowMs: number): void
     quitMatch(nowMs: number): void

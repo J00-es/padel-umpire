@@ -377,3 +377,40 @@
   .tiles3 .tile-pop { height: auto !important; min-height: 52px; padding-top: 7px; padding-bottom: 7px; }
   .tiles3 .tile-pop .t { white-space: normal; font-size: 13px; line-height: 1.05; }
 }
+
+/* ---------- Edit score (full screen, opaque) ---------- */
+.edit { position: fixed; inset: 0; z-index: 30; background: #0B0A16; overflow-y: auto; color: #fff; font-family: Rubik, system-ui, sans-serif; touch-action: pan-y; }
+.edit-body { width: min(560px, 100%); margin: 0 auto; padding: max(14px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+.edit h2 { margin: 6px 0 0; font-size: 34px; line-height: 1; }
+.edit .sub { margin: 0; color: #B9B2DA; font: 400 15px/1.45 'DM Sans', system-ui, sans-serif; }
+.erow { display: grid; grid-template-columns: 1fr 1.35fr 1.35fr; gap: 8px; align-items: center; background: #1B1733; border-radius: 16px; padding: 8px 10px; }
+.erow.head { background: none; padding: 0 10px; }
+.erow.head b { text-align: center; font-size: 20px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.erow .lab { font-size: 15px; color: #C9C2EA; line-height: 1.1; }
+.stp { display: grid; grid-template-columns: 42px 1fr 42px; align-items: center; gap: 2px; }
+.stp b { text-align: center; font-size: 30px; }
+.stp button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid #3A2F66; background: #0B0A16; color: #fff; font-size: 24px; display: flex; align-items: center; justify-content: center; }
+.stp button:disabled { opacity: .28; }
+.eline { display: flex; gap: 8px; flex-wrap: wrap; }
+.eline.end { margin-top: 4px; }
+.eline.end button { flex: 1; }
+.edit .ghost { height: 46px; padding: 0 16px; border-radius: 23px; background: #241C45; color: #fff; font-size: 15px; border: 1px solid #3A2F66; }
+.edit .save { height: 46px; border-radius: 23px; background: #7BE33D; color: #0E2A05; font-size: 17px; }
+.edit .save:disabled { opacity: .4; }
+.erow.serve { grid-template-columns: 1fr 1.35fr 1.35fr; background: none; padding: 0 10px; }
+.eserve { height: 46px; border-radius: 23px; background: #241C45; color: #fff; border: 2px solid #3A2F66; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 8px; }
+.eserve.on { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 22%, #241C45); }
+.eprob { margin: 0; padding: 10px 12px; border-radius: 12px; background: #3A0F1C; border: 1px solid #FF3550; color: #FFD3DB; font: 500 14px/1.4 'DM Sans', system-ui, sans-serif; }
+
+/* ---------- Who serves first? ---------- */
+.serve-first { position: fixed; inset: 0; z-index: 25; background: #0B0A16; display: flex; flex-direction: column; gap: 12px; padding: max(12px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); color: #fff; font-family: Rubik, system-ui, sans-serif; }
+.sf-top { display: flex; align-items: center; justify-content: center; position: relative; }
+.sf-top h2 { margin: 0; font-size: 32px; text-align: center; }
+.sf-skip { position: absolute; right: 0; height: 36px; padding: 0 14px; border-radius: 18px; background: #241C45; color: #C9C2EA; font-size: 13px; }
+.sf-sides { flex: 1; min-height: 0; display: flex; gap: 14px; }
+.serve-first.tall .sf-sides { flex-direction: column; }
+.serve-first.tall .sf-skip { position: static; margin-left: 10px; }
+.sf-side { flex: 1; border-radius: 22px; border: 4px solid var(--tc); background: color-mix(in srgb, var(--tc) 18%, #0B0A16); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
+.sf-side b { font-size: clamp(34px, 9vmin, 64px); text-shadow: 0 0 18px var(--tc); max-width: 92%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-side span { font-size: 26px; color: #C9C2EA; }
+.sf-side small { font-size: 15px; color: #8E8AA8; }

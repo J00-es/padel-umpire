@@ -194,3 +194,57 @@ details > * + * { margin-top: 8px; }
 .from b { font-size: clamp(17px, 8.4cqw, 34px); }
 .court { padding: clamp(2px, 1cqw, 4px); gap: clamp(2px, 1cqw, 4px); border-width: clamp(2px, .8cqw, 3px); }
 .court i { width: clamp(11px, 5.4cqw, 24px); height: clamp(20px, 10cqw, 44px); }
+
+/* ---------- Undo and Edit, always on the board ---------- */
+.board.tall.acts { grid-template-rows: 1fr 96px 1fr 64px; }
+.acts-row { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.acts-row.tall { justify-content: space-between; padding: 8px 12px; background: var(--b-bg); }
+.acts-row button { height: 46px; border-radius: 23px; font: italic 900 17px Rubik, system-ui, sans-serif; letter-spacing: .5px; white-space: nowrap; touch-action: manipulation; }
+.acts-row.tall button { width: 33%; height: 48px; }
+.b-undo { background: #D4FF00; color: #0A0A0A; padding: 0 16px; }
+.b-undo:disabled { opacity: .35; }
+.b-edit { background: transparent; color: var(--c-ink); border: 2px solid var(--c-soft); padding: 0 14px; }
+.board.wide .acts-row .b-edit { width: 46px; padding: 0; font-style: normal; }
+.board.wide .acts-row { margin-top: 4px; }
+.board.tall.acts .badge { top: calc(50% - 96px); }
+.name .dot, .name .srvtag { display: none; }
+
+/* ---------- Court: the first app's scoreboard ---------- */
+.theme-court {
+  --b-bg: #0B3D2E; --a-panel: #0B3D2E; --a-stripe: #E4F44A; --a-name: #E4F44A; --b-panel: #0B3D2E; --b-stripe: #8FD8FF; --b-name: #8FD8FF;
+  --pts-a: #E4F44A; --pts-b: #8FD8FF; --c-bg: #0B3D2E; --c-ink: #F2F7F4; --c-soft: #B9D3C8; --muted-b: #B9D3C8;
+  --serve-bg: #E4F44A; --serve-ink: #0B3D2E; --serve-frame: transparent; --idle-frame: transparent; --box-on: #E4F44A; --box-off: #2E5E4E;
+}
+.theme-court .board { font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; }
+.theme-court .half { border: 0; margin: 10px; border-radius: 18px; }
+.theme-court .half.serving { background: color-mix(in srgb, var(--stripe) 10%, var(--b-bg)); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--stripe) 55%, transparent); }
+.theme-court .half.b.serving { --box-on: #8FD8FF; }
+.theme-court .stripe, .theme-court .pill { display: none; }
+.theme-court .name { display: flex; align-items: center; justify-content: center; gap: 10px; text-align: center; font-weight: 700; padding-top: 12px; }
+.theme-court .board.wide .half.b .name { text-align: center; }
+.theme-court .name .dot { display: block; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--stripe); }
+.theme-court .name .srvtag { display: inline; font-style: normal; }
+.theme-court .foot { justify-content: flex-end; }
+.theme-court .from b, .theme-court .from small { color: var(--stripe); }
+.theme-court .court { border-color: var(--stripe); }
+.theme-court .strip .set { font-size: 18px; letter-spacing: 0; font-weight: 700; }
+.theme-court .board.wide .strip .set { order: -1; margin-bottom: auto; }
+.theme-court .strip .label { font-weight: 700; letter-spacing: 0; }
+.theme-court .games b, .theme-court .sets b { border: 0; padding: 0; font-weight: 900; }
+.theme-court .games, .theme-court .sets { gap: 0; align-items: center; }
+.theme-court .games .ua, .theme-court .sets b:first-child { color: var(--a-stripe); }
+.theme-court .games .ub, .theme-court .sets b:last-child { color: var(--b-stripe); }
+.theme-court .games .ua::after, .theme-court .sets b:first-child::after { content: '–'; color: var(--c-soft); font-size: .6em; padding: 0 .25em; vertical-align: middle; }
+.theme-court .board.wide .games { font-size: 64px; }
+.theme-court .board.wide .sets { font-size: 40px; }
+.hist { font-size: 17px; font-weight: 700; color: var(--c-ink); white-space: nowrap; }
+.theme-court .board.wide .tools { margin-top: auto; }
+.theme-court .b-undo { background: #E4F44A; color: #0B3D2E; }
+.theme-court .handle i { background: rgba(255, 255, 255, .35); }
+.th-court { background: #0B3D2E; } .th-court i:first-child { background: #0B3D2E; border-top: 3px solid #E4F44A; } .th-court i:nth-child(2) { background: #0B3D2E; border-top: 3px solid #8FD8FF; }
+.theme-court .board.wide .strip { padding-bottom: 44px; }
+.board.wide .acts-row { gap: 6px; }
+.board.wide .acts-row .b-undo { height: 42px; padding: 0 10px; font-size: 15px; }
+.board.wide .acts-row .b-edit { width: 42px; height: 42px; }
+.theme-court .name .srvtag { background: none; padding: 0; }
+.theme-court .board .sets, .theme-court .board .games { gap: 0; }

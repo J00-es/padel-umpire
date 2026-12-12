@@ -10,9 +10,10 @@ import * as google from './google'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
+import { EditScore, ServeFirst, type Start } from './edit'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
-type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade'
+type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court'
 type UndoMode = 'double' | 'long' | 'two'
 type View = Record<string, any>
 type S = Record<string, any>
@@ -20,7 +21,7 @@ type Team = 'US' | 'THEM'
 
 const history = WebHistory.getInstance()
 const listener = new Listener()
-const THEMES: Theme[] = ['midnight', 'sunlight', 'clash', 'arcade']
+const THEMES: Theme[] = ['midnight', 'sunlight', 'clash', 'arcade', 'court']
 
 // ---------- Small helpers ----------
 
@@ -107,6 +108,13 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const act = {
     tap: (team: Team) => { announcer.unlock(); match.tap(team, now()); flush(); navigator.vibrate?.(30) },
     undo: () => { announcer.unlock(); match.undo(now()); flush(); navigator.vibrate?.([20, 40, 20]) },
+    /** A clicker press that joined the pattern before it: take that point back without a word. */
+    undoQuiet: () => { announcer.stop(); match.undoQuiet(now()); flush() },
+    firstServer: (t: Team) => { announcer.unlock(); match.chooseFirstServer(t, now()); flush() },
+    skipServe: () => { match.dismissServe(); setView(JSON.parse(match.view())) },
+    editStart: (): Start => JSON.parse(match.editStart()),
+    editEngine: match,
+    setScore: (targetJson: string) => { announcer.unlock(); const ok = match.setScore(targetJson, now()); flush(); return ok },
     read: () => { announcer.unlock(); match.readScore(now()); flush() },
     newMatch: () => { announcer.unlock(); match.newMatch(now()); flush() },
     quit: () => { match.quitMatch(now()); flush() },
@@ -212,7 +220,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     }} />; break
     case 'add': body = <AddPlayers {...common} act={act} back={goBack} />; break
     case 'vs': body = <Vs s={settings} play={startMatch} />; break
-    case 'score': body = <Score s={settings} v={view} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
+    case 'score': body = <Score s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
     case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} />; break
     case 'announcer': body = <Announcer s={settings} act={act} back={goBack} go={go} />; break
     case 'myvoice': body = <MyVoice s={settings} act={act} back={goBack} say={say} stopMic={() => { if (listener.on) { listener.stop(); say(tr(settings, 'Listening paused while you record.', 'Escucha en pausa mientras grabas.')) } }} />; break
@@ -444,22 +452,22 @@ function Vs(p: { s: S; play: () => void }) {
 
 /** The scoreboard itself, also drawn small in the theme picker. */
 function Board(p: {
-  s: S; v: View; portrait: boolean; embed?: boolean; tools?: ComponentChildren; overlay?: ComponentChildren
+  s: S; v: View; portrait: boolean; embed?: boolean; tools?: ComponentChildren; overlay?: ComponentChildren; actions?: ComponentChildren; court?: boolean
   onDown?: (e: PointerEvent) => void; onUp?: (e: PointerEvent) => void; onCancel?: (e: PointerEvent) => void; onKeyTap?: (t: Team) => void
 }) {
   const { s, v } = p
   const team = (t: Team) => {
     const name = t === 'US' ? v.nameUs : v.nameThem
-    return v.defaultNames ? (t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')) : String(name).toUpperCase()
+    return v.defaultNames ? defaultName(s, t, p.court) : String(name).toUpperCase()
   }
-  const lineupName = (t: Team) => namesOf(s, v, t)
+  const lineupName = (t: Team) => namesOf(s, v, t, p.court)
   const box: 'RIGHT' | 'LEFT' | null = v.box ?? null
   const badge = v.winner ? tr(s, 'MATCH OVER', 'FIN DEL PARTIDO')
     : v.inMatchTiebreak ? tr(s, 'SUPER TIEBREAK', 'SÚPER TIE-BREAK')
     : v.inTiebreak ? 'TIEBREAK'
     : v.isGoldenPoint ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO')
     : v.isDeuce ? tr(s, 'DEUCE', 'IGUALES')
-    : v.advantage ? 'AD ' + (v.advantage === 'US' ? tr(s, 'BLUE', 'AZUL') : tr(s, 'RED', 'ROJO'))
+    : v.advantage ? 'AD ' + (p.court ? (v.advantage === 'US' ? 'A' : 'B') : v.advantage === 'US' ? tr(s, 'BLUE', 'AZUL') : tr(s, 'RED', 'ROJO'))
     : v.breakPoint ? tr(s, 'BREAK POINT', 'BOLA DE BREAK') : ''
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t
@@ -469,7 +477,7 @@ function Board(p: {
         aria-label={`${lineupName(t)}, ${pts}${serving ? ', serving' : ''}. Tap to score.`}
         onClick={e => { if (e.detail === 0) p.onKeyTap?.(t) }}>
         <i class="stripe" />
-        <span class="name">{lineupName(t)}</span>
+        <span class="name">{serving && <i class="dot" />}{lineupName(t)}{serving && <span class="srvtag"> · {v.serverName ? `${String(v.serverName).toUpperCase().slice(0, 8)} ${tr(s, 'SERVES', 'SACA')}` : tr(s, 'SERVING', 'SACA')}</span>}</span>
         <span class="pts">{pts}</span>
         <span class="foot">
           {serving && <span class="pill"><Ball />{(v.serverName ? String(v.serverName).toUpperCase().slice(0, 8) : team(t))} {tr(s, 'SERVES', 'SACA')}</span>}
@@ -479,7 +487,7 @@ function Board(p: {
     )
   }
   return (
-    <div class={`board ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} onPointerDown={p.onDown} onPointerUp={p.onUp} onPointerCancel={p.onCancel}>
+    <div class={`board ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''} ${p.actions && p.portrait ? 'acts' : ''}`} onPointerDown={p.onDown} onPointerUp={p.onUp} onPointerCancel={p.onCancel}>
       {half('US')}
       <div class="strip">
         <span class="set">{tr(s, 'SET', 'SET')} {v.setNumber}</span>
@@ -487,10 +495,13 @@ function Board(p: {
         <span class="games"><b class="ua">{v.gamesUs}</b><b class="ub">{v.gamesThem}</b></span>
         <span class="label">SETS</span>
         <span class="sets"><b>{v.setsUs}</b><b>{v.setsThem}</b></span>
+        {p.court && (v.completedSets?.length ?? 0) > 0 && <span class="hist">{v.completedSets.map((x: any) => x.label).join('  ')}</span>}
         {badge && <span class="badge">{badge}</span>}
         {p.tools}
+        {!p.portrait && p.actions}
       </div>
       {half('THEM')}
+      {p.portrait && p.actions}
       {p.overlay}
     </div>
   )
@@ -499,11 +510,15 @@ function Board(p: {
 const CLICK_KEYS = new Set([' ', 'Enter', 'PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'MediaPlayPause', 'MediaTrackNext', 'MediaTrackPrevious', 'AudioVolumeUp', 'AudioVolumeDown'])
 const stop = (e: Event) => e.stopPropagation()
 
-function Score(p: { s: S; v: View; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
+function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
   const vp = useViewport()
+  const court = p.theme === 'court'
   const [panel, setPanel] = useState(false)
   const [askQuit, setAskQuit] = useState(false)
+  const [editing, setEditing] = useState<Start | null>(null)
+  const vRef = useRef(v); vRef.current = v
+  const blocked = useRef(false); blocked.current = !!editing
   const undoMode = local.get<UndoMode>('undo', 'double')
   const tapOn = local.get('tap', true)
   const clickerOn = local.get('clicker', false)
@@ -555,9 +570,30 @@ function Score(p: { s: S; v: View; act: any; mic: string; micNote: string; toggl
   const onCancel = (e: PointerEvent) => { clearTimeout(longTimer.current); touches.current.delete(e.pointerId) }
 
   // A Bluetooth clicker or presenter remote: 1 press = Blue, 2 = Red, 3 = undo, hold = read the score.
+  // Before the first point it answers "Who serves first?" instead: 1 press Blue, 2 presses Red.
+  // A press that comes just after a 1- or 2-press pattern was taken (within LATE ms) joins it, so three quick
+  // presses with a slower last one still count as three: the point the first two gave is taken back in silence.
   useEffect(() => {
     if (!clickerOn) return
+    const GAP = 550, LATE = 450
     let count = 0, timer = 0, downAt = 0, held = false, holdTimer = 0
+    let lastN = 0, lastAt = 0, lastWasServe = false, joined = 0
+    const fire = () => {
+      const n = count + joined
+      const late = joined > 0
+      count = 0; joined = 0
+      if (blocked.current) { lastN = 0; return }
+      // The presses before this one already did something: take it back first.
+      if (late && !lastWasServe && vRef.current.rallies > 0) act.undoQuiet()
+      lastN = n <= 2 ? n : 0; lastAt = Date.now()
+      if (n <= 2 && (vRef.current.askServe || (late && lastWasServe))) {
+        lastWasServe = true
+        act.firstServer(n === 1 ? 'US' : 'THEM')
+        return
+      }
+      lastWasServe = false
+      if (n === 1) act.tap('US'); else if (n === 2) act.tap('THEM'); else act.undo()
+    }
     const down = (e: KeyboardEvent) => {
       if (!CLICK_KEYS.has(e.key)) return
       e.preventDefault()
@@ -565,18 +601,17 @@ function Score(p: { s: S; v: View; act: any; mic: string; micNote: string; toggl
       announcer.unlock()
       downAt = Date.now(); held = false
       clearTimeout(timer)
-      holdTimer = window.setTimeout(() => { held = true; count = 0; act.read() }, 800)
+      holdTimer = window.setTimeout(() => { held = true; count = 0; joined = 0; lastN = 0; act.read() }, 800)
     }
     const up = (e: KeyboardEvent) => {
       if (!CLICK_KEYS.has(e.key)) return
       e.preventDefault()
       clearTimeout(holdTimer)
       if (held || Date.now() - downAt > 800) return
+      if (count === 0 && lastN > 0 && downAt - lastAt < LATE) joined = lastN
+      lastN = 0
       count++
-      timer = window.setTimeout(() => {
-        const n = count; count = 0
-        if (n === 1) act.tap('US'); else if (n === 2) act.tap('THEM'); else act.undo()
-      }, 550)
+      timer = window.setTimeout(fire, GAP)
     }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
@@ -584,6 +619,17 @@ function Score(p: { s: S; v: View; act: any; mic: string; micNote: string; toggl
   }, [clickerOn])
 
   const tools = <span class="tools"><button class={`chip mic ${p.mic}`} onPointerDown={stop} onPointerUp={stop} onClick={p.toggleMic} aria-label="Microphone">● MIC</button></span>
+  // Undo and Edit are always on the board: one tap fixes a wrong point, Edit sets the whole score by hand.
+  const canUndo = v.rallies > 0 || v.canUndoEdit
+  const openEdit = () => { setPanel(false); setEditing(act.editStart()) }
+  const actions = (
+    <div class={`acts-row ${vp.portrait ? 'tall' : ''}`} onPointerDown={stop} onPointerUp={stop}>
+      <button class="b-undo it" data-test="undo" disabled={!canUndo} onClick={() => act.undo()} aria-label={tr(s, 'Undo', 'Deshacer')}>↶ {tr(s, 'UNDO', 'DESHACER')}</button>
+      <button class="b-edit it" data-test="edit" onClick={openEdit} aria-label={tr(s, 'Edit score', 'Corregir marcador')}>✎{vp.portrait ? ' ' + tr(s, 'EDIT', 'EDITAR') : ''}</button>
+    </div>
+  )
+  const nameA = namesOf(s, v, 'US', court), nameB = namesOf(s, v, 'THEM', court)
+  const colA = court ? '#E4F44A' : C.blue, colB = court ? '#8FD8FF' : C.red
   const overlay = (
     <>
       {(v.lastHeard || p.micNote) && <div class={`heard ${v.lastHeardWasCommand ? 'cmd' : ''}`}>{p.micNote || `“${v.lastHeard}”`}</div>}
@@ -604,7 +650,11 @@ function Score(p: { s: S; v: View; act: any; mic: string; micNote: string; toggl
   )
   return (
     <>
-      <Board s={s} v={v} portrait={vp.portrait} tools={tools} overlay={overlay} onDown={onDown} onUp={onUp} onCancel={onCancel} onKeyTap={t => act.tap(t)} />
+      <Board s={s} v={v} portrait={vp.portrait} court={court} tools={tools} actions={actions} overlay={overlay} onDown={onDown} onUp={onUp} onCancel={onCancel} onKeyTap={t => act.tap(t)} />
+      {v.askServe && !editing && <ServeFirst es={s.language === 'ES'} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker={clickerOn}
+        choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
+      {editing && <EditScore es={s.language === 'ES'} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
+        save={json => act.setScore(json)} close={() => setEditing(null)} />}
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { act.quit(); setAskQuit(false); setPanel(false); p.go('home') }} />}
     </>
   )
@@ -635,12 +685,16 @@ const Court = (p: { side: 'RIGHT' | 'LEFT' }) => (
   <span class="court" aria-hidden="true"><i class={p.side === 'LEFT' ? 'on' : ''} /><i class={p.side === 'RIGHT' ? 'on' : ''} /></span>
 )
 
-function namesOf(s: S, v: View, t: Team) {
+function namesOf(s: S, v: View, t: Team, court = false) {
   const L = s.lineup ?? {}
   const a = (t === 'US' ? [L.usLeft, L.usRight] : [L.themLeft, L.themRight]).filter(Boolean)
   if (a.length) return a.join(' · ').toUpperCase()
-  return v.defaultNames ? (t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
+  return v.defaultNames ? defaultName(s, t, court) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
 }
+
+/** Blue and Red, or Team A and Team B on the Court theme (the first app's names). */
+const defaultName = (s: S, t: Team, court = false) =>
+  court ? (t === 'US' ? tr(s, 'TEAM A', 'EQUIPO A') : tr(s, 'TEAM B', 'EQUIPO B')) : t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')
 
 // ---------- Paused settings (SettingsPop.dc.html) ----------
 
@@ -855,6 +909,7 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
 
 const SAMPLE_VIEW: View = {
   pointsUs: '30', pointsThem: '15', gamesUs: 4, gamesThem: 3, setsUs: 1, setsThem: 0, setNumber: 2, server: 'US', box: 'RIGHT', serverName: 'KIM', winner: null, nameUs: 'LILY · KIM', nameThem: 'DANI · ANA',
+  completedSets: [{ us: 6, them: 3, label: '6–3' }],
 }
 const SAMPLE_LINEUP = { usLeft: 'Lily', usRight: 'Kim', themLeft: 'Dani', themRight: 'Ana' }
 
@@ -869,7 +924,7 @@ function Mini(p: { s: S; theme: Theme; v: View }) {
   }, [])
   return (
     <div ref={ref} class={`mini theme-${p.theme}`}>
-      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed /></div>
+      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={p.theme === 'court'} /></div>
     </div>
   )
 }
@@ -883,6 +938,7 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
     sunlight: tr(s, 'Black on white. Dark screens wash out in direct sun, so this is the one for outdoor courts at midday.', 'Negro sobre blanco. Las pantallas oscuras no se ven al sol, así que este es para pistas exteriores a mediodía.'),
     clash: tr(s, 'Solid blue and orange halves, so you know whose side is whose at a glance.', 'Mitades azul y naranja sólidas, para saber de un vistazo de quién es cada lado.'),
     arcade: tr(s, 'Neon digits on black: cyan for Blue, amber for Red. For fun nights.', 'Cifras neón sobre negro: cian para azules, ámbar para rojos. Para noches divertidas.'),
+    court: tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro.'),
   }
   const t = p.theme
   return (
