@@ -18,7 +18,7 @@ data class TeamStats(
     var tiebreaksWon: Int = 0,
     var longestPointRun: Int = 0,
     var longestGameRun: Int = 0,
-    val reasons: MutableMap<String, Int> = sortedMapOf(),
+    val reasons: MutableMap<String, Int> = mutableMapOf(),
 )
 
 data class SetSplit(val set: Int, val pointsUs: Int, val pointsThem: Int, val result: SetResult?)
@@ -79,7 +79,7 @@ object MatchAnalyzer {
             val w = t.pointWinner
             val rally = r.rallies[i]
             st(w).pointsWon++
-            rally.reason?.let { st(w).reasons.merge(it, 1, Int::plus) }
+            rally.reason?.let { st(w).reasons.let { m -> m[it] = (m[it] ?: 0) + 1 } }
             splits.getOrPut(b.setNumber) { IntArray(2) }[if (w == Team.US) 0 else 1]++
 
             diff += if (w == Team.US) 1 else -1
@@ -146,7 +146,7 @@ object MatchAnalyzer {
         val them = a.them
         val won = s.winner == Team.US
         val lost = s.winner == Team.THEM
-        fun top3(m: Map<String, Int>) = m.entries.sortedByDescending { it.value }.take(3).joinToString(", ") { "${it.key} ×${it.value}" }
+        fun top3(m: Map<String, Int>) = m.entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key }).take(3).joinToString(", ") { "${it.key} ×${it.value}" }
         fun words(l: List<Pair<String, Int>>) = l.take(4).joinToString(", ") { "“${it.first}” ×${it.second}" }
 
         val share = pct(us.pointsWon, a.totalPoints)
@@ -227,7 +227,7 @@ object MatchAnalyzer {
             CommandParser.normalize(e.text).split(' ')
                 .filter { it.length > 2 && it !in STOP }
                 .toSet()
-                .forEach { bucket.merge(it, 1, Int::plus) }
+                .forEach { bucket[it] = (bucket[it] ?: 0) + 1 }
         }
         fun top(m: Map<String, Int>, other: Map<String, Int>) = m.entries
             .filter { it.value >= 2 && it.value > (other[it.key] ?: 0) }
@@ -258,9 +258,8 @@ object MatchAnalyzer {
         a.sets.forEach { appendLine("Set ${it.set}: ${it.pointsUs}–${it.pointsThem}${it.result?.let { res -> L.t("  (games ", "  (juegos ") + res.label() + ")" } ?: ""}") }
         appendLine()
         appendLine(L.t("TRANSCRIPT", "TRANSCRIPCIÓN"))
-        val fmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.UK)
         r.transcript.forEach { e ->
-            appendLine("[${fmt.format(java.util.Date(e.atMillis))}] ${e.kind.name.padEnd(9)} ${e.score} | ${e.text}${e.note?.let { " ($it)" } ?: ""}")
+            appendLine("[${Platform.clockTime(e.atMillis)}] ${e.kind.name.padEnd(9)} ${e.score} | ${e.text}${e.note?.let { " ($it)" } ?: ""}")
         }
     }
 }

@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "jsxImportSource": "preact",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowJs": false,
+    "types": ["vite/client", "vite-plugin-pwa/client"],
+    "paths": { "@engine": ["../engine/build/dist/js/productionLibrary/padel-engine.d.mts", "../engine/build/dist/js/productionLibrary/padel-engine.d.ts"] }
+  },
+  "include": ["src"]
+}

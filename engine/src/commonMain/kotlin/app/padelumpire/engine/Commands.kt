@@ -541,13 +541,10 @@ class CommandParser(
         }
 
         /** Lowercase, accents dropped (Hangul kept whole), punctuation to spaces. */
-        fun normalize(s: String): String = java.text.Normalizer.normalize(
-            java.text.Normalizer.normalize(s.lowercase(), java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), ""),
-            java.text.Normalizer.Form.NFC,
-        )
+        fun normalize(s: String): String = Platform.stripAccents(s.lowercase())
             .replace("’", "'")
             .replace(Regex("(\\d)\\s*[-:–]\\s*(\\d)"), "$1 $2")
-            .replace(Regex("[^a-z0-9' \\p{IsHangul}]"), " ")
+            .replace(Platform.notWordChars, " ")
             .replace("'", "")
             .replace(Regex("\\s+"), " ")
             .trim()
