@@ -248,3 +248,99 @@ details > * + * { margin-top: 8px; }
 .board.wide .acts-row .b-edit { width: 42px; height: 42px; }
 .theme-court .name .srvtag { background: none; padding: 0; }
 .theme-court .board .sets, .theme-court .board .games { gap: 0; }
+
+/* ---------- Numbers you can change in place: they roll like a slot machine ---------- */
+.roll { position: relative; display: inline-grid; vertical-align: top; line-height: inherit; }
+.roll > span { grid-area: 1 / 1; display: block; text-align: center; }
+.roll .ri.up { animation: rollInUp .26s cubic-bezier(.2, .9, .3, 1.15) both; }
+.roll .ri.down { animation: rollInDown .26s cubic-bezier(.2, .9, .3, 1.15) both; }
+.roll .ro.up { animation: rollOutUp .22s ease-in both; }
+.roll .ro.down { animation: rollOutDown .22s ease-in both; }
+@keyframes rollInUp { from { transform: translateY(70%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rollInDown { from { transform: translateY(-70%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes rollOutUp { to { transform: translateY(-70%); opacity: 0; } }
+@keyframes rollOutDown { to { transform: translateY(70%); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .roll .ri, .roll .ro { animation: none !important; } .roll .ro { display: none; } }
+[data-num] { cursor: ns-resize; }
+.games b, .sets b { touch-action: none; }
+
+/* ---------- Every theme: name and points centred in their half; the serve line sits at the bottom ---------- */
+.name, .board.wide .half.b .name { text-align: center; padding-left: 12px; padding-right: 12px; }
+.pts { position: absolute; inset: 50px 0 0; display: flex; align-items: center; justify-content: center; font-size: min(60cqh, 80cqw); }
+.foot { position: absolute; left: 6px; right: 6px; bottom: 6px; }
+
+/* ---------- Court: the first app's scoreboard, exactly (Roboto, the snapshot's sizes), plus the serve ball ---------- */
+@font-face { font-family: Roboto; font-weight: 700; src: url('/fonts/roboto_700.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Roboto; font-weight: 900; src: url('/fonts/roboto_900.woff2') format('woff2'); font-display: swap; }
+.cboard {
+  --ca: #E4F44A; --cb: #8FD8FF; --cm: #B9CFC4; --cdash: #8FA79B;
+  position: fixed; inset: 0; display: grid; background: #0B3D2E; color: #fff; container-type: size;
+  font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-weight: 900; font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.cboard.embed { position: absolute; inset: auto; left: 0; top: 0; width: 844px; height: 390px; padding: 0; pointer-events: none; }
+.cboard.wide { grid-template-columns: 1fr 18.5% 1fr; }
+.cboard.tall { grid-template-rows: 1fr auto 1fr; }
+.chalf { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
+.chalf.a { color: var(--ca); }
+.chalf.b { color: var(--cb); }
+.chalf:active { filter: brightness(1.12); }
+.cname {
+  position: absolute; left: 4%; right: 4%; display: flex; align-items: center; justify-content: center; gap: .35em;
+  font-weight: 700; white-space: nowrap; line-height: 1;
+}
+.cname > span { overflow: hidden; text-overflow: ellipsis; }
+.cdot { flex: none; width: .9em; height: .9em; border-radius: 50%; background: currentColor; }
+.cpts { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; line-height: 1; letter-spacing: -.02em; }
+.cpts .roll { line-height: 1; }
+.cserve { position: absolute; display: flex; align-items: center; gap: .25em; font-weight: 900; line-height: 1; }
+.cserve .ball { width: 1.15em; height: 1.15em; fill: #E4F44A; stroke: #0B3D2E; stroke-width: 1.6; }
+.cmid { position: relative; min-width: 0; min-height: 0; color: var(--cm); }
+.cmid > * { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; white-space: nowrap; line-height: 1; transform: translateY(-50%); }
+.cset, .clab { font-weight: 700; }
+.cpair i { font-style: normal; color: var(--cdash); font-size: .62em; padding: 0 .18em; }
+.cpair .ca { color: var(--ca); }
+.cpair .cb { color: var(--cb); }
+.cpair b { font-weight: 900; }
+.chist { color: #fff; font-weight: 700; word-spacing: .3em; }
+.cbadge { left: 50%; right: auto; transform: translate(-50%, -50%); padding: .2em .5em; border-radius: .3em; background: #E4F44A; color: #0B3D2E; font-weight: 900; }
+
+/* Landscape: sizes as fractions of the board height, from the snapshot. */
+.cboard.wide .cname { top: 7.2cqh; transform: translateY(-50%); font-size: 8.3cqh; }
+.cboard.wide .cpts { top: 54cqh; transform: translateY(-50%); font-size: min(81cqh, 30cqw); }
+.cboard.wide .cserve { right: 5%; bottom: 4cqh; font-size: 8cqh; }
+.cboard.wide .chalf.b .cserve { right: auto; left: 5%; }
+.cboard.wide .cset { top: 10.5cqh; font-size: 5.2cqh; }
+.cboard.wide .cbadge { top: 17.5cqh; font-size: 3.6cqh; }
+.cboard.wide .clab.cg { top: 25cqh; font-size: 4.8cqh; }
+.cboard.wide .cpair.p-games { top: 43cqh; font-size: min(27.6cqh, 10.2cqw); }
+.cboard.wide .clab.cs { top: 70cqh; font-size: 4.8cqh; }
+.cboard.wide .cpair.p-sets { top: 81cqh; font-size: min(14.8cqh, 6cqw); }
+.cboard.wide .chist { top: 94cqh; font-size: 5.9cqh; }
+
+/* Portrait: the same, the middle in one row between the halves; sizes follow the width. */
+.cboard.tall .cname { top: 7cqw; transform: translateY(-50%); font-size: 6.4cqw; }
+.cboard.tall .cpts { top: 54%; transform: translateY(-50%); font-size: min(31cqh, 62cqw); }
+.cboard.tall .cserve { right: 5%; bottom: 3cqw; font-size: 7cqw; }
+.cboard.tall .cmid { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; align-items: center; column-gap: 7cqw; padding: 1.5cqw 6cqw; }
+.cboard.tall .cmid > * { position: static; transform: none; }
+.cboard.tall .cset { grid-column: 1; grid-row: 1; font-size: 4.4cqw; justify-content: flex-start; }
+.cboard.tall .chist { grid-column: 1; grid-row: 2; font-size: 4.2cqw; justify-content: flex-start; }
+.cboard.tall .clab.cg { grid-column: 2; grid-row: 1; font-size: 3.6cqw; }
+.cboard.tall .cpair.p-games { grid-column: 2; grid-row: 2; font-size: 13cqw; }
+.cboard.tall .clab.cs { grid-column: 3; grid-row: 1; font-size: 3.6cqw; }
+.cboard.tall .cpair.p-sets { grid-column: 3; grid-row: 2; font-size: 8.4cqw; }
+.cboard.tall .cbadge { position: absolute; left: 50%; top: 0; transform: translate(-50%, -110%); font-size: 3.6cqw; }
+/* Undo and edit on the Court board: low-key, at the bottom of the middle (landscape) or below the board (portrait). */
+.cboard .acts-row { position: absolute; z-index: 2; }
+.cboard.wide .acts-row { left: 1.2%; bottom: 2.5cqh; gap: 6px; }
+.cboard.wide .acts-row .b-undo { height: 34px; padding: 0 10px; font-size: 13px; }
+.cboard.wide .acts-row .b-edit { width: 34px; height: 34px; padding: 0; font-size: 15px; font-style: normal; }
+.cboard.tall { grid-template-rows: 1fr auto 1fr 64px; }
+.cboard.tall .acts-row { position: static; grid-row: 4; background: transparent; }
+.cboard .b-undo { background: #E4F44A; color: #0B3D2E; }
+.cboard .b-edit { color: #fff; border-color: #8FA79B; }
+.cboard .tools { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: 2cqh; }
+.cboard.wide .tools { left: auto; right: 1.2%; top: auto; bottom: 2.5cqh; transform: none; }
+.cboard.tall .tools { top: auto; bottom: 20px; }

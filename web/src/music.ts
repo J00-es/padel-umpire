@@ -1,22 +1,9 @@
-// Menu music: two original soundtracks played live with Web Audio (nothing to download), or the person's own
-// files from this phone.
-//   90s   : arcade fighter. A heroic title loop (home and menus), a bouncy player-select loop (players and rules),
-//           and a versus fanfare.
-//   2010s : dark and heavy. One loop from the home screen until the teams are set, and a versus drop.
-// Music never plays on the scoreboard or while the microphone is listening, and it ducks under the umpire.
+// Music: one original battle track for the VS screen, played live with Web Audio (nothing to download). The menus
+// and the scoreboard are quiet: no music while the microphone listens, and it ducks under the umpire.
+// The VS track follows the VS animation: a riser into the slabs' clash (0.7 s), then an orchestral battle loop from
+// the close-up cut (2.55 s) until the match starts.
 
-import { files } from './idb'
-
-export type MusicTheme = '90s' | '2010s' | 'off'
-/** The parts of the app that have their own music. Each can play a song the person picks instead of the built-in one. */
-export type Section = 'intro' | 'title' | 'select' | 'vs'
-export const SECTIONS: Section[] = ['intro', 'title', 'select', 'vs']
-export type Cue = Section | null
-type Slot = 'title' | 'select' | 'vs' | 'lobby'
-const ownKey = (sec: Section) => `music/own/${sec}`
-/** Which built-in track plays in a part. */
-const builtIn = (theme: '90s' | '2010s', sec: Section): Slot =>
-  sec === 'vs' ? 'vs' : theme === '2010s' ? 'lobby' : sec === 'select' ? 'select' : 'title'
+export type Cue = 'vs' | null
 
 // ---------- Notes ----------
 
@@ -181,156 +168,108 @@ class Kit {
   blip(t: number, notes: string[], step = 0.07, vol = 0.12) {
     notes.forEach((n, i) => this.osc('square', hz(midi(n)), t + i * step, t + i * step + step * 1.6, this.gain(t + i * step, vol, 0.002, step * 0.8, step * 0.8)))
   }
+  /** A taiko-like drum: a deep pitch drop with a skin slap. */
+  taiko(t: number, vol = 0.8, pan = 0) {
+    const p = this.c.createStereoPanner(); p.pan.value = pan; p.connect(this.out)
+    const g = this.gain(t, vol, 0.002, 0.03, 0.55, p)
+    const o = this.osc('sine', 120, t, t + 0.7, g); o.frequency.exponentialRampToValueAtTime(48, t + 0.25)
+    this.noise(t, 0.08, this.filter('bandpass', 700, 1.2, this.gain(t, vol * 0.35, 0.001, 0, 0.07, p)))
+  }
+  /** Staccato strings: three detuned saws, short, with a bright attack. */
+  strings(f: number, t: number, dur: number, vol = 0.05, pan = 0) {
+    const p = this.c.createStereoPanner(); p.pan.value = pan; p.connect(this.out)
+    const g = this.gain(t, vol, 0.006, dur * 0.4, dur * 0.5, p)
+    const lp = this.filter('lowpass', 2600, 1.5, g)
+    lp.frequency.setValueAtTime(4200, t); lp.frequency.exponentialRampToValueAtTime(1500, t + dur)
+    for (const det of [-10, 0, 10]) this.osc('sawtooth', f, t, t + dur + 0.1, lp, det)
+  }
+  /** An "aah" choir: saws through two vowel formants, slow attack. */
+  choir(freqs: number[], t: number, dur: number, vol = 0.04) {
+    const g = this.gain(t, vol, dur * 0.3, dur * 0.45, dur * 0.3)
+    const f1 = this.filter('bandpass', 760, 5, g), f2 = this.filter('bandpass', 1220, 6, g)
+    for (const f of freqs) for (const det of [-14, -4, 6, 15]) { this.osc('sawtooth', f, t, t + dur, f1, det); this.osc('sawtooth', f, t, t + dur, f2, det + 3) }
+  }
+  /** A reverse cymbal swell into a hit. */
+  swell(t: number, dur: number, vol = 0.25) {
+    const g = this.gain(t, vol, dur * 0.95, 0, 0.04)
+    const hp = this.filter('highpass', 3000, 0.5, g)
+    hp.frequency.setValueAtTime(1500, t); hp.frequency.exponentialRampToValueAtTime(7000, t + dur)
+    this.noise(t, dur, hp)
+  }
 }
 
-// ---------- The tracks ----------
+// ---------- The VS battle track ----------
 
-type Track = { bpm: number; bars: number; loop: boolean; play: (k: Kit, bar: number, t: number, st: number) => void }
-const at = (t: number, st: number, s: number) => t + s * st
-
-const T90_CHORDS = ['D4 F4 A4', 'D4 F4 Bb4', 'E4 G4 C5', 'E4 A4 C#5'].map(chord)
-const T90_ROOTS = ['D2', 'Bb1', 'C2', 'A1'].map(n => hz(midi(n)))
-const T90_LEAD = [
-  'D5 - - A4 - - D5 - F5 - E5 - D5 - C5 -',
-  'D5 - - - - - Bb4 - C5 - D5 - F5 - - -',
-  'E5 - - C5 - - E5 - G5 - F5 - E5 - D5 -',
-  'C#5 - - - A4 - - - E5 - - - A5 - - -',
-  'D6 - - A5 - - F5 - D5 - - - F5 - A5 -',
-  'Bb5 - - - A5 - G5 - F5 - G5 - A5 - - -',
-  'G5 - - E5 - - C5 - E5 - G5 - C6 - - -',
-  'A5 - - - - - - - C#6 - - - E6 - - -',
+const BPM = 150
+const ST = 60 / BPM / 4, BAR = ST * 16
+/** Seconds from the start of the VS screen: the slabs clash, and the camera cuts to the close-up. */
+export const VS_CLASH = 0.7, VS_CUT = 2.55
+const B_CHORDS = ['D3 F3 A3', 'Bb2 D3 F3', 'C3 E3 G3', 'A2 C#3 E3'].map(chord)
+const B_ROOTS = ['D2', 'Bb1', 'C2', 'A1'].map(n => hz(midi(n)))
+const B_HORN = [
+  'D4 - - - A4 - - - F4 - E4 - D4 - - -',
+  'Bb4 - - - A4 - - - G4 - F4 - G4 - - -',
+  'C5 - - - G4 - - - E5 - D5 - C5 - - -',
+  'C#5 - - - - - - - E5 - - - A4 - - -',
 ].map(line)
 
-/** 90s title: a driving heroic loop. */
-const title90: Track = {
-  bpm: 150, bars: 8, loop: true,
-  play(k, bar, t, st) {
-    const c = bar % 4
-    if (bar === 0) k.crash(t, 0.22)
-    for (const s of [0, 6, 8, bar % 2 ? 11 : 14]) k.kick(at(t, st, s), 0.8)
-    for (const s of [4, 12]) k.snare(at(t, st, s), 0.45)
-    if (bar === 7) for (const s of [13, 14, 15]) k.snare(at(t, st, s), 0.3)
-    for (let s = 0; s < 16; s += 2) k.hat(at(t, st, s), s % 4 ? 0.12 : 0.07, s === 14)
-    for (let s = 0; s < 16; s += 2) k.bass(T90_ROOTS[c] * (s % 4 ? 2 : 1), at(t, st, s), st * 1.8, 0.3)
-    k.stab(T90_CHORDS[c], at(t, st, 0), st * 2, 0.07)
-    k.stab(T90_CHORDS[c], at(t, st, 6), st * 2, 0.06)
-    k.pad(T90_CHORDS[c].map(f => f / 2), t, st * 16, 0.025)
-    for (const [s, f, len] of T90_LEAD[bar]) k.lead(f, at(t, st, s), st * len * 0.92, 0.075)
-  },
+/** The intro under the slabs and the VS stamp, until the close-up cut. */
+function battleIntro(k: Kit, t: number) {
+  k.swell(t, VS_CLASH, 0.22)
+  k.riser(t, VS_CLASH, 0.14)
+  for (let i = 0; i < 7; i++) k.snare(t + i * 0.1, 0.06 + i * 0.05)
+  const hit = t + VS_CLASH
+  k.impact(hit, 0.95); k.crash(hit, 0.38); k.taiko(hit, 0.9)
+  k.stab(chord('D3 A3 D4 F4'), hit, 0.9, 0.13)
+  k.choir(chord('D4 F4 A4'), hit, 1.6, 0.05)
+  // Pulse under the players popping up, then a build to the cut.
+  for (let i = 0; i < 12; i++) k.taiko(hit + 0.2 + i * 0.137, 0.3 + i * 0.03, i % 2 ? 0.3 : -0.3)
+  k.swell(t + VS_CUT - 0.5, 0.5, 0.2)
 }
 
-const SEL_CHORDS = ['A3 C4 E4', 'F3 A3 C4', 'G3 B3 D4', 'E3 G#3 B3'].map(chord)
-const SEL_ROOTS = ['A1', 'F1', 'G1', 'E1'].map(n => hz(midi(n)))
-const SEL_HOOK = [
-  'E5 . E5 . G5 . E5 . D5 . C5 . D5 - - .',
-  'C5 . . . A4 . C5 . D5 - - . E5 - - .',
-  'G5 . G5 . A5 . G5 . F5 . E5 . D5 - - .',
-  'B4 - - . D5 - - . E5 - - - - - - .',
-].map(line)
-
-/** 90s player select: bouncy, syncopated, with an arpeggio. */
-const select90: Track = {
-  bpm: 132, bars: 8, loop: true,
-  play(k, bar, t, st) {
-    const c = bar % 4
-    for (const s of [0, 7, 10]) k.kick(at(t, st, s), 0.75)
-    for (const s of [4, 12]) k.clap(at(t, st, s), 0.4)
-    for (let s = 0; s < 16; s++) k.hat(at(t, st, s), s % 2 ? 0.05 : 0.1)
-    const bassPat = [0, 3, 6, 8, 11, 14]
-    bassPat.forEach((s, i) => k.bass(SEL_ROOTS[c] * (i % 2 ? 2 : 1), at(t, st, s), st * 1.5, 0.3, 900))
-    const tones = [...SEL_CHORDS[c], ...SEL_CHORDS[c].map(f => f * 2)]
-    const order = [0, 1, 2, 3, 4, 5, 4, 3]
-    for (let s = 0; s < 16; s++) k.arp(tones[order[s % 8]] * 2, at(t, st, s), st * 0.9, 0.03)
-    if (bar >= 4) for (const [s, f, len] of SEL_HOOK[bar - 4]) k.lead(f, at(t, st, s), st * len * 0.9, 0.07)
-    if (bar === 3 || bar === 7) k.stab(SEL_CHORDS[c].map(f => f * 2), at(t, st, 14), st * 2, 0.06)
-  },
-}
-
-/** 90s versus: a snare roll, then two brass hits and a big major chord. */
-const vs90: Track = {
-  bpm: 120, bars: 3, loop: false,
-  play(k, bar, t, st) {
-    if (bar === 0) {
-      for (let s = 0; s < 16; s++) k.snare(at(t, st, s), 0.08 + 0.3 * s / 16)
-      k.riser(t, st * 16, 0.16)
-    } else if (bar === 1) {
-      k.impact(t, 0.8); k.crash(t, 0.35)
-      k.stab(chord('D4 F4 A4 D5'), t, st * 5, 0.13)
-      k.stab(chord('Bb3 D4 F4 Bb4'), at(t, st, 6), st * 2, 0.1)
-      k.stab(chord('C4 E4 G4 C5'), at(t, st, 9), st * 2, 0.11)
-      k.snare(at(t, st, 12), 0.4); k.snare(at(t, st, 14), 0.5)
-    } else {
-      k.impact(t, 0.9); k.crash(t, 0.4)
-      k.stab(chord('D4 F#4 A4 D5 F#5'), t, st * 12, 0.14)
-      k.bass(hz(midi('D2')), t, st * 12, 0.35)
-    }
-  },
-}
-
-const LOBBY_CHORDS = ['E3 G3 B3', 'C3 E3 G3', 'A2 C3 E3', 'B2 D#3 F#3'].map(chord)
-const LOBBY_ROOTS = ['E1', 'C1', 'A0', 'B0'].map(n => hz(midi(n)))
-const LOBBY_PLUCK = [['E4', 'G4', 'B4', 'E5'], ['C4', 'E4', 'G4', 'C5'], ['A3', 'C4', 'E4', 'A4'], ['B3', 'D#4', 'F#4', 'B4']].map(r => r.map(n => hz(midi(n))))
-
-/** 2010s lobby: a dark build, then a half-time drop with a wobble bass. */
-const lobby2010: Track = {
-  bpm: 140, bars: 8, loop: true,
-  play(k, bar, t, st) {
-    const c = bar % 4, drop = bar >= 4
-    k.pad(LOBBY_CHORDS[c], t, st * 16, drop ? 0.03 : 0.07, drop ? 1200 : 2200)
-    const p = LOBBY_PLUCK[c]
-    for (let s = 0; s < 16; s += 2) k.pluck(p[[0, 2, 1, 3, 2, 1, 3, 2][s / 2]], at(t, st, s), drop ? 0.04 : 0.11)
-    if (!drop) {
-      if (bar >= 2) for (let s = 0; s < 16; s += 2) k.hat(at(t, st, s), 0.06)
-      if (bar === 3) { k.riser(t, st * 16, 0.18); for (let s = 8; s < 16; s++) k.snare(at(t, st, s), 0.1 + 0.35 * (s - 8) / 8) }
-      if (bar === 0) k.kick(t, 0.6, true)
-      return
-    }
-    if (bar === 4) { k.impact(t, 0.7); k.crash(t, 0.3) }
-    for (const s of [0, 3, 10]) k.kick(at(t, st, s), 0.95)
-    k.snare(at(t, st, 8), 0.6); k.clap(at(t, st, 8), 0.35)
-    if (bar === 7) for (const s of [12, 13, 14, 15]) k.snare(at(t, st, s), 0.3)
-    for (let s = 0; s < 16; s += 2) k.hat(at(t, st, s), s % 4 ? 0.1 : 0.05, s === 6)
-    const beat = 60 / 140
-    const r = LOBBY_ROOTS[c] * 2
-    k.wobble(r, at(t, st, 0), st * 6, 2 / beat, 0.22)
-    k.wobble(r, at(t, st, 6), st * 2, 4 / beat, 0.22)
-    k.wobble(r * (bar % 2 ? 1.5 : 1), at(t, st, 8), st * 8, (bar % 2 ? 3 : 1) / beat, 0.22)
-  },
-}
-
-/** 2010s versus: a two-bar riser with a speeding snare, then the drop. */
-const vs2010: Track = {
-  bpm: 140, bars: 3, loop: false,
-  play(k, bar, t, st) {
-    if (bar === 0) { k.riser(t, st * 32, 0.2); for (let s = 0; s < 16; s += 2) k.snare(at(t, st, s), 0.1 + 0.1 * s / 16) }
-    else if (bar === 1) for (let s = 0; s < 16; s++) k.snare(at(t, st, s), 0.2 + 0.3 * s / 16)
-    else {
-      k.impact(t, 0.95); k.crash(t, 0.4)
-      k.stab(chord('E3 B3 E4 G4'), t, st * 6, 0.12, k.grit)
-      const beat = 60 / 140
-      k.wobble(hz(midi('E1')) * 2, t, st * 8, 1 / beat, 0.25)
-      k.pad(chord('E3 G3 B3'), t, st * 16, 0.04, 1200)
-    }
-  },
-}
-
-const TRACKS: Record<Slot, Record<'90s' | '2010s', Track | null>> = {
-  title: { '90s': title90, '2010s': lobby2010 },
-  select: { '90s': select90, '2010s': lobby2010 },
-  lobby: { '90s': null, '2010s': lobby2010 },
-  vs: { '90s': vs90, '2010s': vs2010 },
+/** One bar of the loop: taikos, staccato strings, brass, choir and a horn line every other phrase. */
+function battleBar(k: Kit, bar: number, t: number) {
+  const c = bar % 4, at = (s: number) => t + s * ST
+  if (bar % 8 === 0) { k.crash(t, 0.26); k.impact(t, 0.55) }
+  for (const s of [0, 3, 6, 10, 12]) k.taiko(at(s), s === 0 ? 0.85 : 0.55, s % 2 ? 0.35 : -0.35)
+  for (const s of [0, 8]) k.kick(at(s), 0.7)
+  for (const s of [4, 12]) { k.snare(at(s), 0.42); k.clap(at(s), 0.18) }
+  if (bar % 4 === 3) for (const s of [13, 14, 15]) k.snare(at(s), 0.28)
+  for (let s = 0; s < 16; s += 2) k.hat(at(s), s % 4 ? 0.06 : 0.1)
+  const r = B_ROOTS[c], tones = [r * 2, r * 3, r * 4, r * 3]
+  for (let s = 0; s < 16; s++) k.strings(tones[s % 4] * (s >= 8 && bar % 2 ? 1.5 : 1), at(s), ST * 0.8, 0.032, s % 2 ? 0.4 : -0.4)
+  for (let s = 0; s < 16; s += 2) k.bass(r, at(s), ST * 1.8, 0.26, 600)
+  k.stab(B_CHORDS[c].map(f => f * 2), at(0), ST * 3, 0.085)
+  k.stab(B_CHORDS[c].map(f => f * 2), at(6), ST * 2, 0.07)
+  k.stab(B_CHORDS[c].map(f => f * 2), at(10), ST * 2, 0.07)
+  k.choir(B_CHORDS[c].map(f => f * 2), t, BAR, 0.03)
+  if (Math.floor(bar / 4) % 2 === 1) for (const [s, f, len] of B_HORN[c]) k.lead(f, at(s), ST * len * 0.95, 0.06)
 }
 
 // ---------- The player ----------
 
 /** A brick-wall limiter so drums and drops never clip. */
-function limiter(c: AudioContext) {
+function limiter(c: BaseAudioContext) {
   const l = c.createDynamicsCompressor()
   l.threshold.value = -4; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.001; l.release.value = 0.1
   return l
 }
+/** A generated hall: a stereo noise tail, for the big sound. */
+function hall(c: BaseAudioContext, dur = 2.4, decay = 0.6) {
+  const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(2, n, c.sampleRate)
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / c.sampleRate / decay) }
+  const cv = c.createConvolver(); cv.buffer = b
+  return cv
+}
+/** A dry and a reverb path into [to]; returns the input. */
+function withHall(c: BaseAudioContext, to: AudioNode, wet = 0.22) {
+  const inp = c.createGain(), w = c.createGain(), rv = hall(c)
+  w.gain.value = wet
+  inp.connect(to); inp.connect(rv); rv.connect(w); w.connect(to)
+  return inp
+}
 
-type Playing = { key: string; gain: GainNode; stop: () => void }
+type Playing = { gain: GainNode; stop: () => void }
 
 class Music {
   private c: AudioContext | null = null
@@ -339,26 +278,15 @@ class Music {
   private now: Playing | null = null
   private wanted: Cue = null
   private hidden = false
-  private token = 0
-  /** File names of the person's own songs, by part. */
-  private own = new Map<Section, string>()
-  /** Called when the own songs change, so settings screens refresh. */
-  onChange: () => void = () => {}
-  theme: MusicTheme = '90s'
   muted = false
   volume = 0.6
 
   constructor() {
     try {
       const saved = JSON.parse(localStorage.getItem('pp.music') ?? '{}')
-      if (saved.theme) this.theme = saved.theme
       if (typeof saved.volume === 'number') this.volume = saved.volume
       this.muted = !!saved.muted
     } catch { /* first run */ }
-    void Promise.all(SECTIONS.map(async sec => {
-      const f = await files.get(ownKey(sec))
-      if (f) this.own.set(sec, (f as File).name || 'song')
-    })).then(() => { this.onChange(); if (!this.now) this.cue(this.wanted, true) })
     document.addEventListener('visibilitychange', () => {
       this.hidden = document.visibilityState === 'hidden'
       if (this.hidden) void this.c?.suspend().catch(() => {})
@@ -369,7 +297,7 @@ class Music {
   /** The audio context, made on first use. Sound only starts after a tap (see unlock). */
   ctx(): AudioContext {
     if (!this.c) {
-      this.c = new AudioContext({ latencyHint: 'playback' })
+      this.c = new AudioContext({ latencyHint: 'interactive' })
       const comp = this.c.createDynamicsCompressor()
       comp.threshold.value = -10; comp.ratio.value = 4
       this.duckGain = this.c.createGain()
@@ -385,16 +313,14 @@ class Music {
   /** Call from inside a tap. */
   unlock() {
     const c = this.ctx()
-    if (c.state === 'suspended' && !this.hidden) void c.resume().then(() => { if (!this.now) this.cue(this.wanted, true) }).catch(() => {})
+    if (c.state === 'suspended' && !this.hidden) void c.resume().catch(() => {})
   }
-  /** Where one-off sounds (the studio jingle) go, so they follow the music volume and mute. */
+  /** Where one-off sounds go, so they follow the volume and the mute. */
   out(): AudioNode { this.ctx(); return this.master! }
 
-  private save() { localStorage.setItem('pp.music', JSON.stringify({ theme: this.theme, volume: this.volume, muted: this.muted })) }
-  setTheme(t: MusicTheme) { this.theme = t; this.save(); this.halt(); this.cue(this.wanted, true) }
-  /** The sound on/off button: music and the intro jingle. The umpire is not affected. */
-  setMuted(m: boolean) { this.muted = m; this.save(); if (this.master) this.master.gain.value = m ? 0 : this.volume * 0.7; if (m) this.halt(); else this.cue(this.wanted, true) }
-  setVolume(v: number) { this.volume = v; this.save(); if (this.master) if (!this.muted) this.master.gain.value = v * 0.7 }
+  private save() { localStorage.setItem('pp.music', JSON.stringify({ volume: this.volume, muted: this.muted })) }
+  /** The sound on/off button: music and sound effects. The umpire is not affected. */
+  setMuted(m: boolean) { this.muted = m; this.save(); if (this.master) this.master.gain.value = m ? 0 : this.volume * 0.7; if (m) this.halt() }
 
   /** Quieter while the umpire speaks. */
   duck(on: boolean) {
@@ -403,39 +329,19 @@ class Music {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0.18 : 1, t + (on ? 0.08 : 0.6))
   }
 
-  /** The name of the song picked for a part, if any. */
-  ownName(sec: Section) { return this.own.get(sec) ?? null }
-  hasOwn() { return this.own.size > 0 }
-  async setOwn(sec: Section, f: File) {
-    await files.put(ownKey(sec), f)
-    this.own.set(sec, f.name || 'song'); this.onChange()
-    if (this.wanted === sec) this.cue(sec, true)
-  }
-  async clearOwn(sec: Section) {
-    await files.del(ownKey(sec))
-    this.own.delete(sec); this.onChange()
-    if (this.wanted === sec) this.cue(sec, true)
-  }
-  /** Plays what a part would play, for trying it out in settings. */
-  preview(sec: Section) { this.unlock(); this.cue(sec, true) }
-
-  /** Which music the current screen wants. The same song carries on without restarting. */
-  cue(c: Cue, force = false) {
+  /** Which music the current screen wants: the battle track starts from the top each time VS opens. */
+  cue(c: Cue) {
+    if (c === this.wanted && this.now) return
     this.wanted = c
-    if (this.muted || !c) { this.halt(); return }
-    const key = this.own.has(c) ? 'own:' + c : this.theme === 'off' ? null : `${this.theme}:${builtIn(this.theme, c)}`
-    if (!key) { this.halt(); return }
-    if (!force && this.now?.key === key) return
     this.halt()
-    if (this.locked()) return
-    void this.start(key, c)
+    if (this.muted || !c || this.locked()) return
+    this.start()
   }
 
   /** A short start blip for the studio gate. */
   blip() { const c = this.ctx(); new Kit(c, this.out()).blip(c.currentTime + 0.02, ['E6', 'B6', 'E7'], 0.06, 0.08) }
 
   halt() {
-    this.token++
     const p = this.now
     this.now = null
     if (!p || !this.c) return
@@ -444,57 +350,36 @@ class Music {
     window.setTimeout(p.stop, 500)
   }
 
-  private async start(key: string, sec: Section) {
+  private start() {
     const c = this.ctx()
-    const tok = this.token
     const gain = c.createGain()
     gain.connect(this.master!)
-    const own = key.startsWith('own:') ? await files.get(ownKey(sec)) : undefined
-    if (tok !== this.token) { gain.disconnect(); return }
-    let playing: Playing
-    if (own) {
-      const el = new Audio(URL.createObjectURL(own))
-      el.loop = sec !== 'vs'
-      const src = c.createMediaElementSource(el)
-      src.connect(gain)
-      void el.play().catch(() => {})
-      playing = { key, gain, stop: () => { el.pause(); URL.revokeObjectURL(el.src); src.disconnect(); gain.disconnect() } }
-    } else {
-      const [theme, slot] = key.split(':') as ['90s' | '2010s', Slot]
-      const track = TRACKS[slot][theme]
-      if (!track) { gain.disconnect(); return }
-      const kit = new Kit(c, gain)
-      const st = 60 / track.bpm / 4, barDur = st * 16
-      let bar = 0, next = c.currentTime + 0.08, alive = true
-      const tick = () => {
-        if (!alive) return
-        while (next < c.currentTime + 0.35) {
-          if (!track.loop && bar >= track.bars) return
-          track.play(kit, bar % track.bars, next, st)
-          bar++; next += barDur
-        }
-      }
-      tick()
-      const timer = window.setInterval(tick, 60)
-      playing = { key, gain, stop: () => { alive = false; clearInterval(timer); gain.disconnect() } }
+    const kit = new Kit(c, withHall(c, gain))
+    const t0 = c.currentTime + 0.05
+    battleIntro(kit, t0)
+    let bar = 0, next = t0 + VS_CUT, alive = true
+    const tick = () => {
+      if (!alive) return
+      while (next < c.currentTime + 0.4) { battleBar(kit, bar, next); bar++; next += BAR }
     }
-    this.now = playing
+    const timer = window.setInterval(tick, 80)
+    this.now = { gain, stop: () => { alive = false; clearInterval(timer); gain.disconnect() } }
   }
 }
 
 export const music = new Music()
 // For automated checks of the running app.
 ;(window as any).__music = music
+;(window as any).__renderBattle = (bars: number) => renderBattle(bars)
 
-/** Renders a built-in track to a buffer without playing it (for checks and previews). */
-export async function renderTrack(theme: '90s' | '2010s', slot: Slot, loops = 1): Promise<AudioBuffer> {
-  const track = TRACKS[slot][theme]!
-  const st = 60 / track.bpm / 4, barDur = st * 16, bars = track.bars * (track.loop ? loops : 1)
-  const c = new OfflineAudioContext(2, Math.ceil((bars * barDur + 2.5) * 44100), 44100)
+/** Renders the VS track (intro and [bars] of the loop) to a buffer without playing it, for checks. */
+export async function renderBattle(bars = 8): Promise<AudioBuffer> {
+  const c = new OfflineAudioContext(2, Math.ceil((VS_CUT + bars * BAR + 2.5) * 44100), 44100)
   const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4
   const g = c.createGain(); g.gain.value = 0.6 * 0.7
-  g.connect(comp).connect(limiter(c as unknown as AudioContext)).connect(c.destination)
-  const kit = new Kit(c as unknown as AudioContext, g)
-  for (let b = 0; b < bars; b++) track.play(kit, b % track.bars, 0.05 + b * barDur, st)
+  g.connect(comp).connect(limiter(c)).connect(c.destination)
+  const kit = new Kit(c as unknown as AudioContext, withHall(c, g))
+  battleIntro(kit, 0.05)
+  for (let b = 0; b < bars; b++) battleBar(kit, b, 0.05 + VS_CUT + b * BAR)
   return c.startRendering()
 }

@@ -178,3 +178,32 @@ export function ServeFirst(p: { es: boolean; nameA: string; nameB: string; color
     </div>
   )
 }
+
+/**
+ * One step up or down on a number of the scoreboard: points, games or sets of one team.
+ * Gives the score to set, or null when that step can't be taken. Server is left to fall as it would.
+ * Points up are real points (scored on the board), so they are not handled here.
+ */
+export function step(c: Start, kind: 'points' | 'games' | 'sets', t: Team, delta: number, engine: Engine): string | null {
+  const make = (us: number, them: number) => JSON.parse(engine.editSet(us, them)) as SetR
+  const reach = (x: Draft) => engine.canReach(JSON.stringify({ ...target(x), server: null }))
+  const ok = (x: Draft | null) => x && !Rules.problem(x, c, false, reach) ? JSON.stringify({ ...target(x), server: null }) : null
+  const d = draftOf(c)
+  const a = t === 'US'
+  if (kind === 'points') return delta < 0 ? ok(Rules.pointDown(d, c, t)) : ok(Rules.pointUp(d, c, t))
+  if (kind === 'games') {
+    const ga = d.gamesA + (a ? delta : 0), gb = d.gamesB + (a ? 0 : delta)
+    if (ga < 0 || gb < 0) return null
+    // A game that wins the set closes it: it goes to the finished sets and the next set starts at 0-0.
+    if (delta > 0 && Rules.finished({ us: ga, them: gb }, c))
+      return ok({ ...d, sets: [...d.sets, make(ga, gb)], gamesA: 0, gamesB: 0, pointsA: 0, pointsB: 0 })
+    return ok({ ...d, gamesA: ga, gamesB: gb, pointsA: 0, pointsB: 0 })
+  }
+  if (delta > 0) {
+    const set = a ? make(c.gamesPerSet, 0) : make(0, c.gamesPerSet)
+    return ok({ ...d, sets: [...d.sets, set] }) ?? ok({ ...d, sets: [...d.sets, set], gamesA: 0, gamesB: 0, pointsA: 0, pointsB: 0 })
+  }
+  let i = -1
+  d.sets.forEach((s, k) => { if (winner(s) === t) i = k })
+  return i < 0 ? null : ok({ ...d, sets: d.sets.filter((_, k) => k !== i) })
+}

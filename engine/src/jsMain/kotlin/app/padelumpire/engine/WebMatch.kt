@@ -147,11 +147,12 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
         undoInternal()
     }
 
-    /** Takes the last point back in silence: a clicker press that turned out to belong to the pattern before it. */
+    /** Takes the last point or score edit back in silence: a press or tap that turned out to be the start of a double. */
     fun undoQuiet(nowMs: Double) {
         at(nowMs)
+        if (session.undoEdit() != null) { session.log(EntryKind.SYSTEM, "Score edit taken back (double tap)", now); persist(); lastCall = ""; return }
         val e = session.undo() ?: return
-        session.log(EntryKind.SYSTEM, "Clicker: ${e.removed.winner.name} point taken back, the next press joined it", now)
+        session.log(EntryKind.SYSTEM, "${e.removed.winner.name} point taken back (a press or tap that joined the next one)", now)
         persist()
         lastCall = ""
     }

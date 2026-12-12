@@ -6471,6 +6471,12 @@ class WebMatch {
   }
   undoQuiet(nowMs) {
     at(this, nowMs);
+    if (!(this.q25_1.c21() == null)) {
+      this.q25_1.g21(EntryKind_SYSTEM_getInstance(), 'Score edit taken back (double tap)', this.p25_1);
+      persist(this);
+      this.x25_1 = '';
+      return Unit_instance;
+    }
     var tmp0_elvis_lhs = this.q25_1.d21();
     var tmp;
     if (tmp0_elvis_lhs == null) {
@@ -6479,7 +6485,7 @@ class WebMatch {
       tmp = tmp0_elvis_lhs;
     }
     var e = tmp;
-    this.q25_1.g21(EntryKind_SYSTEM_getInstance(), 'Clicker: ' + e.d23_1.h1n_1.v2_1 + ' point taken back, the next press joined it', this.p25_1);
+    this.q25_1.g21(EntryKind_SYSTEM_getInstance(), e.d23_1.h1n_1.v2_1 + ' point taken back (a press or tap that joined the next one)', this.p25_1);
     persist(this);
     this.x25_1 = '';
   }
