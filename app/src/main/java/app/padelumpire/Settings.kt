@@ -17,8 +17,8 @@ import kotlinx.serialization.json.Json
 
 @Serializable
 enum class VoiceChoice(private val en: String, private val es: String, private val folderEn: String?, private val folderEs: String?) {
-    GEORGE("George · British male (Kokoro)", "Álex · voz masculina (Kokoro)", "george", "alex"),
-    EMMA("Emma · British female (Kokoro)", "Dora · voz femenina (Kokoro)", "emma", "dora"),
+    GEORGE("George · British male (studio)", "Álex · voz masculina (estudio)", "george", "alex"),
+    EMMA("Emma · British female (studio)", "Dora · voz femenina (estudio)", "emma", "dora"),
     /** PadelPop only: a hype announcer that adds one short line on big moments. */
     ARENA("Arena · hype announcer", "Arena · locutor épico", "arena_en", "arena_es"),
     MY_VOICE("My voice (clips you record)", "Mi voz (clips que grabas)", null, null),
@@ -94,7 +94,9 @@ data class AppSettings(
     /** A short tick for every press, so you can count without looking. */
     val clickerTick: Boolean = true,
     /** Umpire loudness in percent of the clip level. Above 100 the sound is boosted (with a limiter). */
-    val umpireLoudness: Int = 200,
+    val umpireLoudness: Int = 150,
+    /** Set once the 48 kHz studio voices are in: they are mastered louder and cleaner, so the old 200% default came down to 150%. */
+    val hdVoice: Boolean = true,
     /** Show the court with the players on the score screen. */
     val showCourt: Boolean = true,
     /** Player names for the next match (left / right for each team). */
@@ -141,7 +143,13 @@ class SettingsRepo(ctx: Context) {
     val value: AppSettings get() = _flow.value
 
     private fun load(): AppSettings = prefs.getString("settings", null)
-        ?.let { runCatching { json.decodeFromString(AppSettings.serializer(), it) }.getOrNull() }
+        ?.let { raw ->
+            runCatching { json.decodeFromString(AppSettings.serializer(), raw) }.getOrNull()?.let { s ->
+                // Settings saved before the studio voices: an untouched 200% default would push the new,
+                // already loud clips into the limiter, so it moves to the new default once.
+                if ("\"hdVoice\"" !in raw && s.umpireLoudness == 200) s.copy(umpireLoudness = 150) else s
+            }
+        }
         ?: AppSettings()
 
     fun update(f: (AppSettings) -> AppSettings) {
