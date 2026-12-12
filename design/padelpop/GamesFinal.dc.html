@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Find a match final</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,600;0,700;0,800;1,700;1,800;1,900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#7DB8FF}a:hover{color:#FFFFFF}
+@keyframes band{0%,100%{opacity:.7}50%{opacity:1}}
+.band{animation:band 4s ease-in-out infinite}
+.it{font-family:Rubik,system-ui,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.3px}
+button:focus-visible,a:focus-visible{outline:3px solid #FFFFFF;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.band{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; background: #0B0A16; color: #FFFFFF; font-family: Rubik, system-ui, sans-serif; display: flex; flex-direction: column">
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: linear-gradient(165deg, #1F6BFF 0%, #4B35F0 26%, #2A1460 48%, #0B0A16 70%)"></div>
+  <div aria-hidden="true" class="band" style="position: absolute; left: 170px; top: -80px; width: 90px; height: 1000px; transform: rotate(24deg); pointer-events: none; background: linear-gradient(90deg, transparent, #9B6BFF44, transparent)"></div>
+
+  <div style="position: relative; padding: 16px 18px 0; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <div style="display: flex; flex-direction: column">
+        <span class="it" style="font-size: 12px; color: #D9D3F5">BARCELONA · TODAY</span>
+        <span class="it" style="font-size: 34px; line-height: 1.05; text-shadow: 0 0 14px #7B5CFF">FIND A MATCH</span>
+      </div>
+      <dc-import name="AvatarFlat" size="48" skin="#F4C7A5" hair="#5A3A2A" shirt="#2F8BFF" hairstyle="bun" bg="#132A66" ring="#7BE33D" hint-size="48px,48px"></dc-import>
+    </div>
+    <div style="display: flex; gap: 8px; flex-wrap: wrap">
+      <button type="button" class="it" style="height: 36px; padding: 0 14px; border-radius: 8px; transform: skewX(-10deg); border: none; background: #7BE33D; color: #0E2A05; font-size: 13px">TODAY</button>
+      <button type="button" class="it" style="height: 36px; padding: 0 14px; border-radius: 8px; transform: skewX(-10deg); border: 1px solid #3A2F66; background: #0B0A16B3; color: #FFFFFF; font-size: 13px">LVL 3–4</button>
+      <button type="button" class="it" style="height: 36px; padding: 0 14px; border-radius: 8px; transform: skewX(-10deg); border: 1px solid #3A2F66; background: #0B0A16B3; color: #FFFFFF; font-size: 13px">INDOOR</button>
+      <button type="button" class="it" style="height: 36px; padding: 0 14px; border-radius: 8px; transform: skewX(-10deg); border: 1px solid #3A2F66; background: #0B0A16B3; color: #FFFFFF; font-size: 13px">FRIENDS</button>
+    </div>
+  </div>
+
+  <div style="position: relative; flex: 1; overflow: hidden; padding: 14px 18px 0; display: flex; flex-direction: column; gap: 12px">
+    <sc-for list="{{matches}}" as="m" hint-placeholder-count="3">
+      <div style="flex-shrink: 0; padding: 12px 14px; border-radius: 18px; background: #0B0A16D9; border: 2px solid {{m.edge}}; box-shadow: {{m.glow}}; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+          <div style="display: flex; flex-direction: column">
+            <span class="it" style="font-size: 28px; line-height: 1">{{m.time}}</span>
+            <span class="it" style="font-size: 12px; color: #B9B2DA">{{m.club}}</span>
+          </div>
+          <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 4px">
+            <span class="it" style="padding: 3px 10px; border-radius: 6px; transform: skewX(-10deg); background: #241C45; font-size: 12px">{{m.level}}</span>
+            <span class="it" style="font-size: 11px; color: #B9B2DA">{{m.type}}</span>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <div style="display: flex; gap: 6px">
+            <sc-for list="{{m.left}}" as="p" hint-placeholder-count="2">
+              <div style="width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px">
+                <sc-if value="{{p.open}}" hint-placeholder-val="{{ false }}">
+                  <button type="button" aria-label="Join Team A" style="width: 46px; height: 46px; border-radius: 50%; border: 2px dashed #35A0FF; background: #35A0FF1A; color: #35A0FF; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+                  <span class="it" style="font-size: 11px; color: #35A0FF">OPEN</span>
+                </sc-if>
+                <sc-if value="{{p.filled}}" hint-placeholder-val="{{ true }}">
+                  <dc-import name="AvatarFlat" size="46" skin="{{p.skin}}" hair="{{p.hair}}" shirt="#2F8BFF" hairstyle="{{p.style}}" bg="#132A66" hint-size="46px,46px"></dc-import>
+                  <span class="it" style="font-size: 11px">{{p.name}}</span>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+          <span class="it" style="font-size: 20px; color: #D9D3F5; text-shadow: 0 0 10px #7B5CFF">VS</span>
+          <div style="display: flex; gap: 6px">
+            <sc-for list="{{m.right}}" as="p" hint-placeholder-count="2">
+              <div style="width: 64px; display: flex; flex-direction: column; align-items: center; gap: 3px">
+                <sc-if value="{{p.open}}" hint-placeholder-val="{{ true }}">
+                  <button type="button" aria-label="Join Team B" style="width: 46px; height: 46px; border-radius: 50%; border: 2px dashed #FF5068; background: #FF35501A; color: #FF5068; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+                  <span class="it" style="font-size: 11px; color: #FF5068">OPEN</span>
+                </sc-if>
+                <sc-if value="{{p.filled}}" hint-placeholder-val="{{ false }}">
+                  <dc-import name="AvatarFlat" size="46" skin="{{p.skin}}" hair="{{p.hair}}" shirt="#FF3550" hairstyle="{{p.style}}" bg="#5A0F22" hint-size="46px,46px"></dc-import>
+                  <span class="it" style="font-size: 11px">{{p.name}}</span>
+                </sc-if>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; justify-content: space-between">
+          <span class="it" style="font-size: 12px; color: {{m.spotsColor}}">{{m.spots}}</span>
+          <button type="button" class="it" style="height: 40px; padding: 0 22px; border-radius: 10px; transform: skewX(-10deg); border: none; background: {{m.btnBg}}; color: {{m.btnInk}}; box-shadow: {{m.btnShade}}; font-size: 15px">{{m.btn}}</button>
+        </div>
+      </div>
+    </sc-for>
+  </div>
+
+  <div style="position: relative; padding: 12px 18px 0; background: #0B0A16">
+    <button type="button" class="it" style="width: 100%; height: 52px; border-radius: 14px; transform: skewX(-10deg); border: none; background: #7BE33D; color: #0E2A05; box-shadow: inset 0 -5px 0 #4FA81F; font-size: 18px">+ CREATE A MATCH</button>
+  </div>
+  <nav aria-label="Main" style="position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 10px 10px 14px; background: #0B0A16">
+    <a href="VersusFinal.dc.html" class="it" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #8E8AA8; font-size: 12px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="4"></rect><path d="M12 5v14"></path></svg>SCORE</a>
+    <a href="GamesFinal.dc.html" aria-current="page" class="it" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #7BE33D; font-size: 12px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><path d="M5 7c4 2 4 8 0 10M19 7c-4 2-4 8 0 10"></path></svg>GAMES</a>
+    <a href="GamesFinal.dc.html" class="it" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #8E8AA8; font-size: 12px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"></path></svg>RANKING</a>
+    <a href="ProfileFinal.dc.html" class="it" style="display: flex; flex-direction: column; align-items: center; gap: 3px; text-decoration: none; color: #8E8AA8; font-size: 12px">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>PROFILE</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var P = {
+      lily: { name: 'LILY', skin: '#F4C7A5', hair: '#5A3A2A', style: 'bun' },
+      kim: { name: 'KIM', skin: '#CF9670', hair: '#2F2445', style: 'short' },
+      ana: { name: 'ANA', skin: '#F8DCC6', hair: '#D98545', style: 'cap' },
+      dani: { name: 'DANI', skin: '#8E5E40', hair: '#2F2445', style: 'curly' },
+      marc: { name: 'MARC', skin: '#F4C7A5', hair: '#F2CF6A', style: 'short' }
+    };
+    function slot(p) { return p ? Object.assign({ open: false, filled: true }, p) : { open: true, filled: false }; }
+    function card(time, club, level, type, left, right, mine) {
+      var l = left.map(slot), r = right.map(slot);
+      var free = l.concat(r).filter(function (p) { return p.open; }).length;
+      return {
+        time: time, club: club, level: level, type: type, left: l, right: r,
+        edge: mine ? '#7BE33D' : '#3A2F66', glow: mine ? '0 0 0 3px #7BE33D33, 0 0 22px #7BE33D44' : 'none',
+        spots: mine ? 'YOU ARE IN · ' + (free ? free + ' SPOT LEFT' : 'FULL') : (free ? free + (free === 1 ? ' SPOT LEFT' : ' SPOTS LEFT') + ' · [PRICE] / PLAYER' : 'FULL · WAITLIST OPEN'),
+        spotsColor: mine || free ? '#7BE33D' : '#B9B2DA',
+        btn: mine ? 'INVITE' : (free ? 'JOIN' : 'WAITLIST'),
+        btnBg: mine ? '#241C45' : (free ? '#7BE33D' : '#241C45'), btnInk: mine || !free ? '#FFFFFF' : '#0E2A05',
+        btnShade: !mine && free ? 'inset 0 -4px 0 #4FA81F' : 'none'
+      };
+    }
+    return {
+      matches: [
+        card('19:30', 'INDOOR CLUB · POBLENOU', 'LVL 3.0–4.0', 'INDOOR · 90 MIN', [P.lily, P.kim], [P.dani, null], true),
+        card('21:00', 'ROOFTOP COURTS · SANT MARTÍ', 'LVL 3.5–4.5', 'OUTDOOR · 90 MIN', [P.ana, null], [null, null], false),
+        card('SAT 10:00', 'CLUB COURTS · SARRIÀ', 'LVL 2.5–3.5', 'INDOOR · 60 MIN', [P.marc, P.ana], [P.dani, P.kim], false)
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

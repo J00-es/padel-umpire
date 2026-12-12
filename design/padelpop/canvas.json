@@ -1,0 +1,329 @@
+{
+ "v": 3,
+ "attachments": {},
+ "boards": {
+  "AddPlayers.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "3 \u00b7 Add players (interactive)",
+   "w": 844,
+   "x": 1848,
+   "y": 3500
+  },
+  "Artboard-bqov.dc.html": {
+   "h": 600,
+   "handmade": true,
+   "page": "page-weiiix",
+   "title": "Artboard 1",
+   "w": 800,
+   "x": 0,
+   "y": 0
+  },
+  "Avatar.dc.html": {
+   "h": 160,
+   "title": "Avatar component",
+   "w": 160,
+   "x": 940,
+   "y": 1100
+  },
+  "AvatarFlat.dc.html": {
+   "h": 160,
+   "title": "Flat avatar component",
+   "w": 160,
+   "x": 2908,
+   "y": 1100
+  },
+  "CharactersFlat.dc.html": {
+   "h": 420,
+   "title": "Characters v2 \u00b7 flat geometric",
+   "w": 912,
+   "x": 1916,
+   "y": 1100
+  },
+  "Controls.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Controls settings \u00b7 clicker, tap, voice (interactive)",
+   "w": 390,
+   "x": 3052,
+   "y": 4300
+  },
+  "Games.dc.html": {
+   "h": 844,
+   "title": "Find a match",
+   "w": 390,
+   "x": 470,
+   "y": 1100
+  },
+  "GamesFinal.dc.html": {
+   "h": 844,
+   "title": "FINAL \u00b7 Find a match",
+   "w": 390,
+   "x": 1394,
+   "y": 2300
+  },
+  "Home.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "2 \u00b7 Home (interactive)",
+   "w": 844,
+   "x": 924,
+   "y": 3500
+  },
+  "HomePop.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "Home v2 \u00b7 PadelPop (interactive)",
+   "w": 844,
+   "x": 1204,
+   "y": 4300
+  },
+  "Intro.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "1 \u00b7 Intro animation (interactive)",
+   "w": 844,
+   "x": 0,
+   "y": 3500
+  },
+  "IntroPop.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "Intro v2 \u00b7 Los Dos Patatas Studio presents PadelPop (interactive)",
+   "w": 844,
+   "x": 0,
+   "y": 4300
+  },
+  "Main.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "Scoreboard v1 \u00b7 starry (interactive)",
+   "w": 844,
+   "x": 0,
+   "y": 0
+  },
+  "Profile.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Profile and avatar maker",
+   "w": 390,
+   "x": 0,
+   "y": 1100
+  },
+  "ProfileEsports.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "Player card v3 \u00b7 esports (interactive)",
+   "w": 390,
+   "x": 4756,
+   "y": 0
+  },
+  "ProfileFinal.dc.html": {
+   "h": 844,
+   "is_interactive": true,
+   "title": "FINAL \u00b7 Player card (interactive)",
+   "w": 390,
+   "x": 924,
+   "y": 2300
+  },
+  "ScoreboardPro.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "Scoreboard v2 \u00b7 competitive (interactive)",
+   "w": 844,
+   "x": 1916,
+   "y": 0
+  },
+  "Slot.dc.html": {
+   "h": 64,
+   "title": "Player slot component",
+   "w": 62,
+   "x": 1180,
+   "y": 1100
+  },
+  "Themes.dc.html": {
+   "h": 720,
+   "title": "Themes v1 \u00b7 playful",
+   "w": 912,
+   "x": 924,
+   "y": 0
+  },
+  "ThemesPro.dc.html": {
+   "h": 780,
+   "title": "Themes v2 \u00b7 competitive",
+   "w": 912,
+   "x": 2840,
+   "y": 0
+  },
+  "Versus.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "Scoreboard v3 \u00b7 esports versus (interactive)",
+   "w": 844,
+   "x": 3832,
+   "y": 0
+  },
+  "VersusFinal.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "FINAL \u00b7 Scoreboard (interactive)",
+   "w": 844,
+   "x": 0,
+   "y": 2300
+  },
+  "VsClash.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "VS intro v2 \u00b7 left vs right clash (interactive)",
+   "w": 844,
+   "x": 2128,
+   "y": 4300
+  },
+  "VsIntro.dc.html": {
+   "h": 390,
+   "is_interactive": true,
+   "title": "4 \u00b7 VS intro (interactive)",
+   "w": 844,
+   "x": 2772,
+   "y": 3500
+  },
+  "ScorePop.dc.html": {
+   "x": 3522,
+   "y": 4300,
+   "w": 844,
+   "h": 390,
+   "title": "Scoreboard v4 \u00b7 decluttered panel: quit + settings (interactive)",
+   "is_interactive": true
+  },
+  "SettingsPop.dc.html": {
+   "x": 3522,
+   "y": 4770,
+   "w": 844,
+   "h": 390,
+   "title": "In-game settings \u00b7 home menu style (interactive)",
+   "is_interactive": true
+  },
+  "AnnouncerPop.dc.html": {
+   "x": 3522,
+   "y": 5240,
+   "w": 844,
+   "h": 390,
+   "title": "Announcer voice picker (interactive)",
+   "is_interactive": true
+  }
+ },
+ "createdOnFiles": {
+  "at": "2026-12-11T22:16:09Z",
+  "v": 1
+ },
+ "designSystems": [],
+ "launch": {
+  "view": "canvas"
+ },
+ "notes": {
+  "t1": {
+   "kind": "title1",
+   "maxW": 1836,
+   "text": "Padel Umpire V3: scoreboard and themes",
+   "w": 240,
+   "x": 0,
+   "y": -300
+  },
+  "t2": {
+   "kind": "title1",
+   "maxW": 1100,
+   "text": "Players, profiles and games",
+   "w": 240,
+   "x": 0,
+   "y": 800
+  },
+  "t3": {
+   "kind": "title1",
+   "maxW": 1836,
+   "text": "V2: competitive look, serve tracking",
+   "w": 240,
+   "x": 1916,
+   "y": -300
+  },
+  "t4": {
+   "kind": "title1",
+   "maxW": 1314,
+   "text": "V3: esports style",
+   "w": 240,
+   "x": 3832,
+   "y": -300
+  },
+  "t5": {
+   "kind": "title1",
+   "maxW": 1152,
+   "text": "Character style options",
+   "w": 240,
+   "x": 1916,
+   "y": 820
+  },
+  "t6": {
+   "kind": "title1",
+   "maxW": 1784,
+   "text": "Final direction: esports + flat characters",
+   "w": 240,
+   "x": 0,
+   "y": 2000
+  },
+  "t7": {
+   "kind": "title1",
+   "maxW": 3616,
+   "text": "Opening flow: intro, home, add players, VS",
+   "w": 240,
+   "x": 0,
+   "y": 3200
+  },
+  "t8": {
+   "kind": "title1",
+   "maxW": 4366,
+   "text": "PadelPop: studio intro, clash VS, controls",
+   "w": 240,
+   "x": 0,
+   "y": 4000
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Themes.dc.html",
+  "Profile.dc.html",
+  "Games.dc.html",
+  "Avatar.dc.html",
+  "Slot.dc.html",
+  "ScoreboardPro.dc.html",
+  "ThemesPro.dc.html",
+  "Versus.dc.html",
+  "ProfileEsports.dc.html",
+  "CharactersFlat.dc.html",
+  "AvatarFlat.dc.html",
+  "VersusFinal.dc.html",
+  "ProfileFinal.dc.html",
+  "GamesFinal.dc.html",
+  "Intro.dc.html",
+  "Home.dc.html",
+  "AddPlayers.dc.html",
+  "VsIntro.dc.html",
+  "IntroPop.dc.html",
+  "HomePop.dc.html",
+  "VsClash.dc.html",
+  "Controls.dc.html",
+  "Artboard-bqov.dc.html",
+  "ScorePop.dc.html",
+  "SettingsPop.dc.html",
+  "AnnouncerPop.dc.html"
+ ],
+ "pages": [
+  {
+   "id": "page-1",
+   "name": "Page 1"
+  },
+  {
+   "id": "page-weiiix",
+   "name": "Page 2"
+  }
+ ],
+ "title": "Padel Umpire V3 themes"
+}

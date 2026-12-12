@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Scoreboard final</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,600;0,700;0,800;1,700;1,800;1,900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#7DB8FF}a:hover{color:#FFFFFF}
+@keyframes pop1{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}@keyframes pop2{0%{transform:scale(1)}35%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes band{0%,100%{opacity:.75}50%{opacity:1}}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.3)}}
+.pop1{animation:pop1 .4s cubic-bezier(.3,1.6,.5,1)}.pop2{animation:pop2 .4s cubic-bezier(.3,1.6,.5,1)}
+.band{animation:band 4s ease-in-out infinite}.pulse{animation:pulse 1.3s ease-in-out infinite}
+.pad{transition:transform .12s,filter .12s}.pad:active{transform:scale(.985);filter:brightness(1.25)}
+.it{font-family:Rubik,system-ui,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.5px}
+.dock{transition:transform .35s cubic-bezier(.2,.9,.3,1.15)}
+button:focus-visible{outline:3px solid #FFFFFF;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.pop1,.pop2,.band,.pulse{animation:none}.dock,.pad{transition:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 844px; height: 390px; overflow: hidden; background: #0B0A16; color: #FFFFFF; font-family: Rubik, system-ui, sans-serif">
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: linear-gradient(112deg, #1F6BFF 0%, #4B35F0 30%, #6A2BEF 44%, #1A0E2E 52%, #5A0F1E 68%, #C3142C 100%)"></div>
+  <div aria-hidden="true" class="band" style="position: absolute; left: 300px; top: -60px; width: 120px; height: 560px; transform: rotate(22deg); pointer-events: none; background: linear-gradient(90deg, transparent, #9B6BFF66, transparent)"></div>
+
+  <div aria-hidden="true" style="position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 440px; height: 70px; background: #0B0A16; clip-path: polygon(0 0, 100% 0, 92% 100%, 8% 100%); pointer-events: none"></div>
+  <div style="position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 400px; height: 66px; display: flex; align-items: center; justify-content: space-between; pointer-events: none">
+    <div style="display: flex; gap: 16px; padding-left: 26px">
+      <span style="display: flex; flex-direction: column; align-items: center"><span class="it" style="font-size: 11px; color: #8E8AA8">SET</span><span class="it" style="font-size: 26px; line-height: 1">{{setNo}}</span></span>
+      <span style="display: flex; flex-direction: column; align-items: center"><span class="it" style="font-size: 11px; color: #8E8AA8">GAME</span><span class="it" style="font-size: 26px; line-height: 1">{{gameNo}}</span></span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span style="display: flex; flex-direction: column; align-items: center; gap: 2px"><span class="it" style="font-size: 44px; line-height: .9; text-shadow: 0 0 14px #7B5CFF, 0 0 3px #7B5CFF">{{gA}}</span><span style="width: 44px; height: 3px; border-radius: 2px; background: #2F8BFF"></span></span>
+      <span class="it" style="font-size: 13px; color: #8E8AA8">GAMES</span>
+      <span style="display: flex; flex-direction: column; align-items: center; gap: 2px"><span class="it" style="font-size: 44px; line-height: .9; text-shadow: 0 0 14px #7B5CFF, 0 0 3px #7B5CFF">{{gB}}</span><span style="width: 44px; height: 3px; border-radius: 2px; background: #FF3550"></span></span>
+    </div>
+    <div style="display: flex; flex-direction: column; align-items: center; padding-right: 26px"><span class="it" style="font-size: 11px; color: #8E8AA8">RULE</span><span class="it" style="font-size: 17px; line-height: 1.3">{{rule}}</span></div>
+  </div>
+
+  <div style="position: absolute; left: 20px; top: 8px; display: flex; flex-direction: column; pointer-events: none">
+    <span class="it" style="font-size: 15px; color: #A9B4FF; opacity: .8">SETS</span>
+    <span class="it" style="font-size: 44px; line-height: .9; color: #35A0FF; text-shadow: 0 0 12px #1F6BFF">{{sA}}</span>
+  </div>
+  <div style="position: absolute; right: 20px; top: 8px; display: flex; flex-direction: column; align-items: flex-end; pointer-events: none">
+    <span class="it" style="font-size: 15px; color: #FFB3BD; opacity: .8">SETS</span>
+    <span class="it" style="font-size: 44px; line-height: .9; color: #FF3550; text-shadow: 0 0 12px #C3142C">{{sB}}</span>
+  </div>
+
+  <button type="button" class="pad" aria-label="Point Team A" onClick="{{pointA}}" disabled="{{clicker}}" style="position: absolute; left: 16px; top: 78px; width: 396px; height: 214px; border-radius: 18px; background: #0B0A16C7; border: {{A.border}}; box-shadow: {{A.shadow}}; opacity: {{padOpacity}}; padding: 0; cursor: pointer; color: #FFFFFF; overflow: hidden">
+    <span style="position: absolute; top: 10px; left: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: {{A.tagBg}}; color: {{A.tagInk}}" class="it">
+      <sc-if value="{{A.serving}}" hint-placeholder-val="{{ true }}"><span class="pulse" style="width: 9px; height: 9px; border-radius: 50%; background: #D7FF3D"></span></sc-if><span style="font-size: 13px">{{A.tag}}</span></span>
+    <span style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: 14px">
+      <span class="it {{popA}}" style="display: inline-block; font-size: 200px; line-height: .8; letter-spacing: -6px; text-shadow: 0 0 22px #2F8BFF, 0 0 4px #2F8BFF">{{labelA}}</span>
+    </span>
+  </button>
+
+  <button type="button" class="pad" aria-label="Point Team B" onClick="{{pointB}}" disabled="{{clicker}}" style="position: absolute; right: 16px; top: 78px; width: 396px; height: 214px; border-radius: 18px; background: #0B0A16C7; border: {{B.border}}; box-shadow: {{B.shadow}}; opacity: {{padOpacity}}; padding: 0; cursor: pointer; color: #FFFFFF; overflow: hidden">
+    <span style="position: absolute; top: 10px; right: 12px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: {{B.tagBg}}; color: {{B.tagInk}}" class="it">
+      <sc-if value="{{B.serving}}" hint-placeholder-val="{{ false }}"><span class="pulse" style="width: 9px; height: 9px; border-radius: 50%; background: #D7FF3D"></span></sc-if><span style="font-size: 13px">{{B.tag}}</span></span>
+    <span style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding-top: 14px">
+      <span class="it {{popB}}" style="display: inline-block; font-size: 200px; line-height: .8; letter-spacing: -6px; text-shadow: 0 0 22px #FF3550, 0 0 4px #FF3550">{{labelB}}</span>
+    </span>
+  </button>
+
+  <div style="position: absolute; left: 0; bottom: 0; width: 400px; height: 96px; pointer-events: none">
+    <div style="position: absolute; left: 6px; bottom: 6px; display: flex; align-items: flex-end">
+      <div style="opacity: {{av.a0op}}"><dc-import name="AvatarFlat" size="{{av.a0}}" skin="#F4C7A5" hair="#5A3A2A" shirt="#35A0FF" hairstyle="bun" ring="{{av.a0ring}}" bg="#1A2A7A" hint-size="70px,70px"></dc-import></div>
+      <div style="margin-left: -12px; opacity: {{av.a1op}}"><dc-import name="AvatarFlat" size="{{av.a1}}" skin="#CF9670" hair="#2F2445" shirt="#35A0FF" hairstyle="short" ring="{{av.a1ring}}" bg="#1A2A7A" hint-size="50px,50px"></dc-import></div>
+    </div>
+    <span class="it" style="position: absolute; left: 136px; bottom: 50px; font-size: 30px; text-shadow: 0 0 12px #2F8BFF">LILY · KIM</span>
+    <span class="it" style="position: absolute; left: 126px; bottom: 10px; height: 36px; min-width: 210px; padding: 0 22px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 12px; transform: skewX(-12deg); background: {{A.pillBg}}; color: {{A.pillInk}}; box-shadow: inset 0 -4px 0 {{A.pillShade}}, 0 0 0 2px #FFFFFF22; font-size: 19px">{{A.pill}}</span>
+  </div>
+  <div style="position: absolute; right: 0; bottom: 0; width: 400px; height: 96px; pointer-events: none">
+    <div style="position: absolute; right: 6px; bottom: 6px; display: flex; align-items: flex-end; flex-direction: row-reverse">
+      <div style="opacity: {{av.b0op}}"><dc-import name="AvatarFlat" size="{{av.b0}}" skin="#8E5E40" hair="#2F2445" shirt="#FF3550" hairstyle="curly" ring="{{av.b0ring}}" bg="#6A1022" hint-size="70px,70px"></dc-import></div>
+      <div style="margin-right: -12px; opacity: {{av.b1op}}"><dc-import name="AvatarFlat" size="{{av.b1}}" skin="#F8DCC6" hair="#D98545" shirt="#FF3550" hairstyle="cap" ring="{{av.b1ring}}" bg="#6A1022" hint-size="50px,50px"></dc-import></div>
+    </div>
+    <span class="it" style="position: absolute; right: 136px; bottom: 50px; font-size: 30px; text-shadow: 0 0 12px #FF3550">DANI · ANA</span>
+    <span class="it" style="position: absolute; right: 126px; bottom: 10px; height: 36px; min-width: 210px; padding: 0 22px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: 12px; transform: skewX(-12deg); background: {{B.pillBg}}; color: {{B.pillInk}}; box-shadow: inset 0 -4px 0 {{B.pillShade}}, 0 0 0 2px #FFFFFF22; font-size: 19px">{{B.pill}}</span>
+  </div>
+
+  <div style="position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); width: 84px; height: 84px; pointer-events: none">
+    <svg aria-hidden="true" width="84" height="84" viewBox="0 0 84 84" style="position: absolute; inset: 0">
+      <sc-for list="{{ticks}}" as="tk" hint-placeholder-count="24">
+        <line x1="42" y1="5" x2="42" y2="{{tk.len}}" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity="{{tk.op}}" transform="rotate({{tk.a}} 42 42)"></line>
+      </sc-for>
+    </svg>
+    <span style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center">
+      <span class="it" style="font-size: 30px; line-height: 1; color: #E9E3FF; text-shadow: 0 0 10px #7B5CFF">{{dialNum}}</span>
+      <span class="it" style="font-size: 9px; color: #B9B2DA">{{dialLabel}}</span>
+    </span>
+  </div>
+
+  <sc-if value="{{clicker}}" hint-placeholder-val="{{ false }}">
+    <div class="it" style="position: absolute; left: 50%; top: 76px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 12px; border-radius: 10px; background: #0B0A16; font-size: 12px; white-space: nowrap">
+      <span>CLICKER · 1 LEFT · 2 RIGHT · 3 UNDO</span>
+      <button type="button" onClick="{{press}}" class="it" style="height: 30px; padding: 0 12px; border-radius: 8px; border: none; background: #7BE33D; color: #0E2A05; font-size: 12px; cursor: pointer">PRESS</button>
+      <span style="min-width: 54px; color: #B9B2DA">{{clickMsg}}</span>
+    </div>
+  </sc-if>
+
+  <div class="dock" style="position: absolute; left: 50%; bottom: 14px; transform: {{dockTransform}}; display: flex; flex-direction: column; align-items: center; gap: 6px">
+    <button type="button" aria-label="Hide controls (swipe down)" onPointerDown="{{gripDown}}" onPointerUp="{{gripUp}}" onClick="{{hideDock}}" style="width: 64px; height: 14px; border: none; background: transparent; padding: 4px 0; cursor: grab; display: flex; justify-content: center">
+      <span style="width: 44px; height: 5px; border-radius: 3px; background: #B9B2DA"></span>
+    </button>
+    <div style="display: flex; gap: 8px; padding: 8px; border-radius: 999px; background: #0B0A16; border: 1px solid #3A2F66">
+      <button type="button" class="it" onClick="{{askQuit}}" style="height: 48px; padding: 0 22px; border-radius: 999px; border: none; background: #FF3550; color: #FFFFFF; font-size: 16px; cursor: pointer">QUIT GAME</button>
+      <a href="SettingsPop.dc.html" class="it" style="height: 48px; padding: 0 22px; border-radius: 999px; background: #241C45; color: #FFFFFF; font-size: 16px; display: flex; align-items: center; gap: 8px; text-decoration: none">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg>SETTINGS</a>
+      <button type="button" aria-label="Hide panel" onClick="{{hideDock}}" style="width: 48px; height: 48px; border-radius: 50%; border: none; background: #241C45; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></svg></button>
+    </div>
+  </div>
+  </div>
+
+  <sc-if value="{{dockHidden}}" hint-placeholder-val="{{ true }}">
+    <button type="button" aria-label="Show controls (swipe up from the bottom edge)" onPointerDown="{{edgeDown}}" onPointerUp="{{edgeUp}}" onClick="{{edgeClick}}" style="position: absolute; left: 50%; transform: translateX(-50%); width: 110px; bottom: 0; height: 18px; border: none; background: transparent; cursor: ns-resize; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 4px">
+      <span style="width: 60px; height: 4px; border-radius: 2px; background: #B9B2DA"></span>
+    </button>
+  </sc-if>
+  <sc-if value="{{quitOpen}}" hint-placeholder-val="{{ false }}">
+    <div role="dialog" aria-modal="true" aria-label="Quit game?" style="position: absolute; inset: 0; background: #0B0A16CC; display: flex; align-items: center; justify-content: center">
+      <div style="width: 380px; padding: 22px 24px; border-radius: 20px; background: #17142A; border: 2px solid #FF3550; box-shadow: 0 0 30px #FF355055; display: flex; flex-direction: column; gap: 8px">
+        <span class="it" style="font-size: 30px; line-height: 1">QUIT GAME?</span>
+        <span style="font: 500 14px/1.4 Rubik, system-ui, sans-serif; color: #B9B2DA">Are you sure? The match stops at {{quitScore}} and is saved to Your matches as unfinished.</span>
+        <div style="display: flex; gap: 10px; margin-top: 8px">
+          <button type="button" class="it" onClick="{{cancelQuit}}" style="flex: 1; height: 48px; border-radius: 999px; border: none; background: #7BE33D; color: #0E2A05; font-size: 16px; cursor: pointer">KEEP PLAYING</button>
+          <a href="HomePop.dc.html" class="it" style="flex: 1; height: 48px; border-radius: 999px; border: 2px solid #FF3550; color: #FFFFFF; font-size: 16px; display: flex; align-items: center; justify-content: center; text-decoration: none">YES, QUIT</a>
+        </div>
+      </div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { pA: 2, pB: 1, gA: 4, gB: 3, sA: 1, sB: 0, gp: 7, firstA: true, hist: [], dock: true, quit: false, clicker: false, voice: true, popA: '', popB: '', call: '', clickMsg: '' };
+  }
+  labels(pA, pB, tb) {
+    if (tb) return [String(pA), String(pB)];
+    if (pA >= 3 && pB >= 3) { if (pA === pB) return ['40', '40']; return pA > pB ? ['AD', '40'] : ['40', 'AD']; }
+    var m = ['0', '15', '30', '40'];
+    return [m[pA], m[pB]];
+  }
+  callFor(pA, pB, tb) {
+    if (tb) return pA + ', ' + pB + '.';
+    if (pA >= 3 && pB >= 3) { if (pA === pB) return 'Deuce.'; return 'Advantage, ' + (pA > pB ? 'Team A' : 'Team B') + '.'; }
+    var w = ['Love', 'Fifteen', 'Thirty', 'Forty'];
+    if (pA === pB) return w[pA] + ' all.';
+    return w[pA] + ', ' + w[pB].toLowerCase() + '.';
+  }
+  serveInfo(s) {
+    var tb = s.gA === 6 && s.gB === 6;
+    var baseA = (s.gp % 2 === 0) === s.firstA;
+    var serverA = baseA, idx = Math.floor(s.gp / 2) % 2;
+    if (tb) {
+      var n = s.pA + s.pB, sw = n === 0 ? 0 : Math.floor((n + 1) / 2);
+      serverA = (sw % 2 === 0) ? baseA : !baseA;
+      idx = (Math.floor((sw + (baseA === serverA ? 0 : 1)) / 2) + Math.floor(s.gp / 2)) % 2;
+    }
+    return { serverA: serverA, idx: idx, right: (s.pA + s.pB) % 2 === 0, tb: tb };
+  }
+  speak(text) {
+    if (!this.state.voice) return;
+    try { var ss = window.speechSynthesis; if (!ss) return; ss.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = 'en-GB'; ss.speak(u); } catch (e) {}
+  }
+  snap(s) { return { pA: s.pA, pB: s.pB, gA: s.gA, gB: s.gB, sA: s.sA, sB: s.sB, gp: s.gp, firstA: s.firstA }; }
+  point(team) {
+    var s = this.state;
+    var hist = s.hist.concat([this.snap(s)]);
+    var pA = s.pA, pB = s.pB, gA = s.gA, gB = s.gB, sA = s.sA, sB = s.sB, gp = s.gp;
+    var tb = gA === 6 && gB === 6;
+    if (team === 'A') pA++; else pB++;
+    var mine = team === 'A' ? pA : pB, theirs = team === 'A' ? pB : pA;
+    var name = team === 'A' ? 'Team A' : 'Team B';
+    var call;
+    if (mine >= (tb ? 7 : 4) && mine - theirs >= 2) {
+      if (team === 'A') gA++; else gB++;
+      pA = 0; pB = 0; gp++;
+      var gw = team === 'A' ? gA : gB, gl = team === 'A' ? gB : gA;
+      if ((gw >= 6 && gw - gl >= 2) || gw === 7) { if (team === 'A') sA++; else sB++; gA = 0; gB = 0; call = 'Game and set, ' + name + '.'; }
+      else call = 'Game, ' + name + '.';
+      call += ' ' + (((gp % 2 === 0) === s.firstA) ? 'Team A' : 'Team B') + ' to serve.';
+    } else call = this.callFor(pA, pB, tb);
+    var next = { pA: pA, pB: pB, gA: gA, gB: gB, sA: sA, sB: sB, gp: gp, hist: hist, call: call };
+    if (team === 'A') next.popA = s.popA === 'pop1' ? 'pop2' : 'pop1'; else next.popB = s.popB === 'pop1' ? 'pop2' : 'pop1';
+    this.setState(next);
+    this.speak(call);
+  }
+  undo() {
+    var s = this.state; if (!s.hist.length) return;
+    var last = s.hist[s.hist.length - 1];
+    this.setState(Object.assign({}, last, { hist: s.hist.slice(0, -1) }));
+    this.speak('Correction. ' + this.callFor(last.pA, last.pB, last.gA === 6 && last.gB === 6));
+  }
+  press() {
+    var self = this;
+    this.clicks = (this.clicks || 0) + 1;
+    clearTimeout(this.clickTimer);
+    this.setState({ clickMsg: this.clicks + '…' });
+    this.clickTimer = setTimeout(function () {
+      var n = self.clicks; self.clicks = 0;
+      if (n === 1) { self.point('A'); self.setState({ clickMsg: '1 · LEFT' }); }
+      else if (n === 2) { self.point('B'); self.setState({ clickMsg: '2 · RIGHT' }); }
+      else { self.undo(); self.setState({ clickMsg: n + ' · UNDO' }); }
+    }, 450);
+  }
+  componentWillUnmount() { clearTimeout(this.clickTimer); }
+  side(serving, right, color, names, idx) {
+    var sideWord = right ? 'RIGHT' : 'LEFT';
+    return {
+      serving: serving,
+      border: serving ? '4px solid ' + color : '2px solid ' + color + '80',
+      shadow: serving ? '0 0 0 4px ' + color + '40, 0 0 28px ' + color + '66' : 'none',
+      tagBg: serving ? color : '#0B0A16', tagInk: '#FFFFFF',
+      tag: serving ? 'SERVING · ' + names[idx].toUpperCase() : 'RECEIVING',
+      pill: (serving ? 'SERVE ' : 'RETURN ') + sideWord,
+      pillBg: serving ? '#7BE33D' : '#2A2250', pillInk: serving ? '#0E2A05' : '#E9E3FF', pillShade: serving ? '#4FA81F' : '#191433'
+    };
+  }
+  renderVals() {
+    var s = this.state, self = this;
+    var si = this.serveInfo(s);
+    var lab = this.labels(s.pA, s.pB, si.tb);
+    var namesA = ['Lily', 'Kim'], namesB = ['Dani', 'Ana'];
+    function avs(team, i) { var on = (team === 'A') === si.serverA && si.idx === i; return { size: on ? 70 : 50, ring: on ? '#D7FF3D' : '#FFFFFF33', op: on ? 1 : 0.7 }; }
+    var a0 = avs('A', 0), a1 = avs('A', 1), b0 = avs('B', 0), b1 = avs('B', 1);
+    var deuce = !si.tb && s.pA >= 3 && s.pB >= 3 && s.pA === s.pB;
+    var ticks = [];
+    var played = si.tb ? s.pA + s.pB : s.gA + s.gB;
+    for (var i = 0; i < 24; i++) ticks.push({ a: i * 15, len: i % 6 === 0 ? 15 : 11, op: i < (played * 2) % 25 ? 1 : 0.28 });
+    return {
+      A: this.side(si.serverA, si.right, '#2F8BFF', namesA, si.idx),
+      B: this.side(!si.serverA, si.right, '#FF3550', namesB, si.idx),
+      av: { a0: a0.size, a0ring: a0.ring, a0op: a0.op, a1: a1.size, a1ring: a1.ring, a1op: a1.op, b0: b0.size, b0ring: b0.ring, b0op: b0.op, b1: b1.size, b1ring: b1.ring, b1op: b1.op },
+      labelA: lab[0], labelB: lab[1], gA: s.gA, gB: s.gB, sA: s.sA, sB: s.sB,
+      setNo: s.sA + s.sB + 1, gameNo: s.gA + s.gB + 1, rule: 'ADVANTAGE',
+      ticks: ticks, dialNum: si.tb ? 'TB' : (deuce ? 'D' : String(s.gA + s.gB + 1)), dialLabel: si.tb ? 'TIEBREAK' : (deuce ? 'DEUCE' : 'GAME'),
+      popA: s.popA, popB: s.popB,
+      clicker: s.clicker, clickMsg: s.clickMsg, padOpacity: s.clicker ? 0.5 : 1,
+      clickerBg: s.clicker ? '#7BE33D' : '#241C45', clickerInk: s.clicker ? '#0E2A05' : '#FFFFFF',
+      voiceLabel: s.voice ? 'VOICE ON' : 'VOICE OFF',
+      dockHidden: !s.dock,
+      dockTransform: s.dock ? 'translateX(-50%)' : 'translate(-50%, 150%)',
+      pointA: function () { self.point('A'); }, pointB: function () { self.point('B'); },
+      undo: function () { self.undo(); },
+      readScore: function () { self.speak(self.callFor(s.pA, s.pB, si.tb) + ' Games, ' + s.gA + ' ' + s.gB + '. ' + (si.serverA ? namesA[si.idx] : namesB[si.idx]) + ' serves from the ' + (si.right ? 'right.' : 'left.')); },
+      switchServer: function () { self.setState({ firstA: !s.firstA }); },
+      toggleVoice: function () { self.setState({ voice: !s.voice }); },
+      toggleClicker: function () { self.setState({ clicker: !s.clicker, clickMsg: '' }); },
+      press: function () { self.press(); },
+      hideDock: function () { self.setState({ dock: false }); },
+      quitOpen: s.quit,
+      quitScore: s.gA + '-' + s.gB + ' in set ' + (s.sA + s.sB + 1),
+      askQuit: function () { self.setState({ quit: true }); },
+      cancelQuit: function () { self.setState({ quit: false }); },
+      gripDown: function (e) { self.gy = e.clientY; },
+      gripUp: function (e) { if (self.gy != null && e.clientY - self.gy > 16) self.setState({ dock: false }); self.gy = null; },
+      edgeDown: function (e) { self.ey = e.clientY; },
+      edgeUp: function (e) { if (self.ey != null && self.ey - e.clientY > 16) self.setState({ dock: true }); self.ey = null; },
+      edgeClick: function (e) { if (e && e.detail === 0) self.setState({ dock: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

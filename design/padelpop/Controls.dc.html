@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controls settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,500;0,700;0,800;1,800;1,900&amp;display=swap">
+<style>
+body{margin:0}
+.it{font-family:Rubik,system-ui,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.3px}
+.card{position:relative;border-radius:14px;background:#17142A;border:1px solid #2C2750;padding:12px 14px}
+.row{display:flex;align-items:center;gap:8px}
+.chip{display:inline-flex;align-items:center;height:28px;padding:0 10px;border-radius:999px;border:1px solid #3A3466;background:transparent;color:#B9B2DA;font:700 12px Rubik,system-ui,sans-serif;cursor:pointer}
+.chip.on{background:#7BE33D;border-color:#7BE33D;color:#0B0A16}
+.key{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:6px;background:#2C2750;color:#FFFFFF;font:800 12px Rubik,system-ui,sans-serif}
+.say{display:inline-block;margin:2px 4px 2px 0;padding:3px 8px;border-radius:6px;background:#0B0A16;color:#E9E3FF;font:500 12px Rubik,system-ui,sans-serif}
+.toggle{position:relative;width:46px;height:26px;border-radius:999px;border:none;background:#3A3466;cursor:pointer;flex-shrink:0}
+.toggle span{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#FFFFFF;transition:left .15s}
+.toggle.on{background:#7BE33D}.toggle.on span{left:23px}
+.muted{color:#9C95C4;font:500 12px/1.4 Rubik,system-ui,sans-serif}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: linear-gradient(170deg, #1B1240 0%, #0B0A16 40%); color: #FFFFFF; font-family: Rubik, system-ui, sans-serif">
+  <div class="row" style="padding: 18px 18px 6px">
+    <a href="HomePop.dc.html" aria-label="Back to home" style="display: inline-flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 10px; background: #2C2750; color: #FFFFFF; text-decoration: none; font-weight: 800">‹</a>
+    <span class="it" style="font-size: 26px">CONTROLS</span>
+    <span style="flex: 1"></span>
+  </div>
+  <p class="muted" style="margin: 0 18px 10px">Turn on any mix. They all work at the same time.</p>
+
+  <div style="display: flex; flex-direction: column; gap: 10px; padding: 0 14px">
+    <div class="card">
+      <div class="row">
+        <span class="it" style="font-size: 17px; flex: 1">CLICKER</span>
+        <button type="button" aria-label="Clicker" aria-pressed="{{clicker}}" class="toggle {{clickerCls}}" onClick="{{toggleClicker}}"><span></span></button>
+      </div>
+      <sc-if value="{{clicker}}" hint-placeholder-val="{{ true }}">
+        <div class="row" style="margin-top: 8px; gap: 14px; flex-wrap: wrap">
+          <span class="row"><span class="key">1×</span><span class="muted" style="color: #8FBCFF">Blue point</span></span>
+          <span class="row"><span class="key">2×</span><span class="muted" style="color: #FF8A9A">Red point</span></span>
+          <span class="row"><span class="key">3×</span><span class="muted">Undo</span></span>
+          <span class="row"><span class="key">Hold</span><span class="muted">Read score</span></span>
+        </div>
+        <p class="muted" style="margin: 6px 0 0">Any Bluetooth clicker or media remote. Clicks within 0.4 s count as one press.</p>
+      </sc-if>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span class="it" style="font-size: 17px; flex: 1">TAP SCREEN</span>
+        <button type="button" aria-label="Tap screen" aria-pressed="{{tap}}" class="toggle {{tapCls}}" onClick="{{toggleTap}}"><span></span></button>
+      </div>
+      <sc-if value="{{tap}}" hint-placeholder-val="{{ true }}">
+        <div class="row" style="margin-top: 8px; height: 54px; border-radius: 10px; overflow: hidden">
+          <div style="flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; background: #2F8BFF33; border: 1px dashed #2F8BFF" class="it">TAP · BLUE</div>
+          <div style="flex: 1; height: 100%; display: flex; align-items: center; justify-content: center; background: #FF355033; border: 1px dashed #FF3550" class="it">TAP · RED</div>
+        </div>
+        <div class="row" style="margin-top: 8px; flex-wrap: wrap; gap: 6px">
+          <span class="muted" style="margin-right: 2px">Undo with</span>
+          <button type="button" class="chip {{undoDouble}}" onClick="{{setUndoDouble}}">Double tap</button>
+          <button type="button" class="chip {{undoLong}}" onClick="{{setUndoLong}}">Long press</button>
+          <button type="button" class="chip {{undoTwo}}" onClick="{{setUndoTwo}}">Two fingers</button>
+        </div>
+        <p class="muted" style="margin: 6px 0 0">{{undoNote}}</p>
+      </sc-if>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <span class="it" style="font-size: 17px; flex: 1">VOICE</span>
+        <button type="button" aria-label="Voice control" aria-pressed="{{voice}}" class="toggle {{voiceCls}}" onClick="{{toggleVoice}}"><span></span></button>
+      </div>
+      <sc-if value="{{voice}}" hint-placeholder-val="{{ true }}">
+        <div class="row" style="margin-top: 8px; gap: 6px">
+          <button type="button" class="chip {{enCls}}" onClick="{{setEn}}">English</button>
+          <button type="button" class="chip {{esCls}}" onClick="{{setEs}}">Español</button>
+        </div>
+        <div style="margin-top: 8px">
+          <div class="muted" style="color: #FFFFFF; font-weight: 700">Give a point</div>
+          <sc-for list="{{pointCmds}}" as="c" hint-placeholder-list="{{ [{t:'Score A'},{t:'Score B'}] }}"><span class="say">“{{c.t}}”</span></sc-for>
+          <div class="muted" style="color: #FFFFFF; font-weight: 700; margin-top: 6px">Or say the score</div>
+          <sc-for list="{{scoreCmds}}" as="c" hint-placeholder-list="{{ [{t:'Fifteen, love'}] }}"><span class="say">“{{c.t}}”</span></sc-for>
+          <div class="muted" style="color: #FFFFFF; font-weight: 700; margin-top: 6px">Fix it</div>
+          <sc-for list="{{fixCmds}}" as="c" hint-placeholder-list="{{ [{t:'Undo'}] }}"><span class="say">“{{c.t}}”</span></sc-for>
+        </div>
+        <div style="margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #FF355022; border-left: 3px solid #FF3550">
+          <div class="muted" style="color: #FFFFFF">{{checkLine}}</div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div class="card">
+      <span class="it" style="font-size: 17px">ANNOUNCER</span>
+      <div class="row" style="margin-top: 8px; flex-wrap: wrap; gap: 6px">
+        <sc-for list="{{voices}}" as="v" hint-placeholder-list="{{ [{name:'Arena', cls:'on', pick:null}] }}"><button type="button" class="chip {{v.cls}}" onClick="{{v.pick}}">{{v.name}}</button></sc-for>
+      </div>
+      <p class="muted" style="margin: 6px 0 0">{{voiceNote}}</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { clicker: true, tap: true, voice: true, undo: 'double', lang: 'en', voiceName: 'Arena' };
+  }
+  renderVals() {
+    var s = this.state, self = this;
+    var set = function (k, v) { return function () { var o = {}; o[k] = v; self.setState(o); }; };
+    var flip = function (k) { return function () { var o = {}; o[k] = !self.state[k]; self.setState(o); }; };
+    var en = s.lang === 'en';
+    var notes = {
+      double: 'Taps wait 0.3 s to check for a second tap, so points land a beat later.',
+      long: 'Hold anywhere for half a second. Points land instantly.',
+      two: 'Tap with two fingers anywhere. Points land instantly.'
+    };
+    var voiceNotes = {
+      Arena: 'Hype announcer. Short calls plus one big line on streaks, breaks and match point.',
+      George: 'Calm English umpire, short calls.',
+      Emma: 'Calm English umpire, short calls.',
+      'Álex': 'Árbitro en español, frases cortas.',
+      Dora: 'Árbitra en español, frases cortas.',
+      'My voice': 'Record your own clips once, the app plays them back.'
+    };
+    var names = ['Arena', 'George', 'Emma', 'Álex', 'Dora', 'My voice'];
+    return {
+      clicker: s.clicker, tap: s.tap, voice: s.voice,
+      clickerCls: s.clicker ? 'on' : '', tapCls: s.tap ? 'on' : '', voiceCls: s.voice ? 'on' : '',
+      toggleClicker: flip('clicker'), toggleTap: flip('tap'), toggleVoice: flip('voice'),
+      undoDouble: s.undo === 'double' ? 'on' : '', undoLong: s.undo === 'long' ? 'on' : '', undoTwo: s.undo === 'two' ? 'on' : '',
+      setUndoDouble: set('undo', 'double'), setUndoLong: set('undo', 'long'), setUndoTwo: set('undo', 'two'),
+      undoNote: notes[s.undo],
+      enCls: en ? 'on' : '', esCls: en ? '' : 'on', setEn: set('lang', 'en'), setEs: set('lang', 'es'),
+      pointCmds: (en ? ['Score A', 'Score B', 'Point blue', 'Point red'] : ['Punto A', 'Punto B', 'Punto azul', 'Punto rojo']).map(function (t) { return { t: t }; }),
+      scoreCmds: (en ? ['Fifteen, love', 'Thirty all', 'Forty, fifteen', 'Deuce', 'Advantage A', 'Game blue'] : ['Quince, cero', 'Treinta iguales', 'Cuarenta, quince', 'Iguales', 'Ventaja A', 'Juego azul']).map(function (t) { return { t: t }; }),
+      fixCmds: (en ? ['Undo', 'What’s the score?'] : ['Deshacer', '¿Cómo vamos?']).map(function (t) { return { t: t }; }),
+      checkLine: en
+        ? 'Checked every time: at 15-0, saying “Thirty, love” gives the point to Blue. Saying “Forty, thirty” is two points away, so the app replies “That doesn’t match the score” and changes nothing.'
+        : 'Siempre se comprueba: con 15-0, decir “Treinta, cero” da el punto a azul. “Cuarenta, treinta” queda a dos puntos, así que responde “No cuadra con el marcador” y no cambia nada.',
+      voices: names.map(function (n) { return { name: n, cls: s.voiceName === n ? 'on' : '', pick: set('voiceName', n) }; }),
+      voiceNote: voiceNotes[s.voiceName]
+    };
+  }
+}
+</script>
+</body>
+</html>

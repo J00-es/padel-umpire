@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PadelPop Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,700;0,800;1,800;1,900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FFFFFF}
+.it{font-family:Rubik,system-ui,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.4px}
+.btn{transition:transform .12s,filter .12s}.btn:hover{filter:brightness(1.12)}.btn:active{transform:scale(.98)}
+a:focus-visible{outline:3px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="position: relative; width: 844px; height: 390px; overflow: hidden; background: #0B0A16; color: #FFFFFF; font-family: Rubik, system-ui, sans-serif">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(112deg, #1F6BFF 0%, #4B35F0 30%, #6A2BEF 44%, #1A0E2E 52%, #5A0F1E 68%, #C3142C 100%)"></div>
+  <div aria-hidden="true" style="position: absolute; left: 380px; top: -120px; width: 100px; height: 640px; transform: rotate(24deg); background: linear-gradient(90deg, transparent, #9B6BFF55, transparent)"></div>
+
+  <div style="position: absolute; left: 28px; top: 22px; width: 430px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 10px">
+      <h1 style="margin: 0; line-height: 0"><img src="assets/padelpop-logo.png" alt="PadelPop" style="width: 300px; height: auto"></h1>
+      <span class="it" style="padding: 2px 8px; border-radius: 6px; background: #0B0A16; font-size: 12px; color: #B9B2DA">V3</span>
+    </div>
+    <a href="AddPlayers.dc.html" class="btn it" style="display: flex; align-items: center; justify-content: space-between; height: 74px; padding: 0 26px; clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%); background: #7BE33D; color: #0E2A05; box-shadow: inset 0 -6px 0 #4FA81F">
+      <span style="display: flex; flex-direction: column"><span style="font-size: 30px; line-height: 1">PLAY MATCH</span><span style="font-size: 13px; color: #2E5A12">Add players, then go</span></span>
+      <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="#0E2A05"><path d="M7 4.5v15l13-7.5z"></path></svg>
+    </a>
+    <a href="VsClash.dc.html" class="btn it" style="display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 22px; clip-path: polygon(13px 0, 100% 0, calc(100% - 13px) 100%, 0 100%); background: #241C45; border: 0; font-size: 20px">
+      <span>QUICK MATCH</span><span style="font-size: 12px; color: #B9B2DA">TEAM A VS TEAM B</span>
+    </a>
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+      <a href="GamesFinal.dc.html" class="btn it" style="height: 56px; display: flex; flex-direction: column; justify-content: center; padding: 0 14px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); background: #0B0A16CC; font-size: 15px"><span>MATCHES</span><span style="font-size: 11px; color: #8E8AA8">HISTORY</span></a>
+      <a href="ProfileFinal.dc.html" class="btn it" style="height: 56px; display: flex; flex-direction: column; justify-content: center; padding: 0 14px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); background: #0B0A16CC; font-size: 15px"><span>PLAYER CARD</span><span style="font-size: 11px; color: #8E8AA8">YOUR LOOK</span></a>
+      <a href="Controls.dc.html" class="btn it" style="height: 56px; display: flex; flex-direction: column; justify-content: center; padding: 0 14px; clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%); background: #0B0A16CC; font-size: 15px"><span>SETTINGS</span><span style="font-size: 11px; color: #8E8AA8">CONTROLS · VOICE</span></a>
+    </div>
+    <div style="display: flex; gap: 8px">
+      <span class="it" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; background: #0B0A16CC; font-size: 12px"><span style="width: 8px; height: 8px; border-radius: 50%; background: #3DDC84"></span>MIC READY · SAY "CUCU"</span>
+      <span class="it" style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 8px; background: #0B0A16CC; font-size: 12px; color: #B9B2DA"><span style="width: 8px; height: 8px; border-radius: 50%; background: #8E8AA8"></span>NO CLICKER</span>
+    </div>
+  </div>
+
+  <a href="ProfileFinal.dc.html" style="position: absolute; right: 24px; top: 22px; bottom: 22px; width: 318px; border-radius: 22px; background: #0B0A16C7; border: 3px solid #2F8BFF; box-shadow: 0 0 0 4px #2F8BFF40, 0 0 28px #2F8BFF55; display: flex; flex-direction: column; align-items: center; padding: 16px 16px 14px; box-sizing: border-box; gap: 6px">
+    <span class="it" style="align-self: stretch; display: flex; justify-content: space-between; font-size: 12px; color: #B9B2DA"><span>YOUR CARD</span><span>SEASON 26</span></span>
+    <dc-import name="AvatarFlat" size="150" skin="#F4C7A5" hair="#5A3A2A" shirt="#2F8BFF" hairstyle="bun" bg="#1A1440" ring="#2F8BFF" hint-size="150px,150px"></dc-import>
+    <span class="it" style="font-size: 38px; line-height: 1; text-shadow: 0 0 14px #2F8BFF">LILY</span>
+    <span style="display: flex; gap: 8px; align-items: center">
+      <span class="it" style="padding: 3px 12px; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); background: #7BE33D; color: #0E2A05; font-size: 14px">LVL 3.5</span>
+      <span class="it" style="font-size: 13px; color: #B9B2DA">24 MATCHES · 58% WON</span>
+    </span>
+    <span style="display: flex; gap: 5px; margin-top: 2px">
+      <span class="it" style="width: 28px; height: 22px; display: flex; align-items: center; justify-content: center; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: #7BE33D; color: #0E2A05; font-size: 12px">W</span>
+      <span class="it" style="width: 28px; height: 22px; display: flex; align-items: center; justify-content: center; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: #7BE33D; color: #0E2A05; font-size: 12px">W</span>
+      <span class="it" style="width: 28px; height: 22px; display: flex; align-items: center; justify-content: center; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: #FF3550; font-size: 12px">L</span>
+      <span class="it" style="width: 28px; height: 22px; display: flex; align-items: center; justify-content: center; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: #7BE33D; color: #0E2A05; font-size: 12px">W</span>
+      <span class="it" style="width: 28px; height: 22px; display: flex; align-items: center; justify-content: center; clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%); background: #7BE33D; color: #0E2A05; font-size: 12px">W</span>
+    </span>
+  </a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

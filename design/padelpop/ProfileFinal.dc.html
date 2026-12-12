@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Player card final</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,600;0,700;0,800;1,700;1,800;1,900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#7DB8FF}a:hover{color:#FFFFFF}
+@keyframes band{0%,100%{opacity:.7}50%{opacity:1}}
+.band{animation:band 4s ease-in-out infinite}
+.it{font-family:Rubik,system-ui,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.3px}
+button:focus-visible,input:focus-visible{outline:3px solid #FFFFFF;outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.band{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; box-sizing: border-box; overflow: hidden; padding: 0 18px 18px; background: #0B0A16; color: #FFFFFF; font-family: Rubik, system-ui, sans-serif; display: flex; flex-direction: column; gap: 12px">
+  <div aria-hidden="true" style="position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, {{kit}} 0%, #4B35F0 34%, #2A1460 56%, #0B0A16 78%)"></div>
+  <div aria-hidden="true" class="band" style="position: absolute; left: 150px; top: -80px; width: 90px; height: 1000px; transform: rotate(24deg); pointer-events: none; background: linear-gradient(90deg, transparent, #9B6BFF55, transparent)"></div>
+
+  <div style="position: relative; height: 58px; display: flex; align-items: center; justify-content: space-between">
+    <button type="button" aria-label="Back" style="width: 44px; height: 44px; border-radius: 12px; border: none; background: #0B0A16B3; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></svg></button>
+    <div style="position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 190px; height: 50px; background: #0B0A16; clip-path: polygon(0 0, 100% 0, 90% 100%, 10% 100%); display: flex; flex-direction: column; align-items: center; justify-content: center">
+      <span class="it" style="font-size: 10px; color: #8E8AA8">SEASON 26</span>
+      <span class="it" style="font-size: 18px; line-height: 1.1">PLAYER CARD</span>
+    </div>
+    <button type="button" aria-label="Share player card" style="width: 44px; height: 44px; border-radius: 12px; border: none; background: #0B0A16B3; color: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer">
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"></path></svg></button>
+  </div>
+
+  <div style="position: relative; height: 268px; border-radius: 20px; background: #0B0A16B8; border: 3px solid {{kit}}; box-shadow: 0 0 0 4px {{kitSoft}}, 0 0 30px {{kitGlow}}; overflow: hidden">
+    <span aria-hidden="true" class="it" style="position: absolute; right: -6px; top: -14px; font-size: 150px; line-height: 1; color: #FFFFFF; opacity: .06">3.5</span>
+    <div style="position: absolute; left: 14px; top: 14px; display: flex; flex-direction: column; gap: 6px">
+      <span class="it" style="align-self: flex-start; padding: 4px 12px; border-radius: 8px; transform: skewX(-12deg); background: #7BE33D; color: #0E2A05; box-shadow: inset 0 -3px 0 #4FA81F; font-size: 15px">LVL 3.5</span>
+      <span class="it" style="font-size: 12px; color: #B9B2DA">CHALLENGER</span>
+    </div>
+    <div style="position: absolute; right: 16px; top: 16px; display: flex; flex-direction: column; align-items: flex-end">
+      <span class="it" style="font-size: 11px; color: #B9B2DA">RANK</span>
+      <span class="it" style="font-size: 30px; line-height: 1; text-shadow: 0 0 12px {{kit}}">#12</span>
+      <span class="it" style="font-size: 10px; color: #B9B2DA">BARCELONA</span>
+    </div>
+    <div style="position: absolute; left: 50%; top: 26px; transform: translateX(-50%)">
+      <dc-import name="AvatarFlat" size="150" skin="{{skin}}" hair="{{hair}}" shirt="{{kit}}" hairstyle="{{hairstyle}}" bg="#1A1440" ring="{{kit}}" hint-size="150px,150px"></dc-import>
+    </div>
+    <label for="ename" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Player name</label>
+    <input id="ename" class="it" value="LILY" style="position: absolute; left: 20px; right: 20px; top: 184px; height: 52px; box-sizing: border-box; text-align: center; border: none; background: transparent; color: #FFFFFF; font-size: 48px; text-shadow: 0 0 16px {{kit}}, 0 0 3px {{kit}}">
+    <span class="it" style="position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; font-size: 13px; color: #B9B2DA">LEFT SIDE · REVÉS · KIT {{kitName}}</span>
+  </div>
+
+  <div style="position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+    <div style="padding: 8px 12px; border-radius: 12px; transform: skewX(-8deg); background: #0B0A16C7; border: 1px solid #3A2F66; display: flex; flex-direction: column"><span class="it" style="font-size: 11px; color: #8E8AA8">MATCHES</span><span class="it" style="font-size: 34px; line-height: 1">24</span></div>
+    <div style="padding: 8px 12px; border-radius: 12px; transform: skewX(-8deg); background: #0B0A16C7; border: 1px solid #3A2F66; display: flex; flex-direction: column"><span class="it" style="font-size: 11px; color: #8E8AA8">WIN RATE</span><span class="it" style="font-size: 34px; line-height: 1; color: #7BE33D">58%</span></div>
+    <div style="padding: 8px 12px; border-radius: 12px; transform: skewX(-8deg); background: #0B0A16C7; border: 1px solid #3A2F66; display: flex; flex-direction: column"><span class="it" style="font-size: 11px; color: #8E8AA8">STREAK</span><span class="it" style="font-size: 34px; line-height: 1; color: #FF8A3D">x6</span></div>
+  </div>
+
+  <div style="position: relative; display: flex; align-items: center; justify-content: space-between">
+    <span class="it" style="font-size: 14px; color: #B9B2DA">LAST 5</span>
+    <div style="display: flex; gap: 6px">
+      <sc-for list="{{form}}" as="f" hint-placeholder-count="5">
+        <span class="it" style="width: 34px; height: 30px; border-radius: 6px; transform: skewX(-10deg); display: flex; align-items: center; justify-content: center; background: {{f.bg}}; color: {{f.ink}}; font-size: 15px">{{f.r}}</span>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position: relative; padding: 12px; border-radius: 16px; background: #0B0A16D9; border: 1px solid #3A2F66; display: flex; flex-direction: column; gap: 6px">
+    <span class="it" style="font-size: 15px">CUSTOMISE</span>
+    <sc-for list="{{rows}}" as="row" hint-placeholder-count="3">
+      <div style="display: flex; align-items: center; gap: 8px">
+        <span class="it" style="width: 52px; font-size: 12px; color: #8E8AA8">{{row.label}}</span>
+        <sc-for list="{{row.opts}}" as="o" hint-placeholder-count="4">
+          <button type="button" aria-label="{{o.label}}" onClick="{{o.pick}}" style="width: 44px; height: 38px; border-radius: 8px; transform: skewX(-10deg); border: 3px solid {{o.ring}}; background: {{o.color}}; cursor: pointer; padding: 0"></button>
+        </sc-for>
+      </div>
+    </sc-for>
+    <div style="display: flex; align-items: center; gap: 6px">
+      <span class="it" style="width: 52px; font-size: 12px; color: #8E8AA8">STYLE</span>
+      <sc-for list="{{styles}}" as="o" hint-placeholder-count="4">
+        <button type="button" class="it" onClick="{{o.pick}}" style="height: 38px; padding: 0 10px; border-radius: 8px; transform: skewX(-10deg); border: none; background: {{o.bg}}; color: {{o.ink}}; font-size: 13px; cursor: pointer">{{o.label}}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <div style="position: relative; display: flex; gap: 10px; margin-top: auto">
+    <button type="button" class="it" style="flex: 1; height: 52px; border-radius: 14px; transform: skewX(-10deg); border: none; background: #7BE33D; color: #0E2A05; box-shadow: inset 0 -5px 0 #4FA81F; font-size: 18px; cursor: pointer">SHARE PLAYER CARD</button>
+    <button type="button" class="it" style="width: 96px; height: 52px; border-radius: 14px; transform: skewX(-10deg); border: 2px solid #3A2F66; background: #0B0A16; color: #FFFFFF; font-size: 18px; cursor: pointer">SAVE</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { skin: '#F4C7A5', hair: '#5A3A2A', kit: '#2F8BFF', hairstyle: 'bun' };
+  }
+  renderVals() {
+    var s = this.state, self = this;
+    var kits = { '#2F8BFF': 'BLUE', '#FF3550': 'RED', '#9B5CFF': 'VIOLET', '#C6FF3D': 'VOLT' };
+    function opts(key, colors, names) {
+      return colors.map(function (c, i) {
+        return { color: c, label: names[i], ring: s[key] === c ? '#FFFFFF' : '#3A2F66', pick: function () { var n = {}; n[key] = c; self.setState(n); } };
+      });
+    }
+    var styleList = [['short', 'SHORT'], ['bun', 'BUN'], ['curly', 'CURLY'], ['cap', 'CAP']];
+    var res = ['W', 'W', 'L', 'W', 'W'];
+    return {
+      skin: s.skin, hair: s.hair, kit: s.kit, kitName: kits[s.kit], kitSoft: s.kit + '40', kitGlow: s.kit + '66', hairstyle: s.hairstyle,
+      form: res.map(function (r) { return { r: r, bg: r === 'W' ? '#7BE33D' : '#FF3550', ink: r === 'W' ? '#0E2A05' : '#FFFFFF' }; }),
+      rows: [
+        { label: 'SKIN', opts: opts('skin', ['#F8DCC6', '#F4C7A5', '#CF9670', '#8E5E40'], ['Light skin', 'Light-medium skin', 'Medium skin', 'Deep skin']) },
+        { label: 'HAIR', opts: opts('hair', ['#2F2445', '#5A3A2A', '#D98545', '#F2CF6A'], ['Black hair', 'Brown hair', 'Auburn hair', 'Blond hair']) },
+        { label: 'KIT', opts: opts('kit', ['#2F8BFF', '#FF3550', '#9B5CFF', '#C6FF3D'], ['Blue kit', 'Red kit', 'Violet kit', 'Volt kit']) }
+      ],
+      styles: styleList.map(function (p) {
+        var on = s.hairstyle === p[0];
+        return { label: p[1], bg: on ? '#7BE33D' : '#241C45', ink: on ? '#0E2A05' : '#FFFFFF', pick: function () { self.setState({ hairstyle: p[0] }); } };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
