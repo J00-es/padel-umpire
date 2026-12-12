@@ -69,7 +69,11 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const match = useMemo(() => new WebMatch(store.active(), store.settings(), Date.now()), [])
   const [settings, setSettings] = useState<S>(() => JSON.parse(match.settingsJson()))
   const [view, setView] = useState<View>(() => JSON.parse(match.view()))
-  const [screen, setScreen] = useState<Screen>('intro')
+  const [screen, setScreen] = useState<Screen>(() => {
+    // Straight back to the home screen after the app reloads to update itself.
+    if (sessionStorage.getItem('pp.skipIntro')) { sessionStorage.removeItem('pp.skipIntro'); return 'home' }
+    return 'intro'
+  })
   const [reportId, setReportId] = useState<string | null>(null)
   const [mic, setMic] = useState<'off' | 'listening' | 'paused' | 'error'>('off')
   const [micNote, setMicNote] = useState('')
