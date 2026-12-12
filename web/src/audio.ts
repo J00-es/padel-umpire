@@ -3,7 +3,12 @@
 
 export type Seg = { clip: string | null; text: string }
 
+import { files } from './idb'
+
 const BASE = import.meta.env.BASE_URL
+
+/** Where one of the person's own recorded clips is kept. */
+export const myClipKey = (lang: 'EN' | 'ES', id: string) => `myvoice/${lang}/${id}`
 
 /** Which clip folder a voice uses in each language. */
 export function voiceFolder(voice: string, lang: 'EN' | 'ES'): string | null {
@@ -12,6 +17,8 @@ export function voiceFolder(voice: string, lang: 'EN' | 'ES'): string | null {
     case 'george': return es ? 'alex' : 'george'
     case 'emma': return es ? 'dora' : 'emma'
     case 'arena': return es ? 'arena_es' : 'arena_en'
+    // My voice: lines that were not recorded use George / Álex.
+    case 'mine': return es ? 'alex' : 'george'
     default: return null
   }
 }
@@ -52,6 +59,27 @@ class Announcer {
     }
   }
   private ttsPrimed = false
+
+  /** Forget a cached own clip after it is re-recorded or deleted. */
+  forget(key: string) { this.buffers.delete(key) }
+
+  private loadMine(lang: 'EN' | 'ES', folder: string, id: string): Promise<AudioBuffer | null> {
+    const key = myClipKey(lang, id)
+    let p = this.buffers.get(key)
+    if (!p) {
+      p = files.get(key).then(b => (b ? b.arrayBuffer().then(a => this.ctx!.decodeAudioData(a)).then(trim) : null)).catch(() => null)
+        .then(buf => buf ?? (this.buffers.delete(key), this.load(folder, id)))
+      this.buffers.set(key, p)
+    }
+    return p
+  }
+
+  /** Plays one of the person's own clips (or anything else) as it is. */
+  async playBlob(b: Blob) {
+    this.unlock(); this.stop()
+    const buf = await this.ctx!.decodeAudioData(await b.arrayBuffer()).catch(() => null)
+    if (buf) { this.setSpeaking(true); await this.playRun([buf], this.generation); this.setSpeaking(false) }
+  }
 
   private load(folder: string, id: string): Promise<AudioBuffer | null> {
     const key = `${folder}/${id}`
@@ -107,7 +135,7 @@ class Announcer {
     const folder = voiceFolder(voice, lang)
     const ctx = this.ctx
     // Fetch every clip first, then play: consecutive clips are scheduled back to back with no gaps.
-    const bufs = await Promise.all(segs.map(s => (folder && s.clip && ctx ? this.load(folder, s.clip) : Promise.resolve(null))))
+    const bufs = await Promise.all(segs.map(s => (folder && s.clip && ctx ? (voice === 'mine' ? this.loadMine(lang, folder, s.clip) : this.load(folder, s.clip)) : Promise.resolve(null))))
     if (gen !== this.generation) return
     let i = 0
     while (i < segs.length) {
@@ -159,6 +187,19 @@ class Announcer {
       window.setTimeout(res, 8000 + text.length * 80)
     })
   }
+}
+
+/** Cuts the silence before and after a recorded line, so own clips join up like the studio ones. */
+function trim(b: AudioBuffer): AudioBuffer {
+  const d = b.getChannelData(0), n = d.length, th = 0.02, pad = Math.floor(b.sampleRate * 0.04)
+  let a = 0, z = n - 1
+  while (a < n && Math.abs(d[a]) < th) a++
+  while (z > a && Math.abs(d[z]) < th) z--
+  if (z <= a) return b
+  a = Math.max(0, a - pad); z = Math.min(n, z + pad * 3)
+  const out = new AudioBuffer({ length: z - a, numberOfChannels: b.numberOfChannels, sampleRate: b.sampleRate })
+  for (let c = 0; c < b.numberOfChannels; c++) out.copyToChannel(b.getChannelData(c).subarray(a, z), c)
+  return out
 }
 
 export const announcer = new Announcer()

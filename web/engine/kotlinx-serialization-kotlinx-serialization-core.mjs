@@ -273,7 +273,7 @@ class ClassSerialDescriptorBuilder {
     this.aq_1 = false;
     this.bq_1 = emptyList();
     this.cq_1 = ArrayList.h();
-    this.dq_1 = HashSet.d9();
+    this.dq_1 = HashSet.e9();
     this.eq_1 = ArrayList.h();
     this.fq_1 = ArrayList.h();
     this.gq_1 = ArrayList.h();
@@ -994,7 +994,7 @@ class MapLikeDescriptor {
         break;
       default:
         var message_0 = 'Unreached';
-        throw IllegalStateException.x3(toString(message_0));
+        throw IllegalStateException.y3(toString(message_0));
     }
     return tmp;
   }
@@ -1158,13 +1158,13 @@ class ArrayListSerializer extends CollectionSerializer {
     return this.mu((!(_this__u8e3s4 == null) ? isInterface(_this__u8e3s4, KtList) : false) ? _this__u8e3s4 : THROW_CCE());
   }
   ou(_this__u8e3s4, size) {
-    return _this__u8e3s4.a7(size);
+    return _this__u8e3s4.b7(size);
   }
   pu(_this__u8e3s4, size) {
     return this.ou(_this__u8e3s4 instanceof ArrayList ? _this__u8e3s4 : THROW_CCE(), size);
   }
   qu(_this__u8e3s4, index, element) {
-    _this__u8e3s4.a6(index, element);
+    _this__u8e3s4.b6(index, element);
   }
   ru(_this__u8e3s4, index, element) {
     var tmp = _this__u8e3s4 instanceof ArrayList ? _this__u8e3s4 : THROW_CCE();
@@ -1342,14 +1342,14 @@ class PrimitiveArraySerializer extends CollectionLikeSerializer {
   }
   yv(_this__u8e3s4) {
     var message = 'This method lead to boxing and must not be used, use writeContents instead';
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
   hv(_this__u8e3s4) {
     return this.yv((_this__u8e3s4 == null ? true : !(_this__u8e3s4 == null)) ? _this__u8e3s4 : THROW_CCE());
   }
   zv(_this__u8e3s4, index, element) {
     var message = 'This method lead to boxing and must not be used, use Builder.append instead';
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
   ru(_this__u8e3s4, index, element) {
     var tmp = _this__u8e3s4 instanceof PrimitiveArrayBuilder ? _this__u8e3s4 : THROW_CCE();
@@ -1407,7 +1407,7 @@ class ElementMarker {
       if (elementsCount === 64) {
         tmp_0 = new Long(0, 0);
       } else {
-        tmp_0 = (new Long(-1, -1)).i3(elementsCount);
+        tmp_0 = (new Long(-1, -1)).j3(elementsCount);
       }
       tmp.iw_1 = tmp_0;
       this.jw_1 = Companion_getInstance_7().fw_1;
@@ -1418,7 +1418,7 @@ class ElementMarker {
   }
   kw(index) {
     if (index < 64) {
-      this.iw_1 = this.iw_1.m3((new Long(1, 0)).i3(index));
+      this.iw_1 = this.iw_1.n3((new Long(1, 0)).j3(index));
     } else {
       markHigh(this, index);
     }
@@ -1426,8 +1426,8 @@ class ElementMarker {
   lw() {
     var elementsCount = this.gw_1.mp();
     while (!this.iw_1.equals(new Long(-1, -1))) {
-      var index = countTrailingZeroBits(this.iw_1.h3());
-      this.iw_1 = this.iw_1.m3((new Long(1, 0)).i3(index));
+      var index = countTrailingZeroBits(this.iw_1.i3());
+      this.iw_1 = this.iw_1.n3((new Long(1, 0)).j3(index));
       if (this.hw_1(this.gw_1, index)) {
         return index;
       }
@@ -1738,17 +1738,17 @@ class InlinePrimitiveDescriptor$1 {
   }
   ao() {
     var message = 'unsupported';
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
   bo(encoder, value) {
     // Inline function 'kotlin.error' call
     var message = 'unsupported';
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
   co(decoder) {
     // Inline function 'kotlin.error' call
     var message = 'unsupported';
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
 }
 class NoOpEncoder extends AbstractEncoder {
@@ -3276,7 +3276,7 @@ class TaggedEncoder {
     var tmp;
     // Inline function 'kotlin.collections.isNotEmpty' call
     if (!this.i14_1.f1()) {
-      tmp = this.i14_1.q5(get_lastIndex_0(this.i14_1));
+      tmp = this.i14_1.r5(get_lastIndex_0(this.i14_1));
     } else {
       throw SerializationException.mo('No tag in stack for requested element');
     }
@@ -3466,7 +3466,7 @@ class TaggedDecoder {
     this.f15_1.k(name);
   }
   c15() {
-    var r = this.f15_1.q5(get_lastIndex_0(this.f15_1));
+    var r = this.f15_1.r5(get_lastIndex_0(this.f15_1));
     this.g15_1 = true;
     return r;
   }
@@ -4078,14 +4078,14 @@ function prepareHighMarksArray($this, elementsCount) {
   var elementsInLastSlot = elementsCount & 63;
   var highMarks = longArray(slotsCount);
   if (!(elementsInLastSlot === 0)) {
-    highMarks[get_lastIndex(highMarks)] = (new Long(-1, -1)).i3(elementsCount);
+    highMarks[get_lastIndex(highMarks)] = (new Long(-1, -1)).j3(elementsCount);
   }
   return highMarks;
 }
 function markHigh($this, index) {
   var slot = (index >>> 6 | 0) - 1 | 0;
   var offsetInSlot = index & 63;
-  $this.jw_1[slot] = $this.jw_1[slot].m3((new Long(1, 0)).i3(offsetInSlot));
+  $this.jw_1[slot] = $this.jw_1[slot].n3((new Long(1, 0)).j3(offsetInSlot));
 }
 function nextUnmarkedHighIndex($this) {
   var inductionVariable = 0;
@@ -4097,8 +4097,8 @@ function nextUnmarkedHighIndex($this) {
       var slotOffset = imul(slot + 1 | 0, 64);
       var slotMarks = $this.jw_1[slot];
       while (!slotMarks.equals(new Long(-1, -1))) {
-        var indexInSlot = countTrailingZeroBits(slotMarks.h3());
-        slotMarks = slotMarks.m3((new Long(1, 0)).i3(indexInSlot));
+        var indexInSlot = countTrailingZeroBits(slotMarks.i3());
+        slotMarks = slotMarks.n3((new Long(1, 0)).j3(indexInSlot));
         var index = slotOffset + indexInSlot | 0;
         if ($this.hw_1($this.gw_1, index)) {
           $this.jw_1[slot] = slotMarks;
@@ -4122,7 +4122,7 @@ function createUnmarkedDescriptor($this, serialName) {
   while (inductionVariable < last) {
     var element = indexedObject[inductionVariable];
     inductionVariable = inductionVariable + 1 | 0;
-    d.bx(element.u2_1);
+    d.bx(element.v2_1);
   }
   return d;
 }
@@ -4171,7 +4171,7 @@ function NoOpEncoder_getInstance() {
   return NoOpEncoder_instance;
 }
 function error($this) {
-  throw IllegalStateException.x3('Descriptor for type `kotlin.Nothing` does not have elements');
+  throw IllegalStateException.y3('Descriptor for type `kotlin.Nothing` does not have elements');
 }
 var NothingSerialDescriptor_instance;
 function NothingSerialDescriptor_getInstance() {
@@ -4321,7 +4321,7 @@ function _get__hashCode__tgwhef_0($this) {
   return tmp0.m2();
 }
 function buildIndices($this) {
-  var indices = HashMap.n7();
+  var indices = HashMap.o7();
   var inductionVariable = 0;
   var last = $this.tw_1.length - 1 | 0;
   if (inductionVariable <= last)
@@ -4534,7 +4534,7 @@ function UnitSerializer_getInstance() {
   return UnitSerializer_instance;
 }
 function error_0($this) {
-  throw IllegalStateException.x3('Primitive descriptor ' + $this.c14_1 + ' does not have elements');
+  throw IllegalStateException.y3('Primitive descriptor ' + $this.c14_1 + ' does not have elements');
 }
 function PrimitiveDescriptorSafe(serialName, kind) {
   _init_properties_Primitives_kt__k0eto4();

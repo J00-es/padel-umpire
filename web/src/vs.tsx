@@ -25,8 +25,6 @@ export function Versus(p: { blue: Duo; red: Duo; nameL: string; nameR: string; f
                 <span class="it fm">{p.friendly}</span>
                 <span class="it fl" style={{ fontSize: 20 }}>{p.format} · {p.rule}</span>
               </div>
-              <span class="rise it nm blue" style={{ left: 22, top: 330, fontSize: 30 }}>{p.nameL}</span>
-              <span class="rise it nm red" style={{ right: 22, bottom: 40, fontSize: 30 }}>{p.nameR}</span>
             </div>
           </div>
           <div class="close">
@@ -66,8 +64,6 @@ export function Versus(p: { blue: Duo; red: Duo; nameL: string; nameR: string; f
               <span class="it fm">{p.friendly}</span>
               <span class="it fl">{p.format} · {p.rule}</span>
             </div>
-            <span class="rise it nm blue" style={{ left: 22, bottom: 14 }}>{p.nameL}</span>
-            <span class="rise it nm red" style={{ right: 22, bottom: 14 }}>{p.nameR}</span>
           </div>
         </div>
         <div class="close">
