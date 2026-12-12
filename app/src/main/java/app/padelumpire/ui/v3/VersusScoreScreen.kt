@@ -87,36 +87,25 @@ val Slant: Shape = GenericShape { size, _ ->
     moveTo(k, 0f); lineTo(size.width, 0f); lineTo(size.width - k, size.height); lineTo(0f, size.height); close()
 }
 
-/** The notched dark bar at the top of the scoreboard. */
-private val Notch: Shape = GenericShape { size, _ ->
-    val k = size.height * 0.55f
-    moveTo(0f, 0f); lineTo(size.width, 0f); lineTo(size.width - k, size.height); lineTo(k, size.height); close()
-}
-
-/** One player shown under a team: name, character, and whether they serve now. */
-private data class Who(val name: String, val look: AvatarLook, val serving: Boolean)
-
 private fun teamColor(t: Team) = if (t == Team.US) E.Blue else E.Red
 
-private fun players(ui: UiState, team: Team, label: String, serve: ServeView?, profile: ProfileStore): List<Who> {
-    val lineup = ui.record.lineup
-    val kit = teamColor(team)
-    val names = listOf(Side.LEFT, Side.RIGHT).map { lineup.name(team, it) to it }.filter { it.first.isNotBlank() }
-    if (names.isEmpty()) return listOf(Who(label, AvatarLook.forName(label, kit), serve?.serverTeam == team))
-    return names.map { (n, side) ->
-        val mine = profile.name.isNotBlank() && profile.name.equals(n.trim(), ignoreCase = true)
-        Who(n, if (mine) profile.look(kit) else AvatarLook.forName(n, kit), serve?.serverTeam == team && serve?.serverSide == side)
-    }
-}
+/** A team's title on the board: the players on court ("LILY · KIM"), else the team name. */
+private fun teamTitle(ui: UiState, team: Team, label: String): String =
+    listOf(Side.LEFT, Side.RIGHT).map { ui.record.lineup.name(team, it) }.filter { it.isNotBlank() }.joinToString(" · ").uppercase()
+        .ifBlank { teamWord(ui, team, label) }
 
-/** The line in the middle: deuce, tiebreak, break point… or nothing in an ordinary rally. */
+/** Default teams are Blue and Red, as the short calls say them; typed team names are shown as typed. */
+private fun teamWord(ui: UiState, team: Team, label: String): String =
+    if (ui.record.names.isDefault) (if (team == Team.US) tr("BLUE", "AZULES") else tr("RED", "ROJOS")) else label.uppercase()
+
+/** The badge in the strip: deuce, tiebreak, break point… or nothing in an ordinary rally. */
 private fun badge(s: MatchState, nameA: String, nameB: String): String = when {
     s.isOver -> tr("MATCH OVER", "FIN DEL PARTIDO")
     s.inMatchTiebreak -> tr("MATCH TIEBREAK", "SÚPER TIE-BREAK")
     s.inTiebreak -> tr("TIEBREAK", "TIE-BREAK")
     s.isGoldenPoint -> tr("GOLDEN POINT", "PUNTO DE ORO")
     s.isDeuce -> tr("DEUCE", "IGUALES")
-    s.advantage != null -> tr("ADVANTAGE ", "VENTAJA ") + (if (s.advantage == Team.US) nameA else nameB).uppercase()
+    s.advantage != null -> "AD " + (if (s.advantage == Team.US) nameA else nameB).uppercase()
     s.isBreakPoint -> tr("BREAK POINT", "BOLA DE BREAK")
     else -> ""
 }
@@ -156,44 +145,53 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     val canTap = !s.isOver && settings.tapEnabled
     val undoBy = settings.tapUndo
     val onUndo = { ctrl.undo() }
-    val whoA = players(ui, Team.US, nameA, serve, profile)
-    val whoB = players(ui, Team.THEM, nameB, serve, profile)
-    val tag = badge(s, nameA, nameB)
-    val serverName = (whoA + whoB).firstOrNull { it.serving }?.name ?: (if (serve?.serverTeam == Team.US) nameA else nameB)
-    val clickerLine = if (settings.clickerEnabled && clicker.connected.isNotEmpty()) {
-        val dots = "●".repeat(clicker.pending) + "○".repeat((4 - clicker.pending).coerceAtLeast(0))
-        val (one, two) = if (settings.clickerSwap) "B" to "A" else "A" to "B"
-        "$dots  1×$one · 2×$two · 3× " + tr("UNDO", "DESHACER")
-    } else ""
+    val theme = BoardTheme.of(rememberScoreTheme(settings.scoreTheme, settings.scoreThemeAuto))
+    val motion = V3Motion.enabled && remember {
+        runCatching { android.provider.Settings.Global.getFloat(act.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) != 0f
+    }
+    val board = BoardState(
+        nameA = teamTitle(ui, Team.US, nameA), nameB = teamTitle(ui, Team.THEM, nameB),
+        pointsA = s.pointLabel(Team.US), pointsB = s.pointLabel(Team.THEM),
+        gamesA = s.gamesUs, gamesB = s.gamesThem, setsA = s.setsUs, setsB = s.setsThem, setNumber = s.setNumber,
+        server = if (s.isOver) null else serve?.serverTeam,
+        serverName = serve?.let { v ->
+            serverLabel(ui.record.lineup.name(v.serverTeam, v.serverSide).ifBlank { teamWord(ui, v.serverTeam, if (v.serverTeam == Team.US) nameA else nameB) })
+        } ?: "",
+        box = serve?.box,
+        badge = badge(s, teamWord(ui, Team.US, nameA), teamWord(ui, Team.THEM, nameB)),
+    )
 
     Box(Modifier.fillMaxSize()) {
-        EsportsBackground()
         BoxWithConstraints(Modifier.fillMaxSize()) {
-            val landscape = maxWidth > maxHeight
-            val bottomGap = if (dock) 84.dp else 14.dp
-            if (landscape) {
-                Column(Modifier.fillMaxSize()) {
-                    TopBar(s)
-                    Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        TeamPanel(Team.US, s.pointLabel(Team.US), serve, serverName, s, canTap, undoBy, onUndo, Modifier.weight(1f).fillMaxHeight()) { ctrl.tap(Team.US) }
-                        TeamPanel(Team.THEM, s.pointLabel(Team.THEM), serve, serverName, s, canTap, undoBy, onUndo, Modifier.weight(1f).fillMaxHeight()) { ctrl.tap(Team.THEM) }
+            val portrait = maxHeight > maxWidth
+            // Taps: each whole half scores for its team; undo by the gesture chosen in Controls.
+            var last by remember { mutableLongStateOf(Long.MIN_VALUE / 2) }
+            ReadableBoard(
+                theme, board, portrait, motion = motion,
+                half = { team ->
+                    (if (canTap) Modifier.tapToScore(undoBy, onUndo) {
+                        val now = android.os.SystemClock.uptimeMillis()
+                        if (now - last >= 350) { last = now; ctrl.tap(team) }
+                    } else Modifier).testTag(if (team == Team.US) "tapA" else "tapB")
+                },
+            ) {
+                // The strip also carries the microphone and, with a clicker connected, its presses.
+                val broken = listening && !mic.state.ok
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (settings.clickerEnabled && clicker.connected.isNotEmpty()) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            repeat(4) { i -> Box(Modifier.size(8.dp).clip(CircleShape).background(if (i < clicker.pending) theme.cInk else theme.muted.copy(alpha = .35f))) }
+                        }
                     }
-                    Row(Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        TeamStrip(Team.US, nameA, whoA, serve, s, Modifier.weight(1f))
-                        CenterInfo(tag, ui.lastCall, clickerLine, mic, listening, toggleMic, act, Modifier.width(210.dp))
-                        TeamStrip(Team.THEM, nameB, whoB, serve, s, Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(if (dock) 76.dp else 4.dp))
-                }
-            } else {
-                Column(Modifier.fillMaxSize()) {
-                    TopBar(s, compact = true)
-                    TeamStrip(Team.US, nameA, whoA, serve, s, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 12.dp))
-                    TeamPanel(Team.US, s.pointLabel(Team.US), serve, serverName, s, canTap, undoBy, onUndo, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) { ctrl.tap(Team.US) }
-                    CenterInfo(tag, ui.lastCall, clickerLine, mic, listening, toggleMic, act, Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                    TeamPanel(Team.THEM, s.pointLabel(Team.THEM), serve, serverName, s, canTap, undoBy, onUndo, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) { ctrl.tap(Team.THEM) }
-                    TeamStrip(Team.THEM, nameB, whoB, serve, s, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 12.dp))
-                    Spacer(Modifier.height(bottomGap))
+                    StripChip(
+                        theme, if (!listening) tr("MIC", "MICRO") else if (broken) "MIC !" else tr("MIC", "MICRO"),
+                        if (!listening) theme.muted.copy(alpha = .5f) else if (broken) E.Warn else Color(0xFF3DDC84),
+                        Modifier.clickable(onClickLabel = when {
+                            !listening -> tr("Start listening", "Empezar a escuchar")
+                            broken -> mic.state.label(lang) + tr(", tap to restart", ", toca para reiniciar")
+                            else -> tr("Stop listening", "Dejar de escuchar")
+                        }) { if (broken) { act.stopListening(); act.startListening() } else toggleMic() },
+                    )
                 }
             }
         }
@@ -249,15 +247,15 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     }
 }
 
-/** "Quit game?" over the scoreboard: keep playing, or stop and save the match as unfinished. */
+/** "Quit game?" over the scoreboard or the pause menu: keep playing, or stop and save the match as unfinished. */
 @Composable
-private fun QuitConfirm(games: String, set: Int, keep: () -> Unit, quit: () -> Unit) {
+fun QuitConfirm(games: String, set: Int, keep: () -> Unit, quit: () -> Unit) {
     Box(
         Modifier.fillMaxSize().background(Color(0xCC0B0A16)).clickable(onClick = keep).testTag("quitConfirm"),
         contentAlignment = Alignment.Center,
     ) {
         Column(
-            Modifier.width(380.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF17142A))
+            Modifier.padding(horizontal = 16.dp).widthIn(max = 380.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF17142A))
                 .border(2.dp, E.Red, RoundedCornerShape(20.dp)).clickable(enabled = false) {}.padding(horizontal = 24.dp, vertical = 22.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -278,167 +276,6 @@ private fun QuitConfirm(games: String, set: Int, keep: () -> Unit, quit: () -> U
                 ) { IText(tr("YES, QUIT", "SÍ, SALIR"), 16.sp) }
             }
         }
-    }
-}
-
-@Composable
-private fun TopBar(s: MatchState, compact: Boolean = false) {
-    Box(Modifier.fillMaxWidth().height(72.dp)) {
-        Column(Modifier.align(Alignment.TopStart).padding(start = 16.dp, top = 6.dp)) {
-            IText("SETS", 13.sp, color = Color(0xFFA9B4FF))
-            IText("${s.setsUs}", 40.sp, color = E.BlueText, glow = E.Blue)
-        }
-        Column(Modifier.align(Alignment.TopEnd).padding(end = 16.dp, top = 6.dp), horizontalAlignment = Alignment.End) {
-            IText("SETS", 13.sp, color = Color(0xFFFFB3BD))
-            IText("${s.setsThem}", 40.sp, color = E.Red, glow = E.Red)
-        }
-        Row(
-            Modifier.align(Alignment.TopCenter).then(if (compact) Modifier else Modifier.widthIn(min = 320.dp)).height(66.dp).clip(Notch).background(E.Bg)
-                .padding(horizontal = if (compact) 34.dp else 44.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp),
-        ) {
-            Stat("SET", "${s.setNumber}")
-            // On a phone held upright the notch must leave the corners free for the sets, so the game counter goes.
-            if (!compact) Stat(tr("GAME", "JUEGO"), "${s.gamesUs + s.gamesThem + 1}")
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IText("${s.gamesUs}", 40.sp, glow = E.Violet)
-                Box(Modifier.width(40.dp).height(3.dp).clip(CircleShape).background(E.Blue))
-            }
-            IText(tr("GAMES", "JUEGOS"), 12.sp, color = E.Dim)
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                IText("${s.gamesThem}", 40.sp, glow = E.Violet)
-                Box(Modifier.width(40.dp).height(3.dp).clip(CircleShape).background(E.Red))
-            }
-            Stat(tr("RULE", "REGLA"), if (s.config.deuceRule == DeuceRule.GOLDEN_POINT) tr("GOLDEN", "ORO") else tr("ADV", "VENTAJA"), small = true)
-        }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String, small: Boolean = false) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        IText(label, 11.sp, color = E.Dim)
-        IText(value, if (small) 16.sp else 24.sp)
-    }
-}
-
-/** One team's half: a framed panel with the giant point score. The whole panel is the "point for this team" button. */
-@Composable
-private fun TeamPanel(
-    team: Team, label: String, serve: ServeView?, serverName: String, s: MatchState, enabled: Boolean,
-    undoBy: TapUndo, onUndo: () -> Unit, modifier: Modifier, onTap: () -> Unit,
-) {
-    val color = teamColor(team)
-    val serving = !s.isOver && serve?.serverTeam == team
-    val scale = remember { Animatable(1f) }
-    var seen by remember { mutableStateOf(label) }
-    LaunchedEffect(label) {
-        if (label != seen) { seen = label; scale.snapTo(1.14f); scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 500f)) }
-    }
-    var last by remember { mutableLongStateOf(Long.MIN_VALUE / 2) }
-    val shape = RoundedCornerShape(22.dp)
-    val halo = if (serving) Modifier.border(6.dp, color.copy(alpha = 0.28f), RoundedCornerShape(26.dp)).padding(4.dp) else Modifier.padding(4.dp)
-    BoxWithConstraints(
-        modifier.then(halo).clip(shape).background(E.Panel)
-            .border(if (serving) 4.dp else 2.dp, if (serving) color else color.copy(alpha = 0.5f), shape)
-            .then(if (enabled) Modifier.tapToScore(undoBy, onUndo) {
-                val now = android.os.SystemClock.uptimeMillis()
-                if (now - last >= 350) { last = now; onTap() }
-            } else Modifier)
-            .testTag(if (team == Team.US) "tapA" else "tapB"),
-    ) {
-        val density = LocalDensity.current
-        // Two heavy italic digits are about 1.3 x the font size wide; "AD" a little more.
-        val pts = minOf(maxHeight.value * 0.78f, maxWidth.value / (if (label.length > 2) 1.9f else 1.32f))
-        val ptsSp = with(density) { pts.dp.toSp() }
-        IText(
-            label, ptsSp, glow = color,
-            modifier = Modifier.align(Alignment.Center).offset(y = 6.dp).graphicsLayer { scaleX = scale.value; scaleY = scale.value },
-        )
-        val status = when {
-            s.isOver -> ""
-            serving -> tr("SERVING · ", "SACA · ") + serverName.uppercase()
-            else -> tr("RECEIVING", "RESTA")
-        }
-        if (status.isNotEmpty()) Row(
-            Modifier.align(if (team == Team.US) Alignment.TopStart else Alignment.TopEnd).padding(10.dp)
-                .clip(RoundedCornerShape(8.dp)).background(if (serving) color else E.Bg).padding(horizontal = 10.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (serving) { Box(Modifier.size(9.dp).clip(CircleShape).background(E.Ball)); Spacer(Modifier.width(6.dp)) }
-            IText(status, 13.sp)
-        }
-    }
-}
-
-/** Under each panel: the team's characters, their names, and where the serve goes from. */
-@Composable
-private fun TeamStrip(team: Team, teamName: String, who: List<Who>, serve: ServeView?, s: MatchState, modifier: Modifier) {
-    val color = teamColor(team)
-    val serving = !s.isOver && serve?.serverTeam == team
-    val box = serve?.box
-    val sideWord = when (box) { Side.LEFT -> tr("LEFT", "IZQUIERDA"); Side.RIGHT -> tr("RIGHT", "DERECHA"); null -> "" }
-    val pill = when {
-        s.isOver || serve == null -> ""
-        serving -> tr("SERVE ", "SAQUE ") + sideWord
-        else -> tr("RETURN ", "RESTO ") + sideWord
-    }
-    val names = who.joinToString(" · ") { it.name.uppercase() }.ifBlank { teamName.uppercase() }
-    val avatars = @Composable {
-        Row(verticalAlignment = Alignment.Bottom) {
-            who.forEachIndexed { i, w ->
-                FlatAvatar(
-                    w.look, if (w.serving) 66.dp else 50.dp,
-                    Modifier.padding(start = if (i == 0) 0.dp else 2.dp),
-                    bg = if (team == Team.US) E.BlueDeep else E.RedDeep,
-                    ring = if (w.serving) E.Ball else Color.White.copy(alpha = 0.2f),
-                    description = w.name + if (w.serving) tr(", serving", ", al saque") else "",
-                )
-            }
-        }
-    }
-    val text = @Composable {
-        Column(horizontalAlignment = if (team == Team.US) Alignment.Start else Alignment.End) {
-            IText(names, 24.sp, glow = color)
-            if (pill.isNotEmpty()) Box(
-                Modifier.padding(top = 4.dp).clip(Slant).background(if (serving) E.Volt else E.Chip)
-                    .padding(horizontal = 18.dp, vertical = 5.dp),
-            ) { IText(pill, 17.sp, color = if (serving) E.VoltInk else E.Text) }
-        }
-    }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = if (team == Team.US) Arrangement.Start else Arrangement.End) {
-        if (team == Team.US) { avatars(); Spacer(Modifier.width(12.dp)); text() } else { text(); Spacer(Modifier.width(12.dp)); avatars() }
-    }
-}
-
-/** Middle: the special state (deuce, tiebreak…), the microphone, the last call and the clicker presses. */
-@Composable
-private fun CenterInfo(
-    tag: String, lastCall: String, clickerLine: String, mic: MicStatus, listening: Boolean, toggleMic: () -> Unit,
-    act: MainActivity, modifier: Modifier,
-) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (tag.isNotEmpty()) Box(Modifier.clip(RoundedCornerShape(6.dp)).background(E.Ball).padding(horizontal = 10.dp, vertical = 2.dp)) {
-            IText(tag, 13.sp, color = E.VoltInk)
-        }
-        val broken = listening && !mic.state.ok
-        val micText = when {
-            !listening -> tr("MIC OFF · TAP TO LISTEN", "MICRO APAGADO · TOCA")
-            broken -> mic.state.label(UiLang.current).uppercase() + tr(" · TAP TO RESTART", " · TOCA PARA REINICIAR")
-            else -> tr("LISTENING", "ESCUCHANDO")
-        }
-        Row(
-            Modifier.clip(RoundedCornerShape(10.dp)).background(if (broken) E.Warn else E.Bg)
-                .clickable { if (broken) { act.stopListening(); act.startListening() } else toggleMic() }
-                .padding(horizontal = 12.dp, vertical = 6.dp).heightIn(min = 28.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.size(9.dp).clip(CircleShape).background(if (!listening) E.Dim else if (broken) Color.Black else Color(0xFF3DDC84)))
-            Spacer(Modifier.width(6.dp))
-            IText(micText, 12.sp, color = if (broken) Color.Black else E.Text)
-        }
-        if (clickerLine.isNotEmpty()) IText(clickerLine, 11.sp, color = E.Muted)
-        if (lastCall.isNotBlank()) IText("“$lastCall”", 13.sp, color = E.Muted, maxLines = 2, align = TextAlign.Center, weight = androidx.compose.ui.text.font.FontWeight.ExtraBold)
     }
 }
 

@@ -11,6 +11,7 @@ import app.padelumpire.engine.Team
 import app.padelumpire.engine.TeamNames
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -25,6 +26,15 @@ enum class VoiceChoice(private val en: String, private val es: String, private v
 
     fun label(lang: Lang) = lang.t(en, es)
     fun folder(lang: Lang): String? = if (lang == Lang.ES) folderEs else folderEn
+}
+
+/** PadelPop: the readable scoreboard's colours (design/padelpop/HANDOVER.md section 7). */
+@Serializable
+enum class ScoreTheme {
+    @SerialName("midnight") MIDNIGHT,
+    @SerialName("sunlight") SUNLIGHT,
+    @SerialName("clash") CLASH,
+    @SerialName("arcade") ARCADE,
 }
 
 /** PadelPop: how undo works when you score by tapping the screen. */
@@ -100,6 +110,10 @@ data class AppSettings(
     val tapUndo: TapUndo = TapUndo.DOUBLE_TAP,
     /** PadelPop: listen for voice commands while a match is on. */
     val voiceEnabled: Boolean = true,
+    /** PadelPop: the scoreboard theme. Applies straight away, also mid-match. */
+    val scoreTheme: ScoreTheme = ScoreTheme.MIDNIGHT,
+    /** PadelPop: switch between Sunlight and Midnight with the light sensor. */
+    val scoreThemeAuto: Boolean = false,
 ) {
     val names get() = TeamNames(usName.ifBlank { "Team A" }, themName.ifBlank { "Team B" })
     val voiceLang: Lang get() = voiceLanguage ?: language

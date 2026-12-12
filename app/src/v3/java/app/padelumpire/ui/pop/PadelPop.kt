@@ -10,7 +10,7 @@ import app.padelumpire.ui.Screen
 /**
  * PadelPop's screens and how they connect:
  * Intro -> Home -> Add players -> VS -> Scoreboard. While playing: swipe up -> panel (Quit / Settings / hide)
- * -> Settings (Resume, Controls, Announcer, Match rules, New match, Your matches, Your card).
+ * -> Settings (Resume, Controls, Announcer, Match rules, New match, Your matches, Theme).
  * The older screens (history, analysis, help, sign-in, Fitbit, recording your voice, every setting) open from Match rules.
  */
 object PadelPop {
@@ -22,8 +22,11 @@ object PadelPop {
     /** Where the paused settings were opened from: the scoreboard, or Home when no match is on. */
     var pausedFrom: Screen by mutableStateOf(Screen.Score)
 
+    /** Where the theme picker was opened from: the paused settings or Controls. */
+    var themeFrom: Screen by mutableStateOf(Screen.Paused)
+
     private val own = setOf(
-        Screen.Intro, Screen.Home, Screen.AddPlayers, Screen.Versus, Screen.Paused, Screen.Announcer, Screen.Controls, Screen.Rules,
+        Screen.Intro, Screen.Home, Screen.AddPlayers, Screen.Versus, Screen.Paused, Screen.Announcer, Screen.Controls, Screen.Rules, Screen.Theme,
     )
 
     fun handles(screen: Screen) = screen in own
@@ -34,6 +37,7 @@ object PadelPop {
         Screen.Versus -> Screen.AddPlayers
         Screen.Score -> Screen.Paused
         Screen.Paused -> pausedFrom
+        Screen.Theme -> themeFrom
         is Screen.Analysis -> Screen.Matches
         else -> hub
     }
@@ -41,6 +45,7 @@ object PadelPop {
     /** The older screens' "back to the score" goes back to where they were opened from. */
     fun redirect(from: Screen, to: Screen): Screen {
         if (to == Screen.Paused && (from == Screen.Score || from == Screen.Home)) pausedFrom = from
+        if (to == Screen.Theme && from != Screen.Theme) themeFrom = from
         return route(from, to)
     }
 
@@ -59,7 +64,8 @@ object PadelPop {
             Screen.Versus -> VsClashScreen(act, go)
             Screen.Paused -> { hub = Screen.Paused; PausedScreen(act, go) }
             Screen.Announcer -> AnnouncerScreen(act, go) { go(hub) }
-            Screen.Controls -> ControlsScreen(act) { go(hub) }
+            Screen.Controls -> ControlsScreen(act, onTheme = { go(Screen.Theme) }) { go(hub) }
+            Screen.Theme -> ThemePickerScreen(act) { go(themeFrom) }
             Screen.Rules -> RulesScreen(act, go)
             else -> {}
         }

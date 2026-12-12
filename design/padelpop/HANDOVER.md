@@ -141,3 +141,65 @@ Flat geometric characters, already built in the v3 code as `FlatAvatar.kt`.
 - Respect reduced motion: skip to the end state of every animation.
 - Build `:app:assembleV3Debug` and `:app:assembleClassicDebug`, and run `:engine:test :app:testClassicDebugUnitTest`.
 - Copy the APK to `dist/PadelPopV3-debug.apk` and update the README.
+
+## 7. Update, 12 Dec 2026: readable scoreboard themes
+
+Players said the scoreboard is hard to read from the court. This update **replaces the scoreboard's look**. Everything else on the scoreboard stays as built:
+- whole-half tap to score
+- the swipe-up panel with Quit / Settings / hide
+- voice, clicker and calls
+
+Files:
+- `ScoreReadable.dc.html` (landscape, 844x390)
+- `ScoreReadableTall.dc.html` (portrait, 390x844)
+- `ThemePicker.dc.html` (the picker)
+- `SettingsPop.dc.html` and `Controls.dc.html` (where the picker is opened from)
+
+The `renderVals()` in each file holds the exact colours for all four themes.
+
+### 7.1 Rules for every theme
+- **Points font:** Barlow Condensed (OFL, add the 800 and 900 weights to `res/font`), upright, with tabular figures (every digit the same width). No italics, glows, gradients or shadows behind numbers.
+- **Points size:** weight 900, about 72% of panel height. In the 844x390 design that is 280sp with line-height 0.76; the point number must never touch the panel edges, so test "AD". Points are centred in each team's half.
+- **Team colours:** blue `#3D8BFF`-ish and orange (not red), so people with colour blindness can tell the sides apart.
+- **Team name:** top-left of each half, 30sp, in the team colour (white on Clash).
+- **Games and sets live in a slim centre strip, not a floating box.**
+  - Landscape: a 150px vertical strip between the halves.
+  - Portrait: a 96px horizontal strip between the stacked halves.
+  - The strip background is a slightly darker shade of the theme. Order: "SET n" label, then GAMES (92sp landscape / 72sp portrait, one number per team, each with a 4px underline in that team's colour), then SETS (48sp / 42sp, softer colour).
+  - Labels are 13 to 15sp, letter-spaced, in the muted colour.
+- **Serving side:**
+  - The serving team's whole half gets a 6px frame in the theme's serve colour.
+  - Bottom-left of that half shows a pill: ball icon + "KIM SERVES", 25sp, with a gentle pulse (opacity 1 to 0.75, 1.6s; none with reduced motion).
+  - Bottom-right shows a small "FROM" over a big "RIGHT"/"LEFT" (34sp), plus a court diagram: two service boxes (24x44 each) with the active one filled in.
+  - Cut the server's name to about 8 characters so the row never overflows.
+- **Portrait:** blue team on top, strip in the middle, red team below, each half the same height. Rotating the phone switches between the two layouts.
+
+### 7.2 The four themes
+
+| Theme | Use | Background / panels | Numbers | Serve colour | Centre strip |
+| --- | --- | --- | --- | --- | --- |
+| **MIDNIGHT** (default) | Indoors, under lights, from far away | `#000000` / `#111111`, team stripe on top | `#FFFFFF` | volt `#D4FF00` (pill text black) | `#070707`, games `#E6E6E6`, sets `#A8A8A8` |
+| **SUNLIGHT** | Outdoor courts in direct sun | `#FFFFFF` / `#F1F3F6` | `#000000` | black (pill text white) | `#E4E7EC`, games `#1A1A1A`, sets `#555555` |
+| **CLASH** | Team identity at a glance | solid `#1452E6` and `#D9480F` halves | `#FFFFFF` | white (pill text `#0B0A16`) | `#0E0D1C`, games white, sets `#C9CCE0` |
+| **ARCADE** | Fun LED-board look | `#050505` / `#0C0C0C` | team colour: cyan `#00C8FF` and amber `#FFB000` | white | `#050505`, games `#D8D8D8`, sets `#8A8A8A` |
+
+Team accent colours per theme:
+- Midnight: `#3D8BFF` / `#FF8A1F`
+- Sunlight: `#0047FF` / `#E25300`
+- Clash: the panel colours
+- Arcade: cyan / amber
+
+### 7.3 Choosing a theme
+- You can reach the picker from two places:
+  - the in-game Settings **THEME** tile (it replaced YOUR CARD, which stays on Home; the sub-label shows the current theme)
+  - Home › Settings › Controls › **Scoreboard theme** row
+- **Picker:**
+  - The four themes are shown as live thumbnails with names. The selected one gets a `#E6FF1A` border and an "ON" tag.
+  - Below them is a large live preview with a one-line "best for" text.
+  - "TRY: RED SERVES" and "TRY: FROM LEFT" buttons flip the preview.
+- **Auto toggle:** uses the light sensor (`Sensor.TYPE_LIGHT`) and switches to SUNLIGHT above about 10,000 lux, back to MIDNIGHT below about 5,000 lux. Leave a gap between the two levels so it doesn't flicker, and wait about 3 s before switching.
+- **Saving:** keep the choice in settings (`scoreTheme` = midnight | sunlight | clash | arcade, plus `scoreThemeAuto`). It applies immediately, also mid-match. Default is MIDNIGHT.
+- **Classic flavor:** unchanged.
+
+### 7.4 Done when
+Build, tests and screenshots of each theme in landscape and portrait, including an "AD" score and each team serving from each side.

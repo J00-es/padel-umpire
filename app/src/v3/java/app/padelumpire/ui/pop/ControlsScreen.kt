@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import app.padelumpire.ui.tr
 import app.padelumpire.ui.v3.E
 import app.padelumpire.ui.v3.IText
 import app.padelumpire.ui.v3.Rubik
+import app.padelumpire.ui.v3.label
 import app.padelumpire.voice.ListeningService
 import app.padelumpire.voice.MicState
 
@@ -48,7 +51,7 @@ private fun Note(text: String, color: Color = Muted) =
 /** Controls: clicker, tap screen and voice, each with its own switch. They all work at the same time. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ControlsScreen(act: MainActivity, onBack: () -> Unit) {
+fun ControlsScreen(act: MainActivity, onTheme: () -> Unit = {}, onBack: () -> Unit) {
     val st by act.app.settings.flow.collectAsStateWithLifecycle()
     val mic by ListeningService.status.collectAsStateWithLifecycle()
     val set = act.app.settings
@@ -62,6 +65,13 @@ fun ControlsScreen(act: MainActivity, onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Note(tr("Turn on any mix. They all work at the same time.", "Activa los que quieras. Funcionan todos a la vez."))
+
+                PopCard(Modifier.clickable(role = Role.Button, onClick = onTheme)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IText(tr("SCOREBOARD THEME", "TEMA DEL MARCADOR"), 20.sp, modifier = Modifier.weight(1f))
+                        IText((if (st.scoreThemeAuto) "AUTO" else st.scoreTheme.label().uppercase()) + "  ›", 16.sp, color = P.Yellow)
+                    }
+                }
 
                 PopCard {
                     Header(tr("CLICKER", "MANDO"), st.clickerEnabled) { v -> set.update { it.copy(clickerEnabled = v) } }

@@ -52,6 +52,8 @@ import app.padelumpire.ui.tr
 import app.padelumpire.ui.v3.E
 import app.padelumpire.ui.v3.EsportsBackground
 import app.padelumpire.ui.v3.IText
+import app.padelumpire.ui.v3.QuitConfirm
+import app.padelumpire.ui.v3.label
 import app.padelumpire.ui.v3.Slant
 import kotlinx.coroutines.delay
 
@@ -74,6 +76,7 @@ fun PausedScreen(act: MainActivity, go: (Screen) -> Unit) {
     val settings by act.app.settings.flow.collectAsStateWithLifecycle()
     val live = ui.record.rallies.isNotEmpty() && !ui.state.isOver
     var askNew by remember { mutableStateOf(false) }
+    var askQuit by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(1000); seconds++ } }
     val resume = { go(if (PadelPop.pausedFrom == Screen.Home && !live) Screen.Home else Screen.Score) }
@@ -89,6 +92,8 @@ fun PausedScreen(act: MainActivity, go: (Screen) -> Unit) {
             }
             if (live || PadelPop.pausedFrom == Screen.Score) {
                 VoltButton(tr("RESUME MATCH", "SEGUIR PARTIDO"), tr("Back to the scoreboard", "Volver al marcador"), Modifier.fillMaxWidth(), height = 70.dp, onClick = resume)
+                SlantTile(tr("QUIT GAME", "SALIR DEL PARTIDO"), tr("STOPS HERE · SAVED AS UNFINISHED", "SE PARA AQUÍ · SE GUARDA SIN TERMINAR"),
+                    Modifier.fillMaxWidth(), subColor = E.Red, height = 50.dp) { askQuit = true }
             } else {
                 VoltButton(tr("PLAY MATCH", "JUGAR PARTIDO"), tr("Add players, then go", "Añade jugadores y a jugar"), Modifier.fillMaxWidth(), height = 70.dp) { go(Screen.AddPlayers) }
             }
@@ -103,7 +108,7 @@ fun PausedScreen(act: MainActivity, go: (Screen) -> Unit) {
                     if (live) askNew = true else go(Screen.AddPlayers)
                 }
                 SlantTile(tr("YOUR MATCHES", "TUS PARTIDOS"), tr("HISTORY", "HISTORIAL"), Modifier.weight(1f)) { go(Screen.Matches) }
-                SlantTile(tr("YOUR CARD", "TU TARJETA"), tr("YOUR LOOK", "TU LOOK"), Modifier.weight(1f)) { go(Screen.PlayerCard) }
+                SlantTile(tr("THEME", "TEMA"), themeName(settings), Modifier.weight(1f), subColor = P.Yellow) { go(Screen.Theme) }
             }
         }
     }
@@ -124,6 +129,15 @@ fun PausedScreen(act: MainActivity, go: (Screen) -> Unit) {
                 }
             }
         }
+    }
+
+    if (askQuit) {
+        val st = ui.state
+        QuitConfirm(
+            games = "${st.gamesUs}-${st.gamesThem}", set = st.setNumber,
+            keep = { askQuit = false },
+            quit = { askQuit = false; act.app.controller.quitMatch(); go(Screen.Home) },
+        )
     }
 
     if (askNew) AlertDialog(
@@ -276,3 +290,7 @@ private fun TileRow(vararg tiles: Triple<String, String, () -> Unit>) {
         tiles.forEach { (t, sub, on) -> SlantTile(t, sub, Modifier.weight(1f), onClick = on) }
     }
 }
+
+/** The pause menu's THEME tile label: the chosen theme, or AUTO when the light sensor picks it. */
+private fun themeName(s: app.padelumpire.AppSettings): String =
+    if (s.scoreThemeAuto) "AUTO" else s.scoreTheme.label().uppercase()

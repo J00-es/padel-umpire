@@ -57,6 +57,8 @@ sealed interface Screen {
     data object Announcer : Screen
     data object Controls : Screen
     data object Rules : Screen
+    /** Scoreboard theme picker (opened from the paused settings or Controls). */
+    data object Theme : Screen
 }
 
 class MainActivity : ComponentActivity() {

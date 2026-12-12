@@ -65,8 +65,11 @@ android {
                 it.systemProperty("robolectric.dependency.repo.id", "central-mirror")
                 it.maxHeapSize = "2g"
                 // The shared tests in src/test describe the classic app (its screens and full calls).
-                // The v3 flavor runs its own screen walk-through, plus the shared engine tests in :engine.
-                if (it.name.contains("V3")) it.filter.includeTestsMatching("app.padelumpire.V3ScreensTest")
+                // The v3 flavor runs its own screen walk-through and scoreboard themes, plus the shared engine tests in :engine.
+                if (it.name.contains("V3")) {
+                    it.filter.includeTestsMatching("app.padelumpire.V3ScreensTest")
+                    it.filter.includeTestsMatching("app.padelumpire.ThemeScreensTest")
+                }
             }
         }
     }
