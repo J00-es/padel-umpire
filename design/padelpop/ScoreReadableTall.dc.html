@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Readable scoreboard, portrait</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@700;800;900&amp;display=swap">
+<style>
+body{margin:0}
+.bc{font-family:"Barlow Condensed",Rubik,system-ui,sans-serif;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:0}
+@keyframes servePulse{0%,100%{opacity:1}50%{opacity:.75}}
+.pulse{animation:servePulse 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.pulse{animation:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 390px; height: 844px; overflow: hidden; display: flex; flex-direction: column; gap: 0; background: {{bg}}; font-family: 'Barlow Condensed', system-ui, sans-serif">
+  <sc-for list="{{left}}" as="p" hint-placeholder-list="{{ [] }}">
+    <div style="position: relative; flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; background: {{p.panel}}; border: {{p.border}}; display: flex; flex-direction: column">
+      <div style="height: 6px; background: {{p.stripe}}"></div>
+      <div style="display: flex; align-items: center; justify-content: {{p.nameAlign}}; padding: 8px 18px 0; height: 44px; box-sizing: border-box">
+        <span class="bc" style="font-size: 30px; line-height: 1; color: {{p.name}}; letter-spacing: 1px">{{p.team}}</span>
+      </div>
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 0 {{p.padR}}px 0 {{p.padL}}px">
+        <span class="bc" style="font-size: 280px; font-weight: 900; line-height: .76; color: {{p.ink}}; letter-spacing: -4px">{{p.points}}</span>
+      </div>
+      <div style="height: 82px; box-sizing: border-box; padding: 0 10px 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px">
+        <sc-if value="{{p.serving}}" hint-placeholder-val="{{ false }}">
+          <span class="pulse bc" style="display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 12px 0 6px; white-space: nowrap; border-radius: 999px; background: {{p.serveBg}}; color: {{p.serveInk}}; font-size: 25px; line-height: 1">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#E6FF1A" stroke="#0B0A16" stroke-width="2.5"></circle><path d="M6 8 C14 12 14 20 6 24 M26 8 C18 12 18 20 26 24" fill="none" stroke="#0B0A16" stroke-width="2.2"></path></svg>
+            {{p.server}} SERVES
+          </span>
+          <span style="display: flex; align-items: center; gap: 8px">
+            <span class="bc" style="display: flex; flex-direction: column; align-items: flex-end; line-height: .95; color: {{p.ink}}"><span style="font-size: 15px; letter-spacing: 2px; opacity: .75">FROM</span><span style="font-size: 34px">{{p.fromWord}}</span></span>
+            <span role="img" aria-label="Serve from the {{p.fromWord}} box" style="display: flex; gap: 4px; padding: 4px; border-radius: 6px; border: 3px solid {{p.ink}}">
+              <span style="width: 24px; height: 44px; border-radius: 3px; background: {{p.boxL}}"></span>
+              <span style="width: 24px; height: 44px; border-radius: 3px; background: {{p.boxR}}"></span>
+            </span>
+          </span>
+        </sc-if>
+      </div>
+    </div>
+  </sc-for>
+  <div role="group" aria-label="Set {{setNo}}. Games {{bG}} to {{rG}}. Sets {{bS}} to {{rS}}" style="height: 96px; flex: none; display: flex; align-items: center; justify-content: space-between; background: {{centerBg}}; padding: 0 16px; box-sizing: border-box">
+    <span class="bc" style="font-size: 15px; letter-spacing: 3px; color: {{muted}}; writing-mode: vertical-rl; transform: rotate(180deg)">SET {{setNo}}</span>
+    <div style="display: flex; align-items: center; gap: 10px">
+      <span class="bc" style="font-size: 13px; letter-spacing: 3px; color: {{muted}}">GAMES</span>
+      <span class="bc" style="font-size: 72px; line-height: .9; color: {{cInk}}; border-bottom: 4px solid {{bLine}}; padding: 0 4px">{{bG}}</span>
+      <span class="bc" style="font-size: 72px; line-height: .9; color: {{cInk}}; border-bottom: 4px solid {{rLine}}; padding: 0 4px">{{rG}}</span>
+    </div>
+    <div style="display: flex; align-items: center; gap: 8px">
+      <span class="bc" style="font-size: 13px; letter-spacing: 3px; color: {{muted}}">SETS</span>
+      <span class="bc" style="font-size: 42px; line-height: 1; color: {{cInkSoft}}">{{bS}}</span>
+      <span class="bc" style="font-size: 42px; line-height: 1; color: {{cInkSoft}}">{{rS}}</span>
+    </div>
+  </div>
+  <sc-for list="{{right}}" as="p" hint-placeholder-list="{{ [] }}">
+    <div style="position: relative; flex: 1; min-width: 0; min-height: 0; box-sizing: border-box; background: {{p.panel}}; border: {{p.border}}; display: flex; flex-direction: column">
+      <div style="height: 6px; background: {{p.stripe}}"></div>
+      <div style="display: flex; align-items: center; justify-content: {{p.nameAlign}}; padding: 8px 18px 0; height: 44px; box-sizing: border-box">
+        <span class="bc" style="font-size: 30px; line-height: 1; color: {{p.name}}; letter-spacing: 1px">{{p.team}}</span>
+      </div>
+      <div style="flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 0 {{p.padR}}px 0 {{p.padL}}px">
+        <span class="bc" style="font-size: 280px; font-weight: 900; line-height: .76; color: {{p.ink}}; letter-spacing: -4px">{{p.points}}</span>
+      </div>
+      <div style="height: 82px; box-sizing: border-box; padding: 0 10px 12px; display: flex; align-items: flex-end; justify-content: space-between; gap: 6px">
+        <sc-if value="{{p.serving}}" hint-placeholder-val="{{ false }}">
+          <span class="pulse bc" style="display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 12px 0 6px; white-space: nowrap; border-radius: 999px; background: {{p.serveBg}}; color: {{p.serveInk}}; font-size: 25px; line-height: 1">
+            <svg aria-hidden="true" width="28" height="28" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="#E6FF1A" stroke="#0B0A16" stroke-width="2.5"></circle><path d="M6 8 C14 12 14 20 6 24 M26 8 C18 12 18 20 26 24" fill="none" stroke="#0B0A16" stroke-width="2.2"></path></svg>
+            {{p.server}} SERVES
+          </span>
+          <span style="display: flex; align-items: center; gap: 10px">
+            <span class="bc" style="display: flex; flex-direction: column; align-items: flex-end; line-height: .95; color: {{p.ink}}"><span style="font-size: 15px; letter-spacing: 2px; opacity: .75">FROM</span><span style="font-size: 34px">{{p.fromWord}}</span></span>
+            <span role="img" aria-label="Serve from the {{p.fromWord}} box" style="display: flex; gap: 4px; padding: 4px; border-radius: 6px; border: 3px solid {{p.ink}}">
+              <span style="width: 24px; height: 44px; border-radius: 3px; background: {{p.boxL}}"></span>
+              <span style="width: 24px; height: 44px; border-radius: 3px; background: {{p.boxR}}"></span>
+            </span>
+          </span>
+        </sc-if>
+      </div>
+    </div>
+  </sc-for>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["stadium","daylight","teams","led"],"default":"stadium"},"server":{"editor":"enum","options":["blue","red"],"default":"blue"},"from":{"editor":"enum","options":["right","left"],"default":"right"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var p = this.props;
+    var theme = p.theme || 'stadium', srv = p.server || 'blue', from = p.from || 'right';
+    var T = {
+      stadium: { label: 'STADIUM', bg: '#000000', gap: 6, labelBg: '#000000', labelInk: '#8A8A8A',
+        team: { blue: { panel: '#111111', stripe: '#3D8BFF', name: '#6FA8FF' }, red: { panel: '#111111', stripe: '#FF8A1F', name: '#FFA04D' } },
+        ink: '#FFFFFF', muted: '#9A9A9A', centerBg: '#070707', cInk: '#E6E6E6', cInkSoft: '#A8A8A8', serveBg: '#D4FF00', serveInk: '#000000', serveBorder: '6px solid #D4FF00', idleBorder: '6px solid #111111', boxOn: '#D4FF00', boxOff: '#333333' },
+      daylight: { label: 'DAYLIGHT', bg: '#FFFFFF', gap: 6, labelBg: '#FFFFFF', labelInk: '#666666',
+        team: { blue: { panel: '#F1F3F6', stripe: '#0047FF', name: '#0038CC' }, red: { panel: '#F1F3F6', stripe: '#E25300', name: '#B84300' } },
+        ink: '#000000', muted: '#555555', centerBg: '#E4E7EC', cInk: '#1A1A1A', cInkSoft: '#555555', serveBg: '#000000', serveInk: '#FFFFFF', serveBorder: '6px solid #000000', idleBorder: '6px solid #F1F3F6', boxOn: '#000000', boxOff: '#C9CED6' },
+      teams: { label: 'TEAM COLOURS', bg: '#0B0A16', gap: 0, labelBg: '#0B0A16', labelInk: '#B9B2DA',
+        team: { blue: { panel: '#1452E6', stripe: '#1452E6', name: '#FFFFFF' }, red: { panel: '#D9480F', stripe: '#D9480F', name: '#FFFFFF' } },
+        ink: '#FFFFFF', muted: '#C9CCE0', centerBg: '#0E0D1C', cInk: '#FFFFFF', cInkSoft: '#C9CCE0', serveBg: '#FFFFFF', serveInk: '#0B0A16', serveBorder: '6px solid #FFFFFF', idleBorder: '6px solid transparent', boxOn: '#FFFFFF', boxOff: 'rgba(255,255,255,.28)' },
+      led: { label: 'LED BOARD', bg: '#050505', gap: 6, labelBg: '#050505', labelInk: '#7A6A40',
+        team: { blue: { panel: '#0C0C0C', stripe: '#00C8FF', name: '#00C8FF' }, red: { panel: '#0C0C0C', stripe: '#FFB000', name: '#FFB000' } },
+        ink: null, muted: '#6E6E6E', centerBg: '#050505', cInk: '#D8D8D8', cInkSoft: '#8A8A8A', serveBg: '#FFFFFF', serveInk: '#000000', serveBorder: '6px solid #FFFFFF', idleBorder: '6px solid #0C0C0C', boxOn: '#FFFFFF', boxOff: '#2A2A2A' }
+    }[theme];
+    var data = {
+      blue: { team: 'LILY · KIM', sets: 1, games: 4, points: '30', server: 'KIM' },
+      red: { team: 'DANI · ANA', sets: 0, games: 3, points: '15', server: 'ANA' }
+    };
+    var panels = ['blue', 'red'].map(function (k, i) {
+      var tm = T.team[k], d = data[k], serving = srv === k;
+      var ink = T.ink || tm.stripe;
+      return {
+        panel: tm.panel, stripe: tm.stripe, padL: 0, padR: 0, nameAlign: 'flex-start', name: tm.name, ink: ink, muted: T.muted,
+        border: serving ? T.serveBorder : T.idleBorder,
+        team: d.team, sets: d.sets, games: d.games, points: d.points,
+        serving: serving, server: d.server, serveBg: T.serveBg, serveInk: T.serveInk,
+        fromWord: from === 'right' ? 'RIGHT' : 'LEFT',
+        boxL: from === 'left' ? T.boxOn : T.boxOff, boxR: from === 'right' ? T.boxOn : T.boxOff
+      };
+    });
+    var inkOf = function (k) { return T.ink || T.team[k].stripe; };
+    return { bG: data.blue.games, rG: data.red.games, bS: data.blue.sets, rS: data.red.sets, bInk: inkOf('blue'), rInk: inkOf('red'), bLine: T.team.blue.stripe, rLine: T.team.red.stripe, centerBg: T.centerBg, cInk: T.cInk, cInkSoft: T.cInkSoft, setNo: data.blue.sets + data.red.sets + 1, left: [panels[0]], right: [panels[1]], muted: T.muted, panels: panels, bg: T.bg, gap: T.gap, label: T.label, labelBg: T.labelBg, labelInk: T.labelInk };
+  }
+}
+</script>
+</body>
+</html>
