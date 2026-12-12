@@ -121,7 +121,7 @@ function IntroRun(p: { done: () => void }) {
   }, [skipped, tall])
   useEffect(() => () => hush(), [])
   useEffect(() => {
-    const id = window.setTimeout(() => music.cue('title'), skipped ? 300 : (T_POP + 2.1) * 1000)
+    const id = window.setTimeout(() => music.cue('intro'), skipped ? 300 : (T_POP + 2.1) * 1000)
     return () => clearTimeout(id)
   }, [skipped])
 

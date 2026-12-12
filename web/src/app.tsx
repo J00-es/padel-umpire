@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { WebMatch, WebHistory } from '@engine'
 import { announcer, myClipKey, voiceFolder, type Seg } from './audio'
 import { files } from './idb'
-import { music, ownKey, SLOTS, type Cue, type MusicTheme, type Slot } from './music'
+import { music, SECTIONS, type Cue, type MusicTheme, type Section } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
 import * as google from './google'
@@ -312,10 +312,11 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
 /** Music on or off, on the home screen and in Settings. The umpire's voice has its own setting (Announcer). */
 function SoundToggle(p: { s: S }) {
   const [muted, setMuted] = useState(music.muted)
-  const off = muted || music.theme === 'off'
+  const silent = () => music.theme === 'off' && !music.hasOwn()
+  const off = muted || silent()
   const flip = () => {
     music.unlock()
-    if (music.theme === 'off') { music.setTheme('90s'); music.setMuted(false); setMuted(false); return }
+    if (silent()) { music.setTheme('90s'); music.setMuted(false); setMuted(false); return }
     music.setMuted(!muted); setMuted(!muted)
   }
   return (
@@ -924,56 +925,57 @@ function MusicSettings(p: { s: S }) {
   const { s } = p
   const [theme, setTheme] = useState<MusicTheme>(music.theme)
   const [vol, setVol] = useState(music.volume)
-  const [own, setOwn] = useState<Set<string>>(new Set())
-  const refresh = () => void files.keys('music/').then(k => setOwn(new Set(k)))
-  useEffect(refresh, [])
+  const [, bump] = useState(0)
+  useEffect(() => { music.onChange = () => bump(n => n + 1); return () => { music.onChange = () => {} } }, [])
   const pick = (t: MusicTheme) => { music.unlock(); music.setTheme(t); setTheme(t) }
-  const label = (sl: Slot) => ({
-    title: tr(s, 'HOME & MENUS', 'INICIO Y MENÚS'), select: tr(s, 'PLAYERS & RULES', 'JUGADORES Y REGLAS'),
-    lobby: tr(s, 'HOME UNTIL THE TEAMS ARE SET', 'INICIO HASTA ELEGIR EQUIPOS'), vs: tr(s, 'VS INTRO', 'INTRO VS'),
-  })[sl]
-  const choose = (sl: Slot) => {
+  const label = (sec: Section) => ({
+    intro: tr(s, 'INTRO SONG (PADELPOP LOGO)', 'CANCIÓN DE INTRO (LOGO PADELPOP)'),
+    title: tr(s, 'HOME & MENUS', 'INICIO Y MENÚS'),
+    select: tr(s, 'PLAYERS & RULES', 'JUGADORES Y REGLAS'),
+    vs: tr(s, 'VS INTRO', 'INTRO VS'),
+  })[sec]
+  const choose = (sec: Section) => {
     const inp = document.createElement('input')
     inp.type = 'file'; inp.accept = 'audio/*'
     inp.onchange = async () => {
       const f = inp.files?.[0]
-      if (!f || theme === 'off') return
-      await files.put(ownKey(theme, sl), f)
-      refresh(); music.setTheme(theme)
+      if (!f) return
+      await music.setOwn(sec, f)
+      music.preview(sec)
     }
     inp.click()
   }
-  const clear = async (sl: Slot) => { if (theme === 'off') return; await files.del(ownKey(theme, sl)); refresh(); music.setTheme(theme) }
+  const builtInName = theme === 'off' ? tr(s, 'SILENT', 'SILENCIO') : tr(s, `BUILT-IN ${theme.toUpperCase()}`, `INCLUIDA ${theme.toUpperCase()}`)
   return (
     <div class="music-set">
       <div class="section it">{tr(s, 'MUSIC', 'MÚSICA')}</div>
       <div class="chips">
         <Chip class="slanted" label={tr(s, "90s ARCADE", 'ARCADE 90s')} on={theme === '90s'} onClick={() => pick('90s')} />
         <Chip class="slanted" label="2010s" on={theme === '2010s'} onClick={() => pick('2010s')} />
-        <Chip class="slanted" label={tr(s, 'NO MUSIC', 'SIN MÚSICA')} on={theme === 'off'} onClick={() => pick('off')} />
+        <Chip class="slanted" label={tr(s, 'NO BUILT-IN MUSIC', 'SIN MÚSICA INCLUIDA')} on={theme === 'off'} onClick={() => pick('off')} />
       </div>
       <p class="hint">{theme === '90s' ? tr(s, 'Arcade fighter: a heroic title theme, a bouncy player select and a versus fanfare.', 'Arcade de lucha: tema de portada épico, selección de jugadores animada y fanfarria del VS.')
         : theme === '2010s' ? tr(s, 'Dark and heavy: one loop from home until the teams are set, then a versus drop.', 'Oscuro y potente: un bucle desde el inicio hasta elegir equipos y un drop en el VS.')
-        : tr(s, 'Menus stay silent.', 'Los menús quedan en silencio.')} {tr(s, 'Music never plays on the scoreboard or while the mic listens.', 'La música nunca suena en el marcador ni mientras escucha el micro.')}</p>
-      {theme !== 'off' && (
-        <div class="pcard" style={{ maxWidth: 620 }}>
-          <div class="row"><h2 class="it" style={{ fontSize: 16 }}>{tr(s, 'MUSIC VOLUME', 'VOLUMEN')}</h2><span class="it">{Math.round(vol * 100)}%</span></div>
-          <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={tr(s, 'Music volume', 'Volumen de la música')}
-            onInput={e => { const v = Number((e.target as HTMLInputElement).value); setVol(v); music.setVolume(v) }} />
-          <h2 class="it" style={{ fontSize: 16, marginTop: 8 }}>{tr(s, 'YOUR OWN TRACKS', 'TUS PROPIAS CANCIONES')}</h2>
-          <p>{tr(s, 'Optional: pick an audio file on this phone for any part. It stays on this phone only.', 'Opcional: elige un archivo de audio de este móvil para cualquier parte. Se queda solo en este móvil.')}</p>
-          {SLOTS[theme].map(sl => {
-            const has = own.has(ownKey(theme, sl))
-            return (
-              <div class="row own-row">
-                <span class="it" style={{ flex: 1, fontSize: 13 }}>{label(sl)}<small style={{ display: 'block', color: has ? C.volt : C.dim }}>{has ? tr(s, 'YOUR FILE', 'TU ARCHIVO') : tr(s, 'BUILT-IN', 'INCLUIDA')}</small></span>
-                <Chip label={has ? tr(s, 'CHANGE', 'CAMBIAR') : tr(s, 'CHOOSE FILE', 'ELEGIR')} on={false} onClick={() => choose(sl)} />
-                {has && <Chip label={tr(s, 'USE BUILT-IN', 'USAR INCLUIDA')} on={false} onClick={() => void clear(sl)} />}
-              </div>
-            )
-          })}
-        </div>
-      )}
+        : tr(s, 'Only the songs you pick below play.', 'Solo suenan las canciones que elijas abajo.')} {tr(s, 'Music never plays on the scoreboard or while the mic listens.', 'La música nunca suena en el marcador ni mientras escucha el micro.')}</p>
+      <div class="pcard" style={{ maxWidth: 620 }}>
+        <div class="row"><h2 class="it" style={{ fontSize: 16 }}>{tr(s, 'MUSIC VOLUME', 'VOLUMEN')}</h2><span class="it">{Math.round(vol * 100)}%</span></div>
+        <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={tr(s, 'Music volume', 'Volumen de la música')}
+          onInput={e => { const v = Number((e.target as HTMLInputElement).value); setVol(v); music.setVolume(v) }} />
+        <h2 class="it" style={{ fontSize: 16, marginTop: 8 }}>{tr(s, 'SONG FOR EACH PART', 'CANCIÓN PARA CADA PARTE')}</h2>
+        <p>{tr(s, 'Pick any audio file on this phone for any part. It stays on this phone only and plays whatever music style is chosen above.', 'Elige cualquier archivo de audio de este móvil para cada parte. Se queda solo en este móvil y suena con cualquier estilo elegido arriba.')}</p>
+        {SECTIONS.map(sec => {
+          const name = music.ownName(sec)
+          return (
+            <div class="row own-row" data-sec={sec}>
+              <span class="it" style={{ flex: '1 1 200px', minWidth: 0, fontSize: 13 }}>{label(sec)}
+                <small style={{ display: 'block', color: name ? C.volt : C.dim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name ?? builtInName}</small></span>
+              <Chip label={tr(s, 'PLAY', 'OÍR')} on={false} onClick={() => music.preview(sec)} />
+              <Chip label={name ? tr(s, 'CHANGE', 'CAMBIAR') : tr(s, 'CHOOSE FILE', 'ELEGIR')} on={false} onClick={() => choose(sec)} />
+              {name && <Chip label={tr(s, 'USE BUILT-IN', 'USAR INCLUIDA')} on={false} onClick={() => void music.clearOwn(sec)} />}
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

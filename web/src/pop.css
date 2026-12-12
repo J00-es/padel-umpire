@@ -360,7 +360,7 @@
 .rb:disabled { opacity: .4; }
 @keyframes recPulse { 50% { filter: brightness(1.3); } }
 .music-set { margin-top: 14px; }
-.music-set .own-row { gap: 8px; margin-top: 6px; }
+.music-set .own-row { gap: 8px; margin-top: 6px; flex-wrap: wrap; }
 
 /* Phone fixes: everything fits short landscape screens and narrow portrait ones. */
 @media (max-width: 400px) {

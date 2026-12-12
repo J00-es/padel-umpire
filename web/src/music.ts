@@ -8,12 +8,15 @@
 import { files } from './idb'
 
 export type MusicTheme = '90s' | '2010s' | 'off'
-export type Cue = 'title' | 'select' | 'vs' | null
-export type Slot = 'title' | 'select' | 'vs' | 'lobby'
-
-/** The slots each theme has, in the order the settings list them. */
-export const SLOTS: Record<Exclude<MusicTheme, 'off'>, Slot[]> = { '90s': ['title', 'select', 'vs'], '2010s': ['lobby', 'vs'] }
-export const ownKey = (theme: string, slot: Slot) => `music/${theme}/${slot}`
+/** The parts of the app that have their own music. Each can play a song the person picks instead of the built-in one. */
+export type Section = 'intro' | 'title' | 'select' | 'vs'
+export const SECTIONS: Section[] = ['intro', 'title', 'select', 'vs']
+export type Cue = Section | null
+type Slot = 'title' | 'select' | 'vs' | 'lobby'
+const ownKey = (sec: Section) => `music/own/${sec}`
+/** Which built-in track plays in a part. */
+const builtIn = (theme: '90s' | '2010s', sec: Section): Slot =>
+  sec === 'vs' ? 'vs' : theme === '2010s' ? 'lobby' : sec === 'select' ? 'select' : 'title'
 
 // ---------- Notes ----------
 
@@ -327,7 +330,7 @@ function limiter(c: AudioContext) {
   return l
 }
 
-type Playing = { slot: Slot; gain: GainNode; stop: () => void }
+type Playing = { key: string; gain: GainNode; stop: () => void }
 
 class Music {
   private c: AudioContext | null = null
@@ -337,6 +340,10 @@ class Music {
   private wanted: Cue = null
   private hidden = false
   private token = 0
+  /** File names of the person's own songs, by part. */
+  private own = new Map<Section, string>()
+  /** Called when the own songs change, so settings screens refresh. */
+  onChange: () => void = () => {}
   theme: MusicTheme = '90s'
   muted = false
   volume = 0.6
@@ -348,6 +355,10 @@ class Music {
       if (typeof saved.volume === 'number') this.volume = saved.volume
       this.muted = !!saved.muted
     } catch { /* first run */ }
+    void Promise.all(SECTIONS.map(async sec => {
+      const f = await files.get(ownKey(sec))
+      if (f) this.own.set(sec, (f as File).name || 'song')
+    })).then(() => { this.onChange(); if (!this.now) this.cue(this.wanted, true) })
     document.addEventListener('visibilitychange', () => {
       this.hidden = document.visibilityState === 'hidden'
       if (this.hidden) void this.c?.suspend().catch(() => {})
@@ -392,15 +403,32 @@ class Music {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0.18 : 1, t + (on ? 0.08 : 0.6))
   }
 
-  /** Which music the current screen wants. The same slot carries on without restarting. */
+  /** The name of the song picked for a part, if any. */
+  ownName(sec: Section) { return this.own.get(sec) ?? null }
+  hasOwn() { return this.own.size > 0 }
+  async setOwn(sec: Section, f: File) {
+    await files.put(ownKey(sec), f)
+    this.own.set(sec, f.name || 'song'); this.onChange()
+    if (this.wanted === sec) this.cue(sec, true)
+  }
+  async clearOwn(sec: Section) {
+    await files.del(ownKey(sec))
+    this.own.delete(sec); this.onChange()
+    if (this.wanted === sec) this.cue(sec, true)
+  }
+  /** Plays what a part would play, for trying it out in settings. */
+  preview(sec: Section) { this.unlock(); this.cue(sec, true) }
+
+  /** Which music the current screen wants. The same song carries on without restarting. */
   cue(c: Cue, force = false) {
     this.wanted = c
-    if (this.theme === 'off' || this.muted || !c) { this.halt(); return }
-    const slot: Slot = this.theme === '2010s' && c !== 'vs' ? 'lobby' : c
-    if (!force && this.now?.slot === slot) return
+    if (this.muted || !c) { this.halt(); return }
+    const key = this.own.has(c) ? 'own:' + c : this.theme === 'off' ? null : `${this.theme}:${builtIn(this.theme, c)}`
+    if (!key) { this.halt(); return }
+    if (!force && this.now?.key === key) return
     this.halt()
     if (this.locked()) return
-    void this.start(this.theme, slot)
+    void this.start(key, c)
   }
 
   /** A short start blip for the studio gate. */
@@ -416,24 +444,25 @@ class Music {
     window.setTimeout(p.stop, 500)
   }
 
-  private async start(theme: '90s' | '2010s', slot: Slot) {
+  private async start(key: string, sec: Section) {
     const c = this.ctx()
     const tok = this.token
     const gain = c.createGain()
     gain.connect(this.master!)
-    const own = await files.get(ownKey(theme, slot))
+    const own = key.startsWith('own:') ? await files.get(ownKey(sec)) : undefined
     if (tok !== this.token) { gain.disconnect(); return }
     let playing: Playing
     if (own) {
       const el = new Audio(URL.createObjectURL(own))
-      el.loop = slot !== 'vs'
+      el.loop = sec !== 'vs'
       const src = c.createMediaElementSource(el)
       src.connect(gain)
       void el.play().catch(() => {})
-      playing = { slot, gain, stop: () => { el.pause(); URL.revokeObjectURL(el.src); src.disconnect(); gain.disconnect() } }
+      playing = { key, gain, stop: () => { el.pause(); URL.revokeObjectURL(el.src); src.disconnect(); gain.disconnect() } }
     } else {
+      const [theme, slot] = key.split(':') as ['90s' | '2010s', Slot]
       const track = TRACKS[slot][theme]
-      if (!track) return
+      if (!track) { gain.disconnect(); return }
       const kit = new Kit(c, gain)
       const st = 60 / track.bpm / 4, barDur = st * 16
       let bar = 0, next = c.currentTime + 0.08, alive = true
@@ -447,7 +476,7 @@ class Music {
       }
       tick()
       const timer = window.setInterval(tick, 60)
-      playing = { slot, gain, stop: () => { alive = false; clearInterval(timer); gain.disconnect() } }
+      playing = { key, gain, stop: () => { alive = false; clearInterval(timer); gain.disconnect() } }
     }
     this.now = playing
   }
