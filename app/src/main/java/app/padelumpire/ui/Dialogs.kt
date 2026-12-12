@@ -43,8 +43,10 @@ fun VolumeControls(act: MainActivity) {
             value = pct.toFloat(), onValueChange = { v -> act.app.settings.update { it.copy(umpireLoudness = (v / 25f).roundToInt() * 25) } },
             valueRange = Announcer.MIN_LOUDNESS.toFloat()..Announcer.MAX_LOUDNESS.toFloat(), modifier = Modifier.testTag("loudness"),
         )
-        Text(tr("Above 100% the voice is boosted with a limiter, so it gets louder without crackling. 150% is the default; try 250–400% outdoors.",
-            "Por encima del 100% la voz se refuerza con un limitador: suena más fuerte sin distorsión. 150% por defecto; prueba 250–400% al aire libre."), color = C.Dim, fontSize = 13.sp)
+        Text(if (app.padelumpire.BuildConfig.V3) tr("Above 100% the voice is boosted with a limiter, so it gets louder without crackling. 150% is the default; try 250–400% outdoors.",
+            "Por encima del 100% la voz se refuerza con un limitador: suena más fuerte sin distorsión. 150% por defecto; prueba 250–400% al aire libre.")
+            else tr("Above 100% the voice is boosted with a limiter, so it gets louder without crackling. 200% is the default; try 300–400% outdoors.",
+            "Por encima del 100% la voz se refuerza con un limitador: suena más fuerte sin distorsión. 200% por defecto; prueba 300–400% al aire libre."), color = C.Dim, fontSize = 13.sp)
         Text(tr("Phone media volume: $media / $max", "Volumen multimedia del teléfono: $media / $max"), fontWeight = FontWeight.Bold)
         Slider(value = media.toFloat(), onValueChange = { v ->
             media = v.roundToInt()

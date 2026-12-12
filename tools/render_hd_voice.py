@@ -54,7 +54,9 @@ def clips_for(voice, tools):
         # PadelPop's Arena pack: every classic clip, every short-script clip and the hype lines.
         allc = dict(classic); allc.update(short)
         return [(i, t, f"v3/assets/voice/{voice}") for i, t in allc.items()]
-    out = [(i, t, f"main/assets/voice/{voice}") for i, t in classic.items()]
+    # The HD clips go to PadelPop's own assets (v3), which replace the shared main/ ones in that app only,
+    # so the classic Padel Umpire keeps its original voices.
+    out = [(i, t, f"v3/assets/voice/{voice}") for i, t in classic.items()]
     out += [(i, t, f"v3/assets/voice/{voice}") for i, t in short.items() if i.startswith("s_")]
     return out
 

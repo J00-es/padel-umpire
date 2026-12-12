@@ -15,10 +15,16 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
+/** PadelPop's studio clips are mastered louder, so it starts at 150%; the classic app keeps 200%. */
+val DEFAULT_LOUDNESS: Int = if (BuildConfig.V3) 150 else 200
+
 @Serializable
 enum class VoiceChoice(private val en: String, private val es: String, private val folderEn: String?, private val folderEs: String?) {
-    GEORGE("George · British male (studio)", "Álex · voz masculina (estudio)", "george", "alex"),
-    EMMA("Emma · British female (studio)", "Dora · voz femenina (estudio)", "emma", "dora"),
+    // PadelPop bundles the 48 kHz studio renders of these voices; the classic app keeps the original Kokoro ones.
+    GEORGE(if (BuildConfig.V3) "George · British male (studio)" else "George · British male (Kokoro)",
+        if (BuildConfig.V3) "Álex · voz masculina (estudio)" else "Álex · voz masculina (Kokoro)", "george", "alex"),
+    EMMA(if (BuildConfig.V3) "Emma · British female (studio)" else "Emma · British female (Kokoro)",
+        if (BuildConfig.V3) "Dora · voz femenina (estudio)" else "Dora · voz femenina (Kokoro)", "emma", "dora"),
     /** PadelPop only: a hype announcer that adds one short line on big moments. */
     ARENA("Arena · hype announcer", "Arena · locutor épico", "arena_en", "arena_es"),
     MY_VOICE("My voice (clips you record)", "Mi voz (clips que grabas)", null, null),
@@ -94,8 +100,8 @@ data class AppSettings(
     /** A short tick for every press, so you can count without looking. */
     val clickerTick: Boolean = true,
     /** Umpire loudness in percent of the clip level. Above 100 the sound is boosted (with a limiter). */
-    val umpireLoudness: Int = 150,
-    /** Set once the 48 kHz studio voices are in: they are mastered louder and cleaner, so the old 200% default came down to 150%. */
+    val umpireLoudness: Int = DEFAULT_LOUDNESS,
+    /** Set once the 48 kHz studio voices are in (PadelPop): they are mastered louder and cleaner, so the old 200% default came down to 150%. */
     val hdVoice: Boolean = true,
     /** Show the court with the players on the score screen. */
     val showCourt: Boolean = true,
@@ -147,7 +153,7 @@ class SettingsRepo(ctx: Context) {
             runCatching { json.decodeFromString(AppSettings.serializer(), raw) }.getOrNull()?.let { s ->
                 // Settings saved before the studio voices: an untouched 200% default would push the new,
                 // already loud clips into the limiter, so it moves to the new default once.
-                if ("\"hdVoice\"" !in raw && s.umpireLoudness == 200) s.copy(umpireLoudness = 150) else s
+                if (BuildConfig.V3 && "\"hdVoice\"" !in raw && s.umpireLoudness == 200) s.copy(umpireLoudness = 150) else s
             }
         }
         ?: AppSettings()
