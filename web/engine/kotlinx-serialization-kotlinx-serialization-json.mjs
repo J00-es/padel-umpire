@@ -1056,7 +1056,7 @@ class JsonPath {
     // Inline function 'kotlin.text.buildString' call
     // Inline function 'kotlin.apply' call
     var this_0 = StringBuilder.v();
-    this_0.sa('$');
+    this_0.ta('$');
     // Inline function 'kotlin.repeat' call
     var times = this.u1c_1 + 1 | 0;
     var inductionVariable = 0;
@@ -1068,24 +1068,24 @@ class JsonPath {
         if (!(element == null) ? isInterface(element, SerialDescriptor) : false) {
           if (equals(element.kp(), LIST_getInstance())) {
             if (!(this.t1c_1[index] === -1)) {
-              this_0.sa('[');
+              this_0.ta('[');
               this_0.ze(this.t1c_1[index]);
-              this_0.sa(']');
+              this_0.ta(']');
             }
           } else {
             var idx = this.t1c_1[index];
             if (idx >= 0) {
-              this_0.sa('.');
-              this_0.sa(element.op(idx));
+              this_0.ta('.');
+              this_0.ta(element.op(idx));
             }
           }
         } else {
           if (!(element === Tombstone_instance)) {
-            this_0.sa('[');
-            this_0.sa("'");
-            this_0.ra(element);
-            this_0.sa("'");
-            this_0.sa(']');
+            this_0.ta('[');
+            this_0.ta("'");
+            this_0.sa(element);
+            this_0.ta("'");
+            this_0.ta(']');
           }
         }
       }
@@ -1334,7 +1334,7 @@ class StreamingJsonDecoder extends AbstractDecoder {
     this.h17_1.f1e(newMode.q1e_1);
     checkLeadingComma(this);
     var tmp;
-    switch (newMode.v2_1) {
+    switch (newMode.w2_1) {
       case 1:
       case 2:
       case 3:
@@ -1390,7 +1390,7 @@ class StreamingJsonDecoder extends AbstractDecoder {
   }
   ds(descriptor) {
     var index;
-    switch (this.g17_1.v2_1) {
+    switch (this.g17_1.w2_1) {
       case 0:
         index = decodeObjectIndex(this, descriptor);
         break;
@@ -1411,17 +1411,17 @@ class StreamingJsonDecoder extends AbstractDecoder {
   }
   ar() {
     var value = this.h17_1.u1e();
-    if (!value.equals(toLong(value.o3()))) {
+    if (!value.equals(toLong(value.p3()))) {
       this.h17_1.a1c("Failed to parse byte for input '" + value.toString() + "'");
     }
-    return value.o3();
+    return value.p3();
   }
   br() {
     var value = this.h17_1.u1e();
-    if (!value.equals(toLong(value.p3()))) {
+    if (!value.equals(toLong(value.q3()))) {
       this.h17_1.a1c("Failed to parse short for input '" + value.toString() + "'");
     }
-    return value.p3();
+    return value.q3();
   }
   cr() {
     var value = this.h17_1.u1e();
@@ -1518,7 +1518,7 @@ class JsonDecoderForUnsignedTypes extends AbstractDecoder {
   }
   ds(descriptor) {
     var message = 'unsupported';
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
   cr() {
     var tmp0 = this.v1e_1;
@@ -1621,7 +1621,7 @@ class StreamingJsonEncoder extends AbstractEncoder {
     $this.k1d_1 = false;
     $this.l1d_1 = null;
     $this.m1d_1 = null;
-    var i = $this.g1d_1.v2_1;
+    var i = $this.g1d_1.w2_1;
     if (!($this.h1d_1 == null)) {
       if (!($this.h1d_1[i] === null) || !($this.h1d_1[i] === $this)) {
         $this.h1d_1[i] = $this;
@@ -1654,7 +1654,7 @@ class StreamingJsonEncoder extends AbstractEncoder {
         tmp = !this.c19().x16_1.b19_1.equals(ClassDiscriminatorMode_NONE_getInstance());
       } else {
         var tmp_0;
-        switch (this.c19().x16_1.b19_1.v2_1) {
+        switch (this.c19().x16_1.b19_1.w2_1) {
           case 0:
           case 2:
             tmp_0 = false;
@@ -1720,7 +1720,7 @@ class StreamingJsonEncoder extends AbstractEncoder {
       return this;
     }
     var tmp1_safe_receiver = this.h1d_1;
-    var tmp2_elvis_lhs = tmp1_safe_receiver == null ? null : tmp1_safe_receiver[newMode.v2_1];
+    var tmp2_elvis_lhs = tmp1_safe_receiver == null ? null : tmp1_safe_receiver[newMode.w2_1];
     return tmp2_elvis_lhs == null ? StreamingJsonEncoder.x1e(this.e1d_1, this.f1d_1, newMode, this.h1d_1) : tmp2_elvis_lhs;
   }
   nr(descriptor) {
@@ -1731,7 +1731,7 @@ class StreamingJsonEncoder extends AbstractEncoder {
     }
   }
   gs(descriptor, index) {
-    switch (this.g1d_1.v2_1) {
+    switch (this.g1d_1.w2_1) {
       case 1:
         if (!this.e1d_1.r1a_1) {
           this.e1d_1.x1a(_Char___init__impl__6a9atx(44));
@@ -2146,7 +2146,7 @@ class AbstractJsonTreeDecoder extends NamedValueDecoder {
         // Inline function 'kotlin.ranges.contains' call
         var this_0 = numberRangeToNumber(-128, 127);
         if (contains_0(isInterface(this_0, ClosedRange) ? this_0 : THROW_CCE(), result)) {
-          tmp_1 = result.o3();
+          tmp_1 = result.p3();
         } else {
           tmp_1 = null;
         }
@@ -2193,7 +2193,7 @@ class AbstractJsonTreeDecoder extends NamedValueDecoder {
         // Inline function 'kotlin.ranges.contains' call
         var this_0 = numberRangeToNumber(-32768, 32767);
         if (contains_0(isInterface(this_0, ClosedRange) ? this_0 : THROW_CCE(), result)) {
-          tmp_1 = result.p3();
+          tmp_1 = result.q3();
         } else {
           tmp_1 = null;
         }
@@ -2826,7 +2826,7 @@ class AbstractJsonTreeEncoder extends NamedValueEncoder {
           tmp = !this.c19().x16_1.b19_1.equals(ClassDiscriminatorMode_NONE_getInstance());
         } else {
           var tmp_0;
-          switch (this.c19().x16_1.b19_1.v2_1) {
+          switch (this.c19().x16_1.b19_1.w2_1) {
             case 0:
             case 2:
               tmp_0 = false;
@@ -3121,7 +3121,7 @@ class JsonTreeListEncoder extends AbstractJsonTreeEncoder {
   }
   v1h(key, element) {
     var idx = toInt(key);
-    this.p1j_1.a6(idx, element);
+    this.p1j_1.b6(idx, element);
   }
   w1h() {
     return new JsonArray(this.p1j_1);
@@ -3528,12 +3528,12 @@ class AbstractJsonLexer {
       if (hasExponent) {
         // Inline function 'kotlin.Long.times' call
         // Inline function 'kotlin.Long.plus' call
-        exponentAccumulator = exponentAccumulator.d3(toLong(10)).b3(toLong(digit));
+        exponentAccumulator = exponentAccumulator.e3(toLong(10)).c3(toLong(digit));
         continue $l$loop_4;
       }
       // Inline function 'kotlin.Long.times' call
       // Inline function 'kotlin.Long.minus' call
-      accumulator = accumulator.d3(toLong(10)).c3(toLong(digit));
+      accumulator = accumulator.e3(toLong(10)).d3(toLong(digit));
       if (accumulator.s1(new Long(0, 0)) > 0) {
         this.a1c('Numeric value overflow');
       }
@@ -3553,8 +3553,8 @@ class AbstractJsonLexer {
     }
     this.n17_1 = current;
     if (hasExponent) {
-      var doubleAccumulator = accumulator.q3() * consumeNumericLiteral$calculateExponent(exponentAccumulator, isExponentPositive);
-      if (doubleAccumulator > (new Long(-1, 2147483647)).q3() || doubleAccumulator < (new Long(0, -2147483648)).q3()) {
+      var doubleAccumulator = accumulator.r3() * consumeNumericLiteral$calculateExponent(exponentAccumulator, isExponentPositive);
+      if (doubleAccumulator > (new Long(-1, 2147483647)).r3() || doubleAccumulator < (new Long(0, -2147483648)).r3()) {
         this.a1c('Numeric value overflow');
       }
       // Inline function 'kotlin.math.floor' call
@@ -3567,7 +3567,7 @@ class AbstractJsonLexer {
     if (isNegative) {
       tmp_0 = accumulator;
     } else if (!accumulator.equals(new Long(0, -2147483648))) {
-      tmp_0 = accumulator.g3();
+      tmp_0 = accumulator.h3();
     } else {
       this.a1c('Numeric value overflow');
     }
@@ -3835,10 +3835,10 @@ class JsonToStringWriter {
     this.d17_1.af(value);
   }
   y1a(char) {
-    this.d17_1.ta(char);
+    this.d17_1.ua(char);
   }
   a1b(text) {
-    this.d17_1.sa(text);
+    this.d17_1.ta(text);
   }
   k1b(text) {
     printQuoted(this.d17_1, text);
@@ -3908,8 +3908,8 @@ function JsonObject$toString$lambda(_destruct__k2r9zo) {
   // Inline function 'kotlin.apply' call
   var this_0 = StringBuilder.v();
   printQuoted(this_0, k);
-  this_0.ta(_Char___init__impl__6a9atx(58));
-  this_0.ra(v);
+  this_0.ua(_Char___init__impl__6a9atx(58));
+  this_0.sa(v);
   return this_0.toString();
 }
 var Companion_instance_0;
@@ -4090,7 +4090,7 @@ function asJsonDecoder(_this__u8e3s4) {
   var tmp0_elvis_lhs = isInterface(_this__u8e3s4, JsonDecoder) ? _this__u8e3s4 : null;
   var tmp;
   if (tmp0_elvis_lhs == null) {
-    throw IllegalStateException.x3('This serializer can be used only with Json format.' + ('Expected Decoder to be JsonDecoder, got ' + toString(getKClassFromExpression(_this__u8e3s4))));
+    throw IllegalStateException.y3('This serializer can be used only with Json format.' + ('Expected Decoder to be JsonDecoder, got ' + toString(getKClassFromExpression(_this__u8e3s4))));
   } else {
     tmp = tmp0_elvis_lhs;
   }
@@ -4103,7 +4103,7 @@ function asJsonEncoder(_this__u8e3s4) {
   var tmp0_elvis_lhs = isInterface(_this__u8e3s4, JsonEncoder) ? _this__u8e3s4 : null;
   var tmp;
   if (tmp0_elvis_lhs == null) {
-    throw IllegalStateException.x3('This serializer can be used only with Json format.' + ('Expected Encoder to be JsonEncoder, got ' + toString(getKClassFromExpression(_this__u8e3s4))));
+    throw IllegalStateException.y3('This serializer can be used only with Json format.' + ('Expected Encoder to be JsonEncoder, got ' + toString(getKClassFromExpression(_this__u8e3s4))));
   } else {
     tmp = tmp0_elvis_lhs;
   }
@@ -4611,24 +4611,24 @@ function validateIfSealed(serializer, actualSerializer, classDiscriminator) {
     var actualName = actualSerializer.ao().jp();
     // Inline function 'kotlin.error' call
     var message = "Sealed class '" + actualName + "' cannot be serialized as base class '" + baseName + "' because" + (" it has property name that conflicts with JSON class discriminator '" + classDiscriminator + "'. ") + 'You can either change class discriminator in JsonConfiguration, rename property with @SerialName annotation or fall back to array polymorphism';
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
 }
 function checkKind_0(kind) {
   if (kind instanceof ENUM) {
     // Inline function 'kotlin.error' call
     var message = "Enums cannot be serialized polymorphically with 'type' parameter. You can use 'JsonBuilder.useArrayPolymorphism' instead";
-    throw IllegalStateException.x3(toString(message));
+    throw IllegalStateException.y3(toString(message));
   }
   if (kind instanceof PrimitiveKind) {
     // Inline function 'kotlin.error' call
     var message_0 = "Primitives cannot be serialized polymorphically with 'type' parameter. You can use 'JsonBuilder.useArrayPolymorphism' instead";
-    throw IllegalStateException.x3(toString(message_0));
+    throw IllegalStateException.y3(toString(message_0));
   }
   if (kind instanceof PolymorphicKind) {
     // Inline function 'kotlin.error' call
     var message_1 = 'Actual serializer for polymorphic cannot be polymorphic itself';
-    throw IllegalStateException.x3(toString(message_1));
+    throw IllegalStateException.y3(toString(message_1));
   }
 }
 function access$validateIfSealed$tPolymorphicKt(serializer, actualSerializer, classDiscriminator) {
@@ -4870,7 +4870,7 @@ function toHexChar(i) {
 }
 function printQuoted(_this__u8e3s4, value) {
   _init_properties_StringOps_kt__fcy1db();
-  _this__u8e3s4.ta(_Char___init__impl__6a9atx(34));
+  _this__u8e3s4.ua(_Char___init__impl__6a9atx(34));
   var lastPos = 0;
   var inductionVariable = 0;
   var last = charSequenceLength(value) - 1 | 0;
@@ -4883,7 +4883,7 @@ function printQuoted(_this__u8e3s4, value) {
       var c = Char__toInt_impl_vasixd(this_0);
       if (c < get_ESCAPE_STRINGS().length && !(get_ESCAPE_STRINGS()[c] == null)) {
         _this__u8e3s4.we(value, lastPos, i);
-        _this__u8e3s4.sa(get_ESCAPE_STRINGS()[c]);
+        _this__u8e3s4.ta(get_ESCAPE_STRINGS()[c]);
         lastPos = i + 1 | 0;
       }
     }
@@ -4891,8 +4891,8 @@ function printQuoted(_this__u8e3s4, value) {
   if (!(lastPos === 0))
     _this__u8e3s4.we(value, lastPos, value.length);
   else
-    _this__u8e3s4.sa(value);
-  _this__u8e3s4.ta(_Char___init__impl__6a9atx(34));
+    _this__u8e3s4.ta(value);
+  _this__u8e3s4.ua(_Char___init__impl__6a9atx(34));
 }
 function toBooleanStrictOrNull_0(_this__u8e3s4) {
   _init_properties_StringOps_kt__fcy1db();
@@ -5182,7 +5182,7 @@ function appendEsc($this, startPosition) {
   if (c === _Char___init__impl__6a9atx(0)) {
     $this.a1c("Invalid escaped char '" + toString_1(currentChar) + "'");
   }
-  $this.q17_1.ta(c);
+  $this.q17_1.ua(c);
   return currentPosition;
 }
 function appendHex($this, source, startPos) {
@@ -5194,7 +5194,7 @@ function appendHex($this, source, startPos) {
     }
     return appendHex($this, source, $this.n17_1);
   }
-  $this.q17_1.ta(numberToChar((((fromHexChar($this, source, startPos) << 12) + (fromHexChar($this, source, startPos + 1 | 0) << 8) | 0) + (fromHexChar($this, source, startPos + 2 | 0) << 4) | 0) + fromHexChar($this, source, startPos + 3 | 0) | 0));
+  $this.q17_1.ua(numberToChar((((fromHexChar($this, source, startPos) << 12) + (fromHexChar($this, source, startPos + 1 | 0) << 8) | 0) + (fromHexChar($this, source, startPos + 2 | 0) << 4) | 0) + fromHexChar($this, source, startPos + 3 | 0) | 0));
   return startPos + 4 | 0;
 }
 function fromHexChar($this, source, currentPosition) {
@@ -5280,13 +5280,13 @@ function consumeNumericLiteral$calculateExponent(exponentAccumulator, isExponent
     case false:
       // Inline function 'kotlin.math.pow' call
 
-      var x = -exponentAccumulator.q3();
+      var x = -exponentAccumulator.r3();
       tmp = Math.pow(10.0, x);
       break;
     case true:
       // Inline function 'kotlin.math.pow' call
 
-      var x_0 = exponentAccumulator.q3();
+      var x_0 = exponentAccumulator.r3();
       tmp = Math.pow(10.0, x_0);
       break;
     default:
@@ -5386,7 +5386,7 @@ function get_schemaCache(_this__u8e3s4) {
   return _this__u8e3s4.z16_1;
 }
 function createMapForCache(initialCapacity) {
-  return HashMap.b8(initialCapacity);
+  return HashMap.c8(initialCapacity);
 }
 //region block: post-declaration
 initMetadataForClass(Json, 'Json');

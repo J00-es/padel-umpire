@@ -103,7 +103,7 @@ details > * + * { margin-top: 8px; }
 
 .board {
   position: fixed; inset: 0; display: grid; background: var(--b-bg); font-family: Barlow, 'Arial Narrow', sans-serif; font-weight: 800;
-  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 .board.wide { grid-template-columns: 1fr 150px 1fr; }
@@ -122,7 +122,7 @@ details > * + * { margin-top: 8px; }
 .pts {
   flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; color: var(--pts);
   font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: -.014em; line-height: .76;
-  font-size: min(62cqh, 46cqw);
+  font-size: min(64cqh, 80cqw);
 }
 .foot { flex: none; height: 82px; display: flex; align-items: flex-end; justify-content: space-between; padding: 0 10px 12px; gap: 8px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 14px 0 6px; border-radius: 21px; background: var(--serve-bg); color: var(--serve-ink); font-size: 25px; white-space: nowrap; animation: pulse 1.6s ease-in-out infinite; }
@@ -184,3 +184,13 @@ details > * + * { margin-top: 8px; }
 
 /* A scoreboard drawn small inside the theme picker. */
 .board.embed { position: absolute; inset: auto; left: 0; top: 0; width: 844px; height: 390px; padding: 0; pointer-events: none; }
+
+/* The serve line shrinks with its half so the court box never gets cut off on a phone. */
+.foot { height: auto; min-height: clamp(52px, 22cqw, 82px); padding: 0 clamp(4px, 2cqw, 10px) clamp(6px, 3cqw, 12px); gap: clamp(4px, 2cqw, 8px); }
+.pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; height: clamp(28px, 11cqw, 42px); font-size: clamp(13px, 6.2cqw, 25px); padding: 0 clamp(8px, 3cqw, 14px) 0 clamp(3px, 1.4cqw, 6px); }
+.pill .ball { width: clamp(18px, 7cqw, 28px); height: clamp(18px, 7cqw, 28px); flex: none; }
+.from { flex: none; column-gap: clamp(4px, 2cqw, 8px); }
+.from small { font-size: clamp(9px, 3.6cqw, 15px); letter-spacing: 1px; }
+.from b { font-size: clamp(17px, 8.4cqw, 34px); }
+.court { padding: clamp(2px, 1cqw, 4px); gap: clamp(2px, 1cqw, 4px); border-width: clamp(2px, .8cqw, 3px); }
+.court i { width: clamp(11px, 5.4cqw, 24px); height: clamp(20px, 10cqw, 44px); }

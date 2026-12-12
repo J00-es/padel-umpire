@@ -3,6 +3,7 @@
 // skip it; tap the logo to go on.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Bg, Frame, img, reducedMotion, useViewport } from './kit'
+import { music } from './music'
 
 const W = 422, H = 195, TY = 100, S = 2
 const T_TXT = 0.5, T_D1 = 1.1, T_D2 = 1.4, T_PRES = 1.9, T_BLINK = 3.2, T_FADE = 4.0, T_POP = 4.5, L0 = 0.4
@@ -53,22 +54,24 @@ function draw(x: CanvasRenderingContext2D, t: number, tall: boolean) {
 }
 
 // ---- The jingle: square and triangle waves, scheduled like the design ----
-let ac: AudioContext | null = null
+let jingle: GainNode | null = null
 function chiptune() {
-  try { ac = ac ?? new AudioContext() } catch { return }
-  const a = ac
-  if (a.state === 'suspended') void a.resume().catch(() => {})
+  const a = music.ctx()
+  jingle = a.createGain()
+  jingle.gain.value = 1.4
+  jingle.connect(music.out())
+  const out = jingle
   const N = (n: number) => 440 * Math.pow(2, (n - 69) / 12)
   const tone = (f: number, at: number, dur: number, type: OscillatorType, vol: number, f2?: number) => {
     const o = a.createOscillator(), g = a.createGain(), t0 = a.currentTime + at
     o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur)
     g.gain.setValueAtTime(vol * 3, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
-    o.connect(g); g.connect(a.destination); o.start(t0); o.stop(t0 + dur + 0.02)
+    o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.02)
   }
   const noise = (at: number, dur: number, vol: number) => {
     const n = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0)
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n)
-    const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; g.gain.value = vol * 3; s.connect(g); g.connect(a.destination); s.start(a.currentTime + at)
+    const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; g.gain.value = vol * 3; s.connect(g); g.connect(out); s.start(a.currentTime + at)
   }
   tone(N(76), T_D1, 0.12, 'square', 0.05, N(88)); tone(N(79), T_D2, 0.12, 'square', 0.05, N(91))
   ;[[72, 0], [76, 0.12], [79, 0.24], [84, 0.36]].forEach(([n, d]) => { tone(N(n), T_PRES + d, 0.2, 'square', 0.04); tone(N(n - 12), T_PRES + d, 0.2, 'triangle', 0.06) })
@@ -78,9 +81,22 @@ function chiptune() {
   ;[[0.45, 0.36], [0.82, 0.23], [1.05, 0.13], [1.18, 0.05]].forEach(([d, k]) => tone(N(84), T_POP + d, 0.06, 'square', 0.05 * k / 0.36 + 0.01))
   ;[[988, 1.75], [1319, 1.84], [1976, 1.93]].forEach(([f, d]) => tone(f, T_POP + d, 0.12, 'square', 0.05))
 }
-const hush = () => { if (ac) { void ac.close().catch(() => {}); ac = null } }
+const hush = () => { if (jingle) { jingle.disconnect(); jingle = null } }
 
+/** Browsers keep a page silent until the first tap, so when sound is still locked the intro waits on a blinking
+ * PRESS START, like an old console. The tap turns the sound on and the studio card plays with its jingle. */
 export function Intro(p: { done: () => void }) {
+  const [locked, setLocked] = useState(() => music.locked())
+  if (!locked) return <IntroRun done={p.done} />
+  const go = () => { music.unlock(); music.blip(); setLocked(false) }
+  return (
+    <button class="press-start" onClick={go} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && go()} aria-label="Press start" autoFocus>
+      <span>PRESS START</span>
+    </button>
+  )
+}
+
+function IntroRun(p: { done: () => void }) {
   const v = useViewport()
   const calm = reducedMotion()
   const [skipped, setSkipped] = useState(calm)
@@ -104,6 +120,10 @@ export function Intro(p: { done: () => void }) {
     return () => { alive = false; cancelAnimationFrame(raf) }
   }, [skipped, tall])
   useEffect(() => () => hush(), [])
+  useEffect(() => {
+    const id = window.setTimeout(() => music.cue('title'), skipped ? 300 : (T_POP + 2.1) * 1000)
+    return () => clearTimeout(id)
+  }, [skipped])
 
   const tap = () => {
     const t = (performance.now() - start.current) / 1000

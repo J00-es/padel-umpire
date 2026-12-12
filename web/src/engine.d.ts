@@ -20,6 +20,7 @@ declare module '@engine' {
       report(recordJson: string, langCode: string): string
       commandGuide(langCode: string): string
       sample(settingsJson: string): string
+      recordList(langCode: string, short: boolean): string
     }
   }
 }

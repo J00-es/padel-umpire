@@ -484,6 +484,20 @@ object WebHistory {
         JsonArray(listOf(JsonPrimitive(h), JsonArray(lines.map { JsonPrimitive(it) })))
     }).toString()
 
+    /** Every umpire line a person can record in their own voice, most used first: [[clip, text]]. Short calls first when [short]. */
+    fun recordList(langCode: String, short: Boolean): String {
+        val lang = if (langCode == "es") Lang.ES else Lang.EN
+        val full = Calls.clipCatalog(lang)
+        val brief = ShortCalls.clipCatalog(lang)
+        val prio = listOf("s_", "pts_", "deuce", "golden", "adv_", "game_", "games_all", "games_lead", "tiebreak", "set_", "sets_", "match_",
+            "change_ends", "correction", "new_match", "tb_all", "tb_")
+        fun rank(k: String) = prio.indexOfFirst { k.startsWith(it) }.let { if (it < 0) 99 else it }
+        val all = LinkedHashMap<String, String>()
+        (if (short) listOf(brief, full) else listOf(full, brief)).forEach { all.putAll(it) }
+        return JsonArray(all.entries.sortedBy { if (short && brief.containsKey(it.key)) -1 else rank(it.key) }
+            .map { JsonArray(listOf(JsonPrimitive(it.key), JsonPrimitive(it.value))) }).toString()
+    }
+
     /** A short sample in the chosen voice, for the voice picker: [{"clip","text"}]. */
     fun sample(settingsJson: String): String {
         val s = runCatching { json.decodeFromString(WebSettings.serializer(), settingsJson) }.getOrNull() ?: WebSettings()
