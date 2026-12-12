@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import app.padelumpire.engine.Lineup
@@ -134,7 +135,8 @@ class V3ScreensTest {
         assertEquals("a double tap undoes the last point", "0–30", ScoreText.points(ctrl.state))
         tapPad("tapA")
         assertEquals("15–30", ScoreText.points(ctrl.state))
-        rule.onNodeWithText("SERVING · ", substring = true).assertExists()
+        rule.onNodeWithContentDescription(", serving", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Serve from the ", substring = true).assertExists()
         shot("pop_07_scoreboard")
 
         // The panel: only Quit game, Settings and hide.
@@ -162,13 +164,32 @@ class V3ScreensTest {
         shot("pop_11_announcer")
         back()
 
-        // 8. Controls.
+        // The theme picker from Settings: Sunlight is saved and the tile names it.
+        rule.onNodeWithText("MIDNIGHT").assertExists()
+        click("THEME")
+        rule.onNodeWithText("SCOREBOARD THEME").assertExists()
+        shot("pop_10b_theme_picker")
+        rule.onNode(action("SUNLIGHT")).performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        assertEquals(ScoreTheme.SUNLIGHT, act.app.settings.value.scoreTheme)
+        click("TRY: RED SERVES")
+        click("TRY: FROM LEFT")
+        shot("pop_10c_theme_sunlight_try")
+        back()
+        rule.onNodeWithText("SUNLIGHT").assertExists()
+        rule.runOnUiThread { act.app.settings.update { it.copy(scoreTheme = ScoreTheme.MIDNIGHT) } }
+
+        // 8. Controls, which also opens the theme picker (and back returns to Controls).
         click("CONTROLS")
+        click("SCOREBOARD THEME", substring = true)
+        rule.onNodeWithText("You can also switch mid-match from Settings").assertExists()
+        back()
         rule.onNodeWithText("TAP SCREEN").assertExists()
-        click("Long press")
+        rule.onAllNodesWithText("Long press").onFirst().performScrollTo().performClick()
+        rule.waitForIdle()
         assertEquals(TapUndo.LONG_PRESS, act.app.settings.value.tapUndo)
         shot("pop_12_controls")
-        click("Double tap")
+        rule.onAllNodesWithText("Double tap").onFirst().performScrollTo().performClick()
         back()
 
         // Match rules: the old menu items live here now.
@@ -176,6 +197,13 @@ class V3ScreensTest {
         rule.onNodeWithText("SWITCH SERVER").assertExists()
         shot("pop_13_match_rules")
         back()
+
+        // Quit from the pause menu asks first.
+        click("QUIT GAME")
+        rule.onNodeWithText("QUIT GAME?").assertExists()
+        shot("pop_13b_pause_quit_confirm")
+        click("KEEP PLAYING")
+        rule.onNodeWithText("RESUME MATCH").assertExists()
 
         // Resume, then quit for real: saved as unfinished, back to Home.
         click("RESUME MATCH")
@@ -192,7 +220,10 @@ class V3ScreensTest {
         PopFreeze.at = null
         val ctrl = rule.activity.app.controller
         setUp()
+        rule.onNodeWithContentDescription("Los Dos Patatas Studios presents", substring = true, useUnmergedTree = true).assertExists()
+        shot("pop_13c_intro_studio_portrait")
         press("Start") // skips the studio card
+        shot("pop_13d_intro_logo_portrait")
         press("Start")
         shot("pop_14_home_portrait")
         click("QUICK MATCH")
@@ -207,5 +238,21 @@ class V3ScreensTest {
         click("SETTINGS", substring = true)
         click("CONTROLS")
         shot("pop_17_controls_portrait")
+        click("SCOREBOARD THEME", substring = true)
+        shot("pop_18_theme_picker_portrait")
+    }
+
+    @Test @Config(qualifiers = "w390dp-h844dp-xhdpi")
+    fun portraitVersus() {
+        setUp()
+        press("Start"); press("Start")
+        click("PLAY MATCH")
+        PopFreeze.at = 2.0f
+        click("START")
+        shot("pop_19_vs_wide_portrait")
+        back()
+        PopFreeze.at = null
+        click("START")
+        shot("pop_20_vs_closeup_portrait")
     }
 }

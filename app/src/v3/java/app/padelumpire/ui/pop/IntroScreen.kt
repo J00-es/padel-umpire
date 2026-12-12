@@ -15,6 +15,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -43,6 +45,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.padelumpire.R
@@ -123,20 +126,28 @@ fun IntroScreen(onDone: () -> Unit) {
         p
     } else 1f
 
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize().background(Color.Black).clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null,
             onClickLabel = tr("Start", "Empezar"),
         ) { if (t < T_POP) { skipped = true; Chiptune.stop() } else onDone() },
     ) {
-        if (t >= T_POP - .05f) LogoScene(t, pulse)
-        if (t < T_POP) DesignFrame { StudioCard(t) }
+        // Held upright, each scene gets its own tall layout instead of a small letterboxed strip.
+        val portrait = maxHeight > maxWidth
+        if (t >= T_POP - .05f) LogoScene(t, pulse, portrait)
+        if (t < T_POP) {
+            // Upright, only the middle of the card is shown (frenchies and the name on two lines), so it fills the width.
+            if (portrait) DesignFrame(PORTRAIT_CARD_W, PORTRAIT_CARD_H) { StudioCard(t, portrait = true) } else DesignFrame { StudioCard(t, portrait = false) }
+        }
     }
 }
 
+private val PORTRAIT_CARD_W = 340.dp
+private val PORTRAIT_CARD_H = 330.dp
+
 @Composable
-private fun StudioCard(t: Float) {
-    Box(Modifier.size(844.dp, 390.dp).background(Color.Black).semantics { contentDescription = "Los Dos Patatas Studios presents" }) {
+private fun StudioCard(t: Float, portrait: Boolean) {
+    Box(Modifier.requiredSize(844.dp, 390.dp).background(Color.Black).semantics { contentDescription = "Los Dos Patatas Studios presents" }) {
         Canvas(Modifier.fillMaxSize()) {
             val u = size.width / W
             listOf(Triple(RUBIA, W / 2 - DW - 3, T_D1), Triple(NEGRA, W / 2 + 3, T_D2)).forEachIndexed { k, (dog, px, t0) ->
@@ -158,8 +169,16 @@ private fun StudioCard(t: Float) {
             }
         }
         val style = TextStyle(fontFamily = PixelFont, fontSize = 16.sp, textAlign = TextAlign.Center, shadow = Shadow(Color(0xFF5A5A5A), Offset(4f, 4f), 0f))
-        if (t > T_TXT) Text("- Los Dos Patatas Studios -", Modifier.align(Alignment.TopCenter).offset(y = (TY * 2).dp), style = style.copy(color = stepFade(t, T_TXT)))
-        if (t > T_PRES) Text("Presents", Modifier.align(Alignment.TopCenter).offset(y = ((TY + 14) * 2).dp), style = style.copy(color = stepFade(t, T_PRES, .25f)))
+        if (portrait) {
+            if (t > T_TXT) {
+                Text("- Los Dos Patatas -", Modifier.align(Alignment.TopCenter).offset(y = (TY * 2).dp), style = style.copy(color = stepFade(t, T_TXT)))
+                Text("Studios", Modifier.align(Alignment.TopCenter).offset(y = (TY * 2 + 26).dp), style = style.copy(color = stepFade(t, T_TXT)))
+            }
+            if (t > T_PRES) Text("Presents", Modifier.align(Alignment.TopCenter).offset(y = (TY * 2 + 66).dp), style = style.copy(color = stepFade(t, T_PRES, .25f)))
+        } else {
+            if (t > T_TXT) Text("- Los Dos Patatas Studios -", Modifier.align(Alignment.TopCenter).offset(y = (TY * 2).dp), style = style.copy(color = stepFade(t, T_TXT)))
+            if (t > T_PRES) Text("Presents", Modifier.align(Alignment.TopCenter).offset(y = ((TY + 14) * 2).dp), style = style.copy(color = stepFade(t, T_PRES, .25f)))
+        }
         val black = when {
             t < L0 -> 1 - t / L0
             t > T_FADE -> clamp01((t - T_FADE) / (T_POP - T_FADE - .1f))
@@ -169,13 +188,19 @@ private fun StudioCard(t: Float) {
     }
 }
 
+/** The logo scene's frame: landscape as designed, or a tall frame where the logo spans the width. */
+private val PORTRAIT_W = 720.dp
+private val PORTRAIT_H = 1480.dp
+
 @Composable
-private fun LogoScene(t: Float, pulse: Float) {
+private fun LogoScene(t: Float, pulse: Float, portrait: Boolean) {
     Box(Modifier.fillMaxSize()) {
         EsportsBackground(animate = false)
-        DesignFrame {
-            Box(Modifier.size(844.dp, 390.dp)) {
-                Box(Modifier.offset(83.dp, 120.dp).size(678.dp, 127.dp).semantics { contentDescription = "PadelPop" }) {
+        val (fw, fh) = if (portrait) PORTRAIT_W to PORTRAIT_H else 844.dp to 390.dp
+        DesignFrame(fw, fh) {
+            Box(Modifier.size(fw, fh)) {
+                val logoAt = if (portrait) Modifier.align(Alignment.Center).offset(y = (-60).dp) else Modifier.offset(83.dp, 120.dp)
+                Box(logoAt.size(678.dp, 127.dp).semantics { contentDescription = "PadelPop" }) {
                     // Tile: pops in, then bumps when the ball lands on the P.
                     val pt = clamp01((t - 4.65f) / .45f)
                     val pe = bezier(.3f, 1.4f, .5f, 1f, pt)
@@ -226,16 +251,18 @@ private fun LogoScene(t: Float, pulse: Float) {
                 }
                 // TAP TO START
                 val rise = clamp01((t - 6.9f) / .4f)
+                // Upright the frame is drawn at about half size, so the button text is doubled to stay readable.
                 Box(
-                    Modifier.align(Alignment.BottomCenter).padding(bottom = 30.dp)
+                    Modifier.align(Alignment.BottomCenter).padding(bottom = if (portrait) 260.dp else 30.dp)
                         .graphicsLayer { alpha = rise * pulse; translationY = (1 - rise) * 16f * density }
-                        .background(Color(0xB30B0A16), RoundedCornerShape(50)).padding(horizontal = 28.dp, vertical = 10.dp),
-                ) { IText(tr("TAP TO START", "TOCA PARA EMPEZAR"), 17.sp, modifier = Modifier.graphicsLayer { }) }
-                // White flash as the logo lands.
-                val fp = (t - 4.55f) / .6f
-                if (fp in 0f..1f) Box(Modifier.fillMaxSize().alpha(keys(fp, 0f to 0f, .1f to .7f, 1f to 0f)).background(Color.White))
+                        .background(Color(0xB30B0A16), RoundedCornerShape(50))
+                        .padding(horizontal = if (portrait) 52.dp else 28.dp, vertical = if (portrait) 20.dp else 10.dp),
+                ) { IText(tr("TAP TO START", "TOCA PARA EMPEZAR"), if (portrait) 34.sp else 17.sp, modifier = Modifier.graphicsLayer { }) }
             }
         }
+        // White flash as the logo lands, over the whole screen.
+        val fp = (t - 4.55f) / .6f
+        if (fp in 0f..1f) Box(Modifier.fillMaxSize().alpha(keys(fp, 0f to 0f, .1f to .7f, 1f to 0f)).background(Color.White))
     }
 }
 

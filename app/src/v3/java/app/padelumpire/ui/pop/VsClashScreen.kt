@@ -12,6 +12,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -103,7 +104,7 @@ fun VsClashScreen(act: MainActivity, go: (Screen) -> Unit) {
         p
     } else 1f
 
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize().background(E.Bg).clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = tr("Play", "Jugar"),
         ) { startMatch(act); go(Screen.Score) }
@@ -114,10 +115,19 @@ fun VsClashScreen(act: MainActivity, go: (Screen) -> Unit) {
         if (closeA > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = closeA }.background(
             Brush.radialGradient(listOf(Color(0xFF3A1C8A), Color(0xFF160B33), E.Bg), radius = 900f),
         ))
-        DesignFrame {
-            Box(Modifier.size(844.dp, 390.dp)) {
-                if (t < 2.85f) WideShot(t, blue, red, nameL, nameR, "$format · $rule")
-                if (closeA > 0f) CloseUp(t, closeA, blue, red, nameL, nameR, format, "$rule · $firstName " + tr("SERVES", "SACA"), pulse)
+        // Held upright: Blue comes in from the top and Red from the bottom, instead of a small letterboxed strip.
+        val portrait = maxHeight > maxWidth
+        val (fw, fh) = if (portrait) PW to PH else 844.dp to 390.dp
+        DesignFrame(fw, fh) {
+            Box(Modifier.size(fw, fh)) {
+                val serves = "$rule · $firstName " + tr("SERVES", "SACA")
+                if (portrait) {
+                    if (t < 2.85f) WideShotPortrait(t, blue, red, nameL, nameR, "$format · $rule")
+                    if (closeA > 0f) CloseUpPortrait(t, closeA, blue, red, nameL, nameR, format, serves, pulse)
+                } else {
+                    if (t < 2.85f) WideShot(t, blue, red, nameL, nameR, "$format · $rule")
+                    if (closeA > 0f) CloseUp(t, closeA, blue, red, nameL, nameR, format, serves, pulse)
+                }
                 val fp = (t - .7f) / .6f
                 if (fp in 0f..1f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = keys(fp, 0f to 0f, .08f to .85f, 1f to 0f) }.background(Color.White))
             }
@@ -258,4 +268,108 @@ private fun Head(t: Float, at: Float, team: Team, red: Boolean, look: AvatarLook
         }.then(if (dim > 0f) Modifier.dim(dim) else Modifier),
         bg = null, turn = 1f, description = desc,
     )
+}
+
+// ---- Portrait: the same scenes on a 390 x 844 frame ----
+
+private val PW = 390.dp
+private val PH = 844.dp
+
+private val SlabTop = GenericShape { s, _ -> moveTo(0f, 0f); lineTo(s.width, 0f); lineTo(s.width, s.height * .79f); lineTo(0f, s.height); close() }
+private val SlabBottom = GenericShape { s, _ -> moveTo(0f, s.height * .21f); lineTo(s.width, 0f); lineTo(s.width, s.height); lineTo(0f, s.height); close() }
+
+@Composable
+private fun WideShotPortrait(t: Float, blue: Duo, red: Duo, nameL: String, nameR: String, line: String) {
+    val zp = clamp01((t - 2.4f) / .45f)
+    val ze = bezier(.6f, 0f, .9f, .5f, zp)
+    val sp = (t - .7f) / .45f
+    val shakeX = if (sp in 0f..1f) keys(sp, 0f to 0f, .15f to -7f, .3f to 6f, .45f to -5f, .6f to 4f, .8f to -2f, 1f to 0f) else 0f
+    val shakeY = if (sp in 0f..1f) keys(sp, 0f to 0f, .15f to 7f, .3f to -8f, .45f to -4f, .6f to 5f, .8f to 1f, 1f to 0f) else 0f
+    Box(
+        Modifier.size(PW, PH).graphicsLayer {
+            alpha = 1f - ze; scaleX = 1f + .7f * ze; scaleY = 1f + .7f * ze
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, .5f)
+            translationX = shakeX * density; translationY = shakeY * density
+        },
+    ) {
+        val slab = bezier(.6f, 0f, .9f, .6f, clamp01((t - .15f) / .55f))
+        Box(Modifier.size(PW, 470.dp).graphicsLayer { translationY = -560f * (1 - slab) * density }.clip(SlabTop)
+            .background(Brush.linearGradient(listOf(Color(0xFF1F6BFF), Color(0xFF4B35F0), Color(0xFF6A2BEF)))))
+        Box(Modifier.offset(0.dp, 374.dp).size(PW, 470.dp).graphicsLayer { translationY = 560f * (1 - slab) * density }.clip(SlabBottom)
+            .background(Brush.linearGradient(listOf(Color(0xFF7A0F25), Color(0xFFC3142C), Color(0xFFFF3550)))))
+        val kp = (t - .72f) / .6f
+        if (kp in 0f..1f) Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2, size.height / 2)
+            val u = size.width / 390f
+            for (a in listOf(20f, 70f, 140f, 200f, 250f, 320f)) rotate(a, c) {
+                val e = bezier(0f, 0f, .58f, 1f, kp)
+                drawRoundRect(Color(0xFFFFF6C2).copy(alpha = 1 - e), Offset(c.x + 170f * u * e, c.y - 2.5f * u),
+                    Size(60f * u * (.4f + .6f * e), 5f * u), CornerRadius(3f * u))
+            }
+        }
+        val rp = (t - .7f) / .7f
+        if (rp in 0f..1f) {
+            val rs = .1f + 3.1f * bezier(0f, 0f, .58f, 1f, rp)
+            Box(Modifier.offset(135.dp, 362.dp).size(120.dp).graphicsLayer { scaleX = rs; scaleY = rs; alpha = 1 - rp }.border(7.dp, Color(0xFFFFF6C2), CircleShape))
+        }
+        // Players: Blue in the top slab, Red in the bottom one (the 340 x 240 group at 0.95x).
+        Team2(t, 1.15f, Team.US, blue, Modifier.offset(25.dp, 108.dp).graphicsLayer { scaleX = .95f; scaleY = .95f })
+        Team2(t, 1.3f, Team.THEM, red, Modifier.offset(25.dp, 520.dp).graphicsLayer { scaleX = .95f; scaleY = .95f })
+        val vp = clamp01((t - .95f) / .45f)
+        val ve = bezier(.2f, 1.4f, .4f, 1f, vp)
+        val vs = keys(ve, 0f to 3.4f, .55f to .88f, 1f to 1f)
+        IText("VS", 110.sp, glow = Color(0xFFFFF6C2), modifier = Modifier.align(Alignment.Center).offset(y = (-6).dp)
+            .graphicsLayer { alpha = clamp01(vp / .55f); scaleX = vs; scaleY = vs; rotationZ = keys(ve, 0f to -12f, .55f to 0f) })
+        val rise = clamp01((t - 1.55f) / .45f)
+        Column(Modifier.align(Alignment.TopCenter).padding(top = 34.dp).graphicsLayer { alpha = rise; translationY = (1 - rise) * 16f * density },
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            IText(tr("FRIENDLY MATCH", "PARTIDO AMISTOSO"), 12.sp, color = Color(0xFFE9E3FF))
+            IText(line, 20.sp, glow = E.Violet)
+        }
+        IText(nameL, 30.sp, glow = E.Blue, modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 330.dp).graphicsLayer { alpha = rise })
+        IText(nameR, 30.sp, glow = E.Red, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 22.dp, bottom = 40.dp).graphicsLayer { alpha = rise })
+    }
+}
+
+@Composable
+private fun CloseUpPortrait(t: Float, a: Float, blue: Duo, red: Duo, nameL: String, nameR: String, format: String, line: String, pulse: Float) {
+    Box(Modifier.size(PW, PH).graphicsLayer { alpha = a }) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x661F6BFF), .36f to Color.Transparent, .64f to Color.Transparent, 1f to Color(0x66FF3550))))
+        val beam = if (t >= END) 1f else .75f + .25f * kotlin.math.sin(t * 2.6f)
+        Canvas(Modifier.fillMaxSize()) {
+            val u = size.width / 390f
+            val c = Offset(size.width / 2, size.height / 2)
+            rotate(62f, c) {
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x888C5BFF).copy(alpha = .53f * beam), Color.Transparent), c.x - 45f * u, c.x + 45f * u),
+                    Offset(c.x - 45f * u, -200f * u), Size(90f * u, 1300f * u))
+            }
+            rotate(-58f, c) {
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color(0x66B07BFF).copy(alpha = .4f * beam), Color.Transparent), c.x - 30f * u, c.x + 30f * u),
+                    Offset(c.x - 30f * u, -200f * u), Size(60f * u, 1300f * u))
+            }
+        }
+        val drift = bezier(0f, 0f, .58f, 1f, clamp01((t - 3.1f) / 4f))
+        // Blue at the top facing down-right, Red at the bottom facing up-left: leads in front, partners behind.
+        Head(t, 2.7f, Team.US, red = false, look = blue.partnerLook, size = 250.dp, x = 150.dp, y = (-30).dp, drift = drift, dim = .18f, desc = blue.partner)
+        Head(t, 2.55f, Team.US, red = false, look = blue.leadLook, size = 330.dp, x = (-70).dp, y = 20.dp, drift = drift, dim = 0f, desc = blue.lead)
+        Head(t, 2.7f, Team.THEM, red = true, look = red.partnerLook, size = 250.dp, x = (-10).dp, y = 600.dp, drift = drift, dim = .18f, desc = red.partner)
+        Head(t, 2.55f, Team.THEM, red = true, look = red.leadLook, size = 330.dp, x = 130.dp, y = 500.dp, drift = drift, dim = 0f, desc = red.lead)
+        val nr = clamp01((t - 3.2f) / .4f)
+        IText(nameL, 30.sp, glow = E.Blue, modifier = Modifier.align(Alignment.TopStart).padding(start = 22.dp, top = 300.dp).graphicsLayer { alpha = nr; translationY = (1 - nr) * 16f * density })
+        val mp = clamp01((t - 3f) / .45f)
+        val me = bezier(.2f, 1.4f, .4f, 1f, mp)
+        val ms = keys(me, 0f to 3.4f, .55f to .88f, 1f to 1f)
+        Column(Modifier.fillMaxWidth().align(Alignment.Center).graphicsLayer { alpha = clamp01(mp / .55f); scaleX = ms; scaleY = ms; rotationZ = keys(me, 0f to -12f, .55f to 0f) },
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            IText(tr("MATCH FORMAT", "FORMATO"), 16.sp, color = E.Muted)
+            IText(format, 50.sp, glow = Color(0xFF8C5BFF))
+            IText(line, 14.sp, color = P.Yellow, modifier = Modifier.padding(top = 6.dp))
+        }
+        IText(nameR, 30.sp, glow = E.Red, modifier = Modifier.align(Alignment.TopEnd).padding(end = 22.dp, top = 500.dp).graphicsLayer { alpha = nr; translationY = (1 - nr) * 16f * density })
+        val tp = clamp01((t - 3.6f) / .4f)
+        Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 36.dp).graphicsLayer { alpha = tp * pulse; translationY = (1 - tp) * 16f * density }
+            .clip(RoundedCornerShape(50)).background(Color(0xCC0B0A16)).padding(horizontal = 22.dp, vertical = 10.dp)) {
+            IText(tr("TAP TO PLAY", "TOCA PARA JUGAR"), 16.sp)
+        }
+    }
 }
