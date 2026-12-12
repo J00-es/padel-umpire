@@ -116,7 +116,7 @@ Flat geometric characters, already built in the v3 code as `FlatAvatar.kt`.
 
 ## 5. Announcer voice
 - **Short calls are the default.** Use team names Blue and Red. Drop the serve and games bookkeeping; keep "Change ends". The full word-count table is in the voice script doc.
-- **Arena** is a new fifth voice pack. Render it with Kokoro (the deepest male voice, pitch lowered, short arena reverb, heavy compression), following the existing `tools/render_voice.py` pipeline.
+- **Arena** is a new fifth voice pack. Render it with Kokoro (the deepest male voice, pitch lowered, short arena reverb, heavy compression), following the existing `tools/render_voice.py` pipeline. (Since replaced: every voice, Arena included, is now rendered with VoxCPM2 by `tools/render_hd_voice.py`.)
 - **Arena hype lines.** These are original lines; do not use any game's announcer lines. Say at most one per moment, and the biggest moment wins:
 
 | Moment | EN | ES |

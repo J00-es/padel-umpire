@@ -21,6 +21,8 @@ for (const src of sources) {
     for (const f of readdirSync(dir)) {
       if (!f.endsWith('.ogg')) continue
       const id = f.slice(0, -4)
+      // PadelPop's own copy of a clip (v3) wins over the shared one (main), as it does in the app.
+      if (src === sources[0] && existsSync(join(sources[1], folder, f))) { (ids[folder] ??= new Set()).add(id); continue }
       ;(ids[folder] ??= new Set()).add(id)
       const from = join(dir, f), to = join(out, folder, id + '.m4a')
       if (existsSync(to) && statSync(to).mtimeMs >= statSync(from).mtimeMs) continue

@@ -159,7 +159,7 @@ class ClickerCourtShareTest {
         rule.onNodeWithText("Menu").performClick()
         rule.onNodeWithText("Settings, language & announcer").performClick()
         rule.onNodeWithText("Score with a Bluetooth clicker").performScrollTo().assertExists()
-        rule.onNodeWithText("Umpire loudness: 200%  (+6 dB)").performScrollTo().assertExists()
+        rule.onNodeWithText(if (BuildConfig.V3) "Umpire loudness: 150%  (+3 dB)" else "Umpire loudness: 200%  (+6 dB)").performScrollTo().assertExists()
         shot("9_settings_volume_clicker")
         rule.onNodeWithText("‹ Back").performClick()
         rule.onNodeWithText("Menu").performClick()

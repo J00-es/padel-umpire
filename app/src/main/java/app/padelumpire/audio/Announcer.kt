@@ -28,7 +28,7 @@ interface Speaker {
 }
 
 /**
- * Plays pre-rendered umpire clips (bundled Kokoro voices or clips you recorded yourself),
+ * Plays pre-rendered umpire clips (bundled studio voices or clips you recorded yourself),
  * falling back to the phone's British system voice for anything without a clip.
  * Output goes to whatever is the current media output, including a Bluetooth speaker.
  */
