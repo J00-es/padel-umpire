@@ -17,6 +17,24 @@ android {
         versionName = "1.0"
     }
 
+    // Two apps from one codebase. "classic" is the original Padel Umpire, unchanged.
+    // "v3" is the esports redesign: its own app id, so both install side by side on the same phone.
+    flavorDimensions += "ui"
+    productFlavors {
+        create("classic") {
+            dimension = "ui"
+            resValue("string", "app_name", "Padel Umpire")
+            buildConfigField("boolean", "V3", "false")
+        }
+        create("v3") {
+            dimension = "ui"
+            applicationIdSuffix = ".v3"
+            versionNameSuffix = "-v3"
+            resValue("string", "app_name", "PadelPop")
+            buildConfigField("boolean", "V3", "true")
+        }
+    }
+
     signingConfigs {
         // A fixed debug key kept in the repo, so the SHA-1 you register for Google sign-in never changes.
         getByName("debug") {
@@ -46,6 +64,9 @@ android {
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.systemProperty("robolectric.dependency.repo.id", "central-mirror")
                 it.maxHeapSize = "2g"
+                // The shared tests in src/test describe the classic app (its screens and full calls).
+                // The v3 flavor runs its own screen walk-through, plus the shared engine tests in :engine.
+                if (it.name.contains("V3")) it.filter.includeTestsMatching("app.padelumpire.V3ScreensTest")
             }
         }
     }

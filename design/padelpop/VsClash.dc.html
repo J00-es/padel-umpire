@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>VS clash intro</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,700;0,800;1,800;1,900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FFFFFF}
+.it{font-family:Rubik,system-ui,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.5px}
+@keyframes slabL{0%{transform:translateX(-520px)}100%{transform:translateX(0)}}
+@keyframes slabR{0%{transform:translateX(520px)}100%{transform:translateX(0)}}
+@keyframes shake{0%,100%{transform:none}15%{transform:translate(-9px,5px)}30%{transform:translate(8px,-6px)}45%{transform:translate(-6px,-3px)}60%{transform:translate(5px,4px)}80%{transform:translate(-2px,1px)}}
+@keyframes ring{0%{opacity:1;transform:scale(.1)}100%{opacity:0;transform:scale(3.2)}}
+@keyframes flash{0%{opacity:0}8%{opacity:.85}100%{opacity:0}}
+@keyframes spark{0%{opacity:1;transform:rotate(var(--a,0deg)) translateX(0) scaleX(.4)}100%{opacity:0;transform:rotate(var(--a,0deg)) translateX(260px) scaleX(1)}}
+@keyframes stamp{0%{opacity:0;transform:scale(3.4) rotate(-12deg)}55%{opacity:1;transform:scale(.88) rotate(0)}100%{opacity:1;transform:none}}
+@keyframes popL{0%{opacity:0;transform:translate(-60px,40px) scale(.7)}100%{opacity:1;transform:none}}
+@keyframes popR{0%{opacity:0;transform:translate(60px,40px) scale(.7)}100%{opacity:1;transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:.5}50%{opacity:1}}
+.slabL{animation:slabL .55s cubic-bezier(.6,0,.9,.6) .15s both}.slabR{animation:slabR .55s cubic-bezier(.6,0,.9,.6) .15s both}
+.shake{animation:shake .45s linear .7s both}.ring{opacity:0;animation:ring .7s ease-out .7s both}.flash{opacity:0;animation:flash .6s ease-out .7s both}
+.spark{position:absolute;left:50%;top:50%;width:70px;height:5px;margin-top:-2px;border-radius:3px;background:#FFF6C2;transform-origin:0 50%;opacity:0;animation:spark .6s ease-out .72s both}
+.stamp{opacity:0;animation:stamp .45s cubic-bezier(.2,1.4,.4,1) .95s both}
+.popL{opacity:0;animation:popL .45s cubic-bezier(.3,1.4,.5,1) 1.15s both}.popR{opacity:0;animation:popR .45s cubic-bezier(.3,1.4,.5,1) 1.3s both}
+.rise{opacity:0;animation:rise .45s ease-out 1.55s both}.tap{opacity:0;animation:rise .4s ease-out 2s both,pulse 1.6s ease-in-out 2.4s infinite}
+@keyframes zoomOut{0%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.7)}}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes inL{0%{transform:translateX(-360px)}70%{transform:translateX(16px)}100%{transform:translateX(0)}}
+@keyframes inR{0%{transform:translateX(360px)}70%{transform:translateX(-16px)}100%{transform:translateX(0)}}
+@keyframes pushL{from{transform:none}to{transform:translateX(26px) scale(1.06)}}
+@keyframes pushR{from{transform:none}to{transform:translateX(-26px) scale(1.06)}}
+@keyframes sweep{0%,100%{opacity:.5}50%{opacity:1}}
+.wide{animation:zoomOut .45s cubic-bezier(.6,0,.9,.5) 2.4s both}
+.close{opacity:0;animation:fadeIn .25s ease-out 2.55s both}
+.headL2{animation:inL .55s cubic-bezier(.2,.9,.3,1) 2.7s both}.headR2{animation:inR .55s cubic-bezier(.2,.9,.3,1) 2.7s both}
+.headL{animation:inL .55s cubic-bezier(.2,.9,.3,1) 2.55s both}.headR{animation:inR .55s cubic-bezier(.2,.9,.3,1) 2.55s both}
+.driftL{transform-origin:30% 40%;animation:pushL 4s ease-out 3.1s both}.driftR{transform-origin:70% 40%;animation:pushR 4s ease-out 3.1s both}
+.mode{opacity:0;animation:stamp .45s cubic-bezier(.2,1.4,.4,1) 3s both}
+.nameL,.nameR{opacity:0;animation:rise .4s ease-out 3.2s both}
+.tap2{opacity:0;animation:rise .4s ease-out 3.6s both,pulse 1.6s ease-in-out 4s infinite}
+.beam1,.beam2{animation:sweep 2.4s ease-in-out infinite}
+@media (prefers-reduced-motion: reduce){.wide{display:none}.close,.mode,.nameL,.nameR,.tap2{opacity:1;animation:none}.headL,.headR,.headL2,.headR2,.driftL,.driftR,.beam1,.beam2{animation:none}.slabL,.slabR,.shake,.stamp,.popL,.popR,.rise,.tap{animation:none;opacity:1}.ring,.flash,.spark{display:none}}
+</style>
+</helmet>
+<div style="position: relative; width: 844px; height: 390px; overflow: hidden; background: #0B0A16; color: #FFFFFF; font-family: Rubik, system-ui, sans-serif">
+  <sc-if value="{{on}}" hint-placeholder-val="{{ true }}">
+    <div class="wide" style="position: absolute; inset: 0; transform-origin: 50% 55%">
+    <div class="shake" style="position: absolute; inset: 0">
+      <div class="slabL" style="position: absolute; left: 0; top: 0; bottom: 0; width: 470px; clip-path: polygon(0 0, 100% 0, 79% 100%, 0 100%); background: linear-gradient(135deg, #1F6BFF, #4B35F0 70%, #6A2BEF)"></div>
+      <div class="slabR" style="position: absolute; right: 0; top: 0; bottom: 0; width: 470px; clip-path: polygon(21% 0, 100% 0, 100% 100%, 0 100%); background: linear-gradient(135deg, #7A0F25, #C3142C 50%, #FF3550)"></div>
+      <div aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 0; height: 0">
+        <span class="spark" style="--a: 20deg"></span><span class="spark" style="--a: 70deg"></span><span class="spark" style="--a: 140deg"></span>
+        <span class="spark" style="--a: 200deg"></span><span class="spark" style="--a: 250deg"></span><span class="spark" style="--a: 320deg"></span>
+      </div>
+      <div aria-hidden="true" class="ring" style="position: absolute; left: 50%; top: 50%; width: 160px; height: 160px; margin: -80px 0 0 -80px; border-radius: 50%; border: 8px solid #FFF6C2"></div>
+
+      <div class="popL" style="position: absolute; left: 10px; bottom: 54px; width: 340px; height: 240px">
+        <div style="position: absolute; left: 150px; bottom: 0"><dc-import name="AvatarFlat" size="150" skin="#CF9670" hair="#2F2445" shirt="#2F8BFF" hairstyle="short" framed="false" hint-size="150px,150px"></dc-import></div>
+        <div style="position: absolute; left: 0; bottom: 0"><dc-import name="AvatarFlat" size="230" skin="#F4C7A5" hair="#5A3A2A" shirt="#2F8BFF" hairstyle="bun" framed="false" hint-size="230px,230px"></dc-import></div>
+      </div>
+      <div class="popR" style="position: absolute; right: 10px; bottom: 54px; width: 340px; height: 240px">
+        <div style="position: absolute; right: 150px; bottom: 0"><dc-import name="AvatarFlat" size="150" skin="#F8DCC6" hair="#D98545" shirt="#FF3550" hairstyle="cap" framed="false" hint-size="150px,150px"></dc-import></div>
+        <div style="position: absolute; right: 0; bottom: 0"><dc-import name="AvatarFlat" size="230" skin="#8E5E40" hair="#2F2445" shirt="#FF3550" hairstyle="curly" framed="false" hint-size="230px,230px"></dc-import></div>
+      </div>
+
+      <div style="position: absolute; left: 0; right: 0; top: 140px; display: flex; justify-content: center">
+        <span class="stamp it" style="font-size: 120px; line-height: .9; color: #FFFFFF; text-shadow: 0 0 30px #FFF6C2, 0 6px 0 #0B0A16">VS</span>
+      </div>
+      <div class="rise" style="position: absolute; left: 0; right: 0; top: 18px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+        <span class="it" style="font-size: 12px; letter-spacing: 3px; color: #E9E3FF">FRIENDLY MATCH</span>
+        <span class="it" style="font-size: 22px; text-shadow: 0 0 12px #7B5CFF">BEST OF 3 · ADVANTAGE</span>
+      </div>
+      <span class="rise it" style="position: absolute; left: 22px; bottom: 14px; font-size: 34px; text-shadow: 0 0 14px #2F8BFF, 0 3px 0 #0B0A16">LILY · KIM</span>
+      <span class="rise it" style="position: absolute; right: 22px; bottom: 14px; font-size: 34px; text-shadow: 0 0 14px #FF3550, 0 3px 0 #0B0A16">DANI · ANA</span>
+    </div>
+    </div>
+    <div class="close" style="position: absolute; inset: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 40%, #3A1C8A 0%, #160B33 60%, #0B0A16 100%)">
+      <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, #1F6BFF55 0%, transparent 38%, transparent 62%, #FF355055 100%)"></div>
+      <div aria-hidden="true" class="beam1" style="position: absolute; left: 310px; top: -160px; width: 90px; height: 720px; transform: rotate(28deg); background: linear-gradient(90deg, transparent, #8C5BFF88, transparent)"></div>
+      <div aria-hidden="true" class="beam2" style="position: absolute; left: 470px; top: -160px; width: 60px; height: 720px; transform: rotate(-24deg); background: linear-gradient(90deg, transparent, #B07BFF66, transparent)"></div>
+      <div class="headL2" style="position: absolute; left: 20px; top: -64px; filter: brightness(.82)">
+        <div class="driftL"><dc-import name="AvatarFlat" size="320" skin="#CF9670" hair="#2F2445" shirt="#2F8BFF" hairstyle="short" framed="false" turn="1" hint-size="320px,320px"></dc-import></div>
+      </div>
+      <div class="headR2" style="position: absolute; right: 20px; top: -64px; filter: brightness(.82)">
+        <div class="driftR"><div style="transform: scaleX(-1)"><dc-import name="AvatarFlat" size="320" skin="#F8DCC6" hair="#D98545" shirt="#FF3550" hairstyle="cap" framed="false" turn="1" hint-size="320px,320px"></dc-import></div></div>
+      </div>
+      <div class="headL" style="position: absolute; left: -140px; top: 20px">
+        <div class="driftL"><dc-import name="AvatarFlat" size="400" skin="#F4C7A5" hair="#5A3A2A" shirt="#2F8BFF" hairstyle="bun" framed="false" turn="1" hint-size="400px,400px"></dc-import></div>
+      </div>
+      <div class="headR" style="position: absolute; right: -140px; top: 20px">
+        <div class="driftR"><div style="transform: scaleX(-1)"><dc-import name="AvatarFlat" size="400" skin="#8E5E40" hair="#2F2445" shirt="#FF3550" hairstyle="curly" framed="false" turn="1" hint-size="400px,400px"></dc-import></div></div>
+      </div>
+      <div class="mode" style="position: absolute; left: 0; right: 0; top: 118px; z-index: 2; display: flex; flex-direction: column; align-items: center">
+        <span class="it" style="font-size: 18px; letter-spacing: 2px; color: #B9B2DA">MATCH FORMAT</span>
+        <span class="it" style="font-size: 58px; line-height: 1; text-shadow: 0 0 22px #8C5BFF, 0 4px 0 #0B0A16">BEST OF 3</span>
+        <span class="it" style="margin-top: 6px; font-size: 15px; color: #E6FF1A">ADVANTAGE · LILY SERVES</span>
+      </div>
+      <span class="nameL it" style="position: absolute; left: 22px; bottom: 16px; font-size: 34px; text-shadow: 0 0 14px #2F8BFF, 0 3px 0 #0B0A16">LILY · KIM</span>
+      <span class="nameR it" style="position: absolute; right: 22px; bottom: 16px; font-size: 34px; text-shadow: 0 0 14px #FF3550, 0 3px 0 #0B0A16">DANI · ANA</span>
+      <div style="position: absolute; left: 0; right: 0; bottom: 70px; display: flex; justify-content: center">
+        <a href="ScorePop.dc.html" class="tap2 it" style="padding: 8px 18px; border-radius: 999px; background: #0B0A16CC; font-size: 15px; letter-spacing: 2px">TAP TO PLAY</a>
+      </div>
+    </div>
+    <div aria-hidden="true" class="flash" style="position: absolute; inset: 0; background: #FFFFFF; pointer-events: none"></div>
+  </sc-if>
+  <button type="button" onClick="{{replay}}" class="it" style="position: absolute; right: 12px; top: 12px; height: 36px; padding: 0 14px; border-radius: 999px; border: none; background: #0B0A16B3; color: #B9B2DA; font-size: 12px; cursor: pointer">REPLAY</button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { on: true };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    var self = this;
+    return {
+      on: this.state.on,
+      replay: function () {
+        self.setState({ on: false });
+        clearTimeout(self.t);
+        self.t = setTimeout(function () { self.setState({ on: true }); }, 60);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

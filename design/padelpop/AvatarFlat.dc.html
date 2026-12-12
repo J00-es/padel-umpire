@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Avatar flat</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div role="img" aria-label="Player avatar" style="position: relative; width: {{size}}px; height: {{size}}px; border-radius: {{radius}}; overflow: hidden; flex-shrink: 0; box-shadow: {{ringShadow}}">
+  <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 100">
+    <sc-if value="{{framed}}" hint-placeholder-val="{{ true }}">
+      <circle cx="50" cy="50" r="50" fill="{{bg}}"></circle>
+      <circle cx="50" cy="54" r="40" fill="{{bgMid}}"></circle>
+      <circle cx="50" cy="58" r="28" fill="{{bgLight}}"></circle>
+    </sc-if>
+    <g fill="#FFFFFF">
+      <circle cx="16" cy="30" r="1.4"><animate attributeName="opacity" values="0;1;0" dur="2.6s" begin="{{phase}}s" repeatCount="indefinite"></animate></circle>
+      <circle cx="84" cy="24" r="1.8"><animate attributeName="opacity" values="0;1;0" dur="3.2s" begin="{{phase2}}s" repeatCount="indefinite"></animate></circle>
+      <circle cx="82" cy="62" r="1.1"><animate attributeName="opacity" values="0;.9;0" dur="2.2s" begin="{{phase}}s" repeatCount="indefinite"></animate></circle>
+      <circle cx="20" cy="70" r="1.2"><animate attributeName="opacity" values="0;.8;0" dur="3.6s" begin="{{phase2}}s" repeatCount="indefinite"></animate></circle>
+    </g>
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0 0;0 -2.4;0 0" dur="2.6s" begin="{{phase}}s" repeatCount="indefinite"></animateTransform>
+      <path d="M20 104 C20 84 32 72 50 72 C68 72 80 84 80 104 Z" fill="{{shirt}}"></path>
+      <path d="M50 72 C68 72 80 84 80 104 L50 104 Z" fill="{{shirtDark}}"></path>
+      <path d="M40 74 C44 82 56 82 60 74 C57 72.6 53.5 72 50 72 C46.5 72 43 72.6 40 74 Z" fill="{{skinDark}}"></path>
+      <rect x="45" y="60" width="10" height="16" rx="4" fill="{{skinDark}}"></rect>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="-5 50 62;6 50 62;-5 50 62" dur="4.4s" begin="{{phase}}s" repeatCount="indefinite"></animateTransform>
+        <sc-if value="{{isBun}}" hint-placeholder-val="{{ false }}">
+          <circle cx="50" cy="20" r="8.5" fill="{{hair}}"></circle>
+          <circle cx="47.5" cy="17.5" r="3" fill="{{hairLight}}"></circle>
+        </sc-if>
+        <sc-if value="{{isCurly}}" hint-placeholder-val="{{ false }}">
+          <g fill="{{hair}}"><circle cx="32" cy="40" r="9"></circle><circle cx="39" cy="28" r="10"></circle><circle cx="52" cy="24" r="11"></circle><circle cx="64" cy="30" r="10"></circle><circle cx="69" cy="42" r="8.5"></circle></g>
+          <circle cx="45" cy="23" r="3.5" fill="{{hairLight}}"></circle>
+        </sc-if>
+        <sc-if value="{{turned}}" hint-placeholder-val="{{ false }}"><ellipse cx="30.5" cy="48" rx="4" ry="5.5" fill="{{skinDark}}"></ellipse></sc-if>
+        <circle cx="50" cy="46" r="21" fill="{{skinDark}}"></circle>
+        <circle cx="48.4" cy="45.4" r="19.6" fill="{{skin}}"></circle>
+        <g transform="translate({{hx}} 0)">
+        <sc-if value="{{hasFringe}}" hint-placeholder-val="{{ true }}">
+          <path d="M29 45 C28 31 38 24.5 50.5 24.5 C63 24.5 72 31.5 71 45 C68 39 63 35 56 34 C53 38 44 40.5 36 40 C33 41.5 30.5 43 29 45 Z" fill="{{hair}}"></path>
+          <path d="M40 28.5 C44 27 49 26.5 53 27" fill="none" stroke="{{hairLight}}" stroke-width="2.4" stroke-linecap="round"></path>
+        </sc-if>
+        <sc-if value="{{isCap}}" hint-placeholder-val="{{ false }}">
+          <path d="M28.5 41 C28.5 29 38 22.5 50 22.5 C62 22.5 71.5 29 71.5 41 Z" fill="{{shirt}}"></path>
+          <path d="M50 22.5 C62 22.5 71.5 29 71.5 41 L50 41 Z" fill="{{shirtDark}}"></path>
+          <path d="M60 41 L84 41 C84 44.5 81 46 76 46 L60 44 Z" fill="{{shirtDark}}"></path>
+          <circle cx="50" cy="23.5" r="2.2" fill="{{shirtDark}}"></circle>
+        </sc-if>
+        </g>
+        <g transform="translate({{fx}} 0)"><g>
+          <animateTransform attributeName="transform" type="translate" values="-1.8 0;2 0;-1.8 0" dur="4.4s" begin="{{phase}}s" repeatCount="indefinite"></animateTransform>
+          <ellipse cx="42.5" cy="48" rx="{{farEye}}" ry="2.8" fill="#2A2340">
+            <animate attributeName="ry" values="2.8;2.8;0.3;2.8;2.8" keyTimes="0;0.9;0.93;0.96;1" dur="3.9s" begin="{{phase}}s" repeatCount="indefinite"></animate>
+          </ellipse>
+          <ellipse cx="55.5" cy="48" rx="2.3" ry="2.8" fill="#2A2340">
+            <animate attributeName="ry" values="2.8;2.8;0.3;2.8;2.8" keyTimes="0;0.9;0.93;0.96;1" dur="3.9s" begin="{{phase}}s" repeatCount="indefinite"></animate>
+          </ellipse>
+          <circle cx="38" cy="54" r="{{farCheek}}" fill="#FF8FA3" opacity="0.45"></circle>
+          <circle cx="60" cy="54" r="3.2" fill="#FF8FA3" opacity="0.45"></circle>
+          <path d="M46 55 Q49 58 52 55" fill="none" stroke="#2A2340" stroke-width="1.8" stroke-linecap="round"></path>
+        </g></g>
+      </g>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" values="-14 76 92;14 76 92;-14 76 92" dur="2s" begin="{{phase}}s" repeatCount="indefinite"></animateTransform>
+        <rect x="74" y="73" width="4" height="17" rx="2" fill="#3A3355"></rect>
+        <ellipse cx="76" cy="62" rx="9.5" ry="11.5" fill="#3A3355"></ellipse>
+        <ellipse cx="76" cy="62" rx="6.8" ry="8.8" fill="{{racketFace}}"></ellipse>
+        <path d="M76 53.2 A6.8 8.8 0 0 1 76 70.8 Z" fill="{{racketShade}}"></path>
+        <circle cx="76" cy="90" r="4.6" fill="{{skin}}"></circle>
+      </g>
+    </g>
+  </svg>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"size":{"editor":"int","default":160,"min":24,"max":400},"skin":{"editor":"color","default":"#F4C7A5","options":["#F8DCC6","#F4C7A5","#CF9670","#8E5E40"]},"hair":{"editor":"color","default":"#2F2445","options":["#2F2445","#5A3A2A","#D98545","#F2CF6A"]},"shirt":{"editor":"color","default":"#2F8BFF","options":["#2F8BFF","#FF3550","#9B5CFF","#7BE33D"]},"hairstyle":{"editor":"enum","options":["short","bun","curly","cap"],"default":"bun"},"bg":{"editor":"color","default":"#1A1440"},"framed":{"editor":"boolean","default":true},"ring":{"editor":"color","default":""},"turn":{"editor":"number","default":0,"min":0,"max":1,"step":0.1},"$preview":{"width":160,"height":160}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.phase = (-Math.random() * 3).toFixed(2);
+    this.phase2 = (-Math.random() * 3).toFixed(2);
+  }
+  shade(hex, amt) {
+    var h = (hex || '#888888').replace('#', '');
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h.slice(0, 6), 16);
+    var r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var f = function (c) { return Math.max(0, Math.min(255, Math.round(amt > 0 ? c + (255 - c) * amt : c * (1 + amt)))); };
+    return '#' + [f(r), f(g), f(b)].map(function (c) { return ('0' + c.toString(16)).slice(-2); }).join('');
+  }
+  renderVals() {
+    var p = this.props;
+    var style = p.hairstyle || 'bun';
+    var skin = p.skin || '#F4C7A5', hair = p.hair || '#2F2445', shirt = p.shirt || '#2F8BFF', bg = p.bg || '#1A1440';
+    var framed = p.framed !== false && p.framed !== 'false';
+    var turn = Math.max(0, Math.min(1, Number(p.turn || 0)));
+    return {
+      phase: this.phase, phase2: this.phase2,
+      size: Number(p.size || 160),
+      radius: framed ? '50%' : '0',
+      ringShadow: p.ring ? '0 0 0 2px ' + p.ring : 'none',
+      framed: framed,
+      skin: skin, skinDark: this.shade(skin, -0.16),
+      hair: hair, hairLight: this.shade(hair, 0.3),
+      shirt: shirt, shirtDark: this.shade(shirt, -0.22),
+      racketFace: this.shade(shirt, 0.35), racketShade: this.shade(shirt, 0.15),
+      bg: bg, bgMid: this.shade(bg, 0.1), bgLight: this.shade(bg, 0.2),
+      fx: (4.5 * turn).toFixed(2), hx: '0', farEye: (2.3 - 0.35 * turn).toFixed(2), farCheek: (3.2 - 0.6 * turn).toFixed(2), turned: turn > 0.2,
+      isBun: style === 'bun', isCurly: style === 'curly', isCap: style === 'cap', hasFringe: style !== 'cap'
+    };
+  }
+}
+</script>
+</body>
+</html>

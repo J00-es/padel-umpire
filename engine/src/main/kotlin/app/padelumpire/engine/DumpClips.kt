@@ -12,6 +12,10 @@ fun main(args: Array<String>) {
         val f = File(args[0], "clips_${lang.code}.json")
         f.writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), obj))
         println("Wrote ${obj.size} clips to $f")
+        // PadelPop (v3 only): the short script, and Arena's hype lines.
+        val v3 = JsonObject((ShortCalls.clipCatalog(lang) + Hype.clipCatalog(lang)).mapValues { JsonPrimitive(it.value) })
+        File(args[0], "clips_v3_${lang.code}.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), v3))
+        println("Wrote ${v3.size} PadelPop clips")
     }
     val md = StringBuilder("# Voice commands\n\nEvery command starts with the wake word **cucu**. Team A is \"we / us / our\", Team B is \"they / them / their\".\n" +
         "Without the wake word nothing ever scores. English and Spanish commands are both understood in either app language,\nas long as the phone's recognizer hears them (it listens in the app language).\n")

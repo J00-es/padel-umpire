@@ -49,7 +49,7 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
     private val players = mutableListOf<MediaPlayer>()
     private var focus: AudioFocusRequest? = null
 
-    private val lang get() = settings.value.voiceLang
+    private val lang get() = forced?.second ?: settings.value.voiceLang
     private var ttsLang: app.padelumpire.engine.Lang? = null
 
     /** One folder of recorded clips per language. */
@@ -87,6 +87,16 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
         main.post { start(a) }
     }
 
+    /** Plays [a] in [voice] and [voiceLang] once, whatever is chosen in Settings (the announcer picker's Sample). */
+    fun preview(a: Announcement, voice: VoiceChoice, voiceLang: app.padelumpire.engine.Lang) {
+        main.post {
+            forced = voice to voiceLang
+            start(a)
+            forced = null
+        }
+    }
+    private var forced: Pair<VoiceChoice, app.padelumpire.engine.Lang>? = null
+
     /** Whether a clip exists for this voice choice. */
     fun clipFor(seg: Seg, voice: VoiceChoice): Source? {
         val id = seg.clip ?: return null
@@ -115,7 +125,7 @@ class Announcer(private val ctx: Context, private val settings: SettingsRepo) : 
     private fun start(a: Announcement) {
         stopInternal()
         val gen = ++generation
-        val voice = settings.value.voice
+        val voice = forced?.first ?: settings.value.voice
         // Group consecutive clips so they play back-to-back without gaps; text segments go to TTS.
         val items = mutableListOf<Item>()
         val run = mutableListOf<Source>()

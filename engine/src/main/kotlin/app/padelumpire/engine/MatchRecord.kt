@@ -45,6 +45,8 @@ data class MatchRecord(
     val undoCount: Int = 0,
     val endedAt: Long? = null,
     val version: Int = 1,
+    /** Stopped with "Quit game" before the end: kept in Your matches as unfinished. */
+    val quit: Boolean = false,
 )
 
 /** Mutable match in progress. All changes go through [PadelScoring]; undo is a replay without the last rally. */
@@ -113,6 +115,9 @@ class MatchSession(record: MatchRecord) {
         state = PadelScoring.replay(config, record.rallies)
         if (!state.isOver) record = record.copy(endedAt = null)
     }
+
+    /** "Quit game": the match stops here and is kept as unfinished. */
+    fun quit(nowMs: Long) { record = record.copy(quit = true, endedAt = nowMs) }
 
     fun pointsWon(team: Team) = record.rallies.count { it.winner == team }
 

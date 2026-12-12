@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PadelPop announcer voice</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:ital,wght@0,700;0,800;1,800;1,900&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#FFFFFF;text-decoration:none}a:hover{color:#FFFFFF}
+.it{font-family:Rubik,system-ui,sans-serif;font-style:italic;font-weight:900;letter-spacing:-.4px}
+.btn{transition:transform .12s,filter .12s}.btn:hover{filter:brightness(1.12)}.btn:active{transform:scale(.98)}
+a:focus-visible{outline:3px solid #FFFFFF;outline-offset:2px}
+</style>
+</helmet>
+<div style="position: relative; width: 844px; height: 390px; overflow: hidden; background: #0B0A16; color: #FFFFFF; font-family: Rubik, system-ui, sans-serif">
+  <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(112deg, #1F6BFF 0%, #4B35F0 30%, #6A2BEF 44%, #1A0E2E 52%, #5A0F1E 68%, #C3142C 100%)"></div>
+  <div style="position: absolute; left: 24px; right: 24px; top: 18px; display: flex; align-items: center; gap: 12px">
+    <a href="SettingsPop.dc.html" aria-label="Back to settings" class="it" style="display: inline-flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 12px; background: #0B0A16CC; font-size: 22px">‹</a>
+    <span class="it" style="font-size: 30px; line-height: 1">ANNOUNCER</span>
+    <span style="flex: 1"></span>
+    <span class="it" style="font-size: 12px; color: #B9B2DA">CALLS</span>
+    <div style="display: flex; padding: 3px; border-radius: 999px; background: #0B0A16CC">
+      <button type="button" class="it" onClick="{{setShort}}" style="height: 32px; padding: 0 14px; border-radius: 999px; border: none; background: {{shortBg}}; color: {{shortInk}}; font-size: 13px; cursor: pointer">SHORT</button>
+      <button type="button" class="it" onClick="{{setFull}}" style="height: 32px; padding: 0 14px; border-radius: 999px; border: none; background: {{fullBg}}; color: {{fullInk}}; font-size: 13px; cursor: pointer">FULL</button>
+    </div>
+  </div>
+  <div style="position: absolute; left: 24px; right: 24px; top: 72px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px">
+    <sc-for list="{{voices}}" as="v" hint-placeholder-list="{{ [{name:'ARENA',tag:'HYPE · EN + ES',line:'Forty, love. HAT TRICK!',border:'#E6FF1A',bg:'#0B0A16E6',mark:'SELECTED',pick:null,play:null}] }}">
+      <div style="position: relative; height: 132px; box-sizing: border-box; padding: 12px 14px; border-radius: 16px; background: {{v.bg}}; border: 2px solid {{v.border}}; display: flex; flex-direction: column; gap: 4px">
+        <button type="button" onClick="{{v.pick}}" aria-label="Use {{v.name}}" style="position: absolute; inset: 0; border: none; background: transparent; border-radius: 16px; cursor: pointer"></button>
+        <div style="display: flex; align-items: center; justify-content: space-between; pointer-events: none">
+          <span class="it" style="font-size: 24px; line-height: 1">{{v.name}}</span>
+          <span class="it" style="font-size: 11px; color: #E6FF1A">{{v.mark}}</span>
+        </div>
+        <span class="it" style="font-size: 11px; color: #B9B2DA; pointer-events: none">{{v.tag}}</span>
+        <span style="flex: 1; font: italic 600 14px/1.3 Rubik, system-ui, sans-serif; color: #E9E3FF; pointer-events: none">“{{v.line}}”</span>
+        <button type="button" class="it" onClick="{{v.play}}" aria-label="Play {{v.name}} sample" style="position: relative; align-self: flex-start; height: 30px; padding: 0 12px; border-radius: 999px; border: none; background: #241C45; color: #FFFFFF; font-size: 12px; cursor: pointer; display: flex; align-items: center; gap: 6px"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5v15l13-7.5z"></path></svg>{{v.playLabel}}</button>
+      </div>
+    </sc-for>
+  </div>
+  <span class="it" style="position: absolute; left: 24px; bottom: 12px; font-size: 12px; color: #E9E3FF">{{note}}</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":844,"height":390}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { pick: 'ARENA', style: 'short' };
+  }
+  say(v) {
+    try {
+      var synth = window.speechSynthesis; if (!synth) return;
+      synth.cancel();
+      var u = new SpeechSynthesisUtterance(this.state.style === 'full' ? v.full : v.line);
+      u.lang = v.lang; u.pitch = v.pitch; u.rate = v.rate;
+      var list = synth.getVoices().filter(function (x) { return x.lang && x.lang.indexOf(v.lang.slice(0, 2)) === 0; });
+      if (list.length) u.voice = list[v.idx % list.length];
+      synth.speak(u);
+    } catch (e) {}
+  }
+  renderVals() {
+    var s = this.state, self = this;
+    var V = [
+      { name: 'ARENA', tag: 'HYPE ANNOUNCER · EN + ES', line: 'Forty, love. HAT TRICK!', full: 'Forty, love. Blue team on a hat trick!', lang: 'en-US', pitch: 0.3, rate: 0.9, idx: 0 },
+      { name: 'GEORGE', tag: 'CALM UMPIRE · ENGLISH', line: 'Thirty, fifteen.', full: 'Thirty, fifteen. Blue serves from the left.', lang: 'en-GB', pitch: 0.9, rate: 1, idx: 0 },
+      { name: 'EMMA', tag: 'CALM UMPIRE · ENGLISH', line: 'Deuce.', full: 'Deuce. Golden point coming up.', lang: 'en-GB', pitch: 1.2, rate: 1, idx: 1 },
+      { name: 'ÁLEX', tag: 'ÁRBITRO · ESPAÑOL', line: 'Treinta, quince.', full: 'Treinta, quince. Saca azul desde la izquierda.', lang: 'es-ES', pitch: 0.9, rate: 1, idx: 0 },
+      { name: 'DORA', tag: 'ÁRBITRA · ESPAÑOL', line: 'Iguales.', full: 'Iguales. Punto de oro.', lang: 'es-ES', pitch: 1.2, rate: 1, idx: 1 },
+      { name: 'MY VOICE', tag: 'RECORD YOUR OWN CLIPS', line: 'Record about 40 short calls once.', full: 'Record about 40 short calls once, the app plays them back.', lang: 'en-US', pitch: 1, rate: 1, idx: 0 }
+    ];
+    var on = function (k) { return s.style === k; };
+    return {
+      setShort: function () { self.setState({ style: 'short' }); },
+      setFull: function () { self.setState({ style: 'full' }); },
+      shortBg: on('short') ? '#7BE33D' : 'transparent', shortInk: on('short') ? '#0E2A05' : '#B9B2DA',
+      fullBg: on('full') ? '#7BE33D' : 'transparent', fullInk: on('full') ? '#0E2A05' : '#B9B2DA',
+      voices: V.map(function (v) {
+        var sel = s.pick === v.name;
+        return {
+          name: v.name, tag: v.tag, line: s.style === 'full' ? v.full : v.line,
+          border: sel ? '#E6FF1A' : '#3A2F66', bg: sel ? '#0B0A16F0' : '#0B0A16B3', mark: sel ? 'SELECTED' : '',
+          playLabel: v.name === 'MY VOICE' ? 'RECORD' : 'SAMPLE',
+          pick: function () { self.setState({ pick: v.name }); },
+          play: function () { if (v.name !== 'MY VOICE') self.say(v); }
+        };
+      }),
+      note: s.style === 'short' ? 'Short calls: just the score, plus one hype line on big moments with Arena.' : 'Full calls: score plus who serves and from which side.'
+    };
+  }
+}
+</script>
+</body>
+</html>

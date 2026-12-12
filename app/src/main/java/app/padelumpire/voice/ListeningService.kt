@@ -293,7 +293,7 @@ class ListeningService : Service() {
         attentionRaised = true
         app.notifier.micAttention(text)
         app.controller.logSystem("Mic attention: $text")
-        app.announcer.say(Calls.micAttention(app.settings.value.voiceLang))
+        app.announcer.say(Calls.micAttention(app.settings.value.voiceLang, app.settings.value.shortCalls))
         runCatching {
             val v = getSystemService(Vibrator::class.java)
             v?.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 400, 200, 400), -1))

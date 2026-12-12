@@ -1,5 +1,11 @@
 package app.padelumpire.ui
 
+import app.padelumpire.BuildConfig
+import app.padelumpire.ui.pop.PadelPop
+import app.padelumpire.ui.v3.E
+import app.padelumpire.ui.v3.MatchesScreen
+import app.padelumpire.ui.v3.PlayerCardScreen
+import app.padelumpire.ui.v3.VersusScoreScreen
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -37,11 +43,25 @@ sealed interface Screen {
     data object Fitbit : Screen
     data object MyVoice : Screen
     data object Help : Screen
+    /** V3 only: your player card and character. */
+    data object PlayerCard : Screen
+    /** V3 only: every match on this phone as esports cards. */
+    data object Matches : Screen
+    // PadelPop (v3) only:
+    data object Intro : Screen
+    data object Home : Screen
+    data object AddPlayers : Screen
+    data object Versus : Screen
+    /** Settings while a match is paused (the panel's Settings button). */
+    data object Paused : Screen
+    data object Announcer : Screen
+    data object Controls : Screen
+    data object Rules : Screen
 }
 
 class MainActivity : ComponentActivity() {
     val app get() = application as UmpireApp
-    private var screen by mutableStateOf<Screen>(Screen.Score)
+    private var screen by mutableStateOf(if (BuildConfig.V3) PadelPop.start else Screen.Score)
     var dimmed by mutableStateOf(false)
 
     private var afterMicPermission: (() -> Unit)? = null
@@ -67,18 +87,27 @@ class MainActivity : ComponentActivity() {
                 val courtside = settings.courtsideMode &&
                     (mic.state != MicState.OFF || (settings.clickerEnabled && clicker.connected.isNotEmpty()))
                 LaunchedEffect(courtside) { applyCourtside(courtside) }
-                BackHandler(enabled = screen != Screen.Score) { screen = Screen.Score }
-                Box(Modifier.fillMaxSize().background(C.Court).safeDrawingPadding()) {
-                    when (val s = screen) {
-                        Screen.Score -> ScoreScreen(this@MainActivity) { screen = it }
-                        Screen.NewMatch -> NewMatchScreen(this@MainActivity) { screen = it }
-                        Screen.Settings -> SettingsScreen(this@MainActivity) { screen = it }
-                        Screen.History -> HistoryScreen(this@MainActivity) { screen = it }
-                        is Screen.Analysis -> AnalysisScreen(this@MainActivity, s.id) { screen = it }
-                        Screen.Players -> PlayersScreen(this@MainActivity) { screen = it }
-                        Screen.Fitbit -> FitbitScreen(this@MainActivity) { screen = it }
-                        Screen.MyVoice -> MyVoiceScreen(this@MainActivity) { screen = it }
-                        Screen.Help -> HelpScreen { screen = it }
+                val v3 = BuildConfig.V3
+                // PadelPop has its own way back (scoreboard -> paused settings -> home); the classic app returns to the score.
+                val backTo = if (v3) PadelPop.back(screen) else Screen.Score.takeIf { screen != Screen.Score }
+                BackHandler(enabled = backTo != null) { backTo?.let { screen = it } }
+                val goTo: (Screen) -> Unit = { s -> screen = if (v3) PadelPop.redirect(screen, s) else s }
+                Box(Modifier.fillMaxSize().background(if (v3) E.Bg else C.Court).safeDrawingPadding()) {
+                    if (v3 && PadelPop.handles(screen)) PadelPop.Content(this@MainActivity, screen, goTo)
+                    else when (val s = screen) {
+                        Screen.Score -> if (v3) VersusScoreScreen(this@MainActivity, goTo)
+                            else ScoreScreen(this@MainActivity, goTo)
+                        Screen.PlayerCard -> PlayerCardScreen(this@MainActivity, goTo)
+                        Screen.Matches -> MatchesScreen(this@MainActivity, goTo)
+                        Screen.NewMatch -> NewMatchScreen(this@MainActivity, goTo)
+                        Screen.Settings -> SettingsScreen(this@MainActivity, goTo)
+                        Screen.History -> HistoryScreen(this@MainActivity, goTo)
+                        is Screen.Analysis -> AnalysisScreen(this@MainActivity, s.id, goTo)
+                        Screen.Players -> PlayersScreen(this@MainActivity, goTo)
+                        Screen.Fitbit -> FitbitScreen(this@MainActivity, goTo)
+                        Screen.MyVoice -> MyVoiceScreen(this@MainActivity, goTo)
+                        Screen.Help -> HelpScreen(goTo)
+                        else -> {}
                     }
                 }
             }
