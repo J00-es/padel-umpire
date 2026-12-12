@@ -57,6 +57,7 @@ class MatchSession(record: MatchRecord) {
     fun award(team: Team, source: RallySource, nowMs: Long, reason: String? = null): ScoreEvent.Point? {
         if (state.isOver) return null
         val t = PadelScoring.award(state, team)
+        beforeEdit = null
         record = record.copy(
             rallies = record.rallies + Rally(team, nowMs, source, reason),
             endedAt = if (t.matchWinner != null) nowMs else null,
@@ -65,7 +66,35 @@ class MatchSession(record: MatchRecord) {
         return ScoreEvent.Point(t)
     }
 
+    /** The match as it was before the last "Edit score", while no point has been scored since. */
+    private var beforeEdit: MatchRecord? = null
+    val canUndoEdit: Boolean get() = beforeEdit != null
+
+    /**
+     * "Edit score": puts the match straight at [t]. Real rallies are kept as far as they fit and the rest is filled in.
+     * False (and nothing changed) when that score cannot happen. Undo right after puts everything back as it was.
+     */
+    fun setScore(t: ScoreTarget, nowMs: Long): Boolean {
+        val (cfg, rallies) = ScoreEdit.build(record.config, record.rallies, t, nowMs) ?: return false
+        val before = record
+        val next = PadelScoring.replay(cfg, rallies)
+        record = record.copy(config = cfg, rallies = rallies, endedAt = if (next.isOver) nowMs else null)
+        state = next
+        beforeEdit = before
+        return true
+    }
+
+    /** Takes back the last "Edit score". Null when the last change was not an edit. */
+    fun undoEdit(): ScoreEvent.Reset? {
+        val b = beforeEdit ?: return null
+        beforeEdit = null
+        record = record.copy(config = b.config, rallies = b.rallies, endedAt = b.endedAt, undoCount = record.undoCount + 1)
+        state = PadelScoring.replay(record.config, record.rallies)
+        return ScoreEvent.Reset(state)
+    }
+
     fun undo(): ScoreEvent.Undo? {
+        beforeEdit = null
         if (record.rallies.isEmpty()) return null
         val removed = record.rallies.last()
         record = record.copy(rallies = record.rallies.dropLast(1), undoCount = record.undoCount + 1, endedAt = null)
@@ -109,6 +138,7 @@ class MatchSession(record: MatchRecord) {
 
     /** Changes the rules and replays every rally under them. */
     fun updateConfig(config: MatchConfig) {
+        beforeEdit = null
         record = record.copy(config = config)
         state = PadelScoring.replay(config, record.rallies)
         if (!state.isOver) record = record.copy(endedAt = null)

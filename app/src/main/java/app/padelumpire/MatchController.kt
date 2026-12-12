@@ -35,6 +35,8 @@ data class UiState(
     val lastHeard: String = "",
     val lastHeardWasCommand: Boolean = false,
     val recent: List<TranscriptEntry> = emptyList(),
+    /** PadelPop: before the first point, ask who serves first. */
+    val askServe: Boolean = false,
 )
 
 /**
@@ -63,6 +65,8 @@ class MatchController(
     private var confirmNewMatchUntil = 0L
     private var lastSayAgainAt = 0L
     private var lastAnnouncement: Announcement? = null
+    /** PadelPop asks who serves before the first point of a match. */
+    private var askServe = BuildConfig.V3 && session.record.rallies.isEmpty()
     private val _ui = MutableStateFlow(snapshot(""))
     val ui: StateFlow<UiState> = _ui
     var lastAlertId: Int? = null
@@ -86,6 +90,7 @@ class MatchController(
         return UiState(
             state = session.state, record = session.record, lastCall = call, lastHeard = lastHeard,
             lastHeardWasCommand = lastHeardCmd, recent = session.record.transcript.takeLast(40),
+            askServe = askServe && session.record.rallies.isEmpty() && !session.state.isOver,
         )
     }
 
@@ -96,11 +101,37 @@ class MatchController(
         point(team, RallySource.TAP, null)
     }
 
-    fun undo(fromVoice: Boolean = false) {
+    fun undo(fromVoice: Boolean = false, quiet: Boolean = false) {
         if (!fromVoice) gate.noteManualAction(clock())
+        // Right after "Edit score", undo takes the whole edit back.
+        session.undoEdit()?.let { r ->
+            session.log(EntryKind.SYSTEM, "Undo: score edit taken back", clock())
+            commit(r, if (quiet) null else Calls.fullScore(r.state, calls))
+            return
+        }
         val e = session.undo() ?: run { speak(Calls.nothingToUndo(lang)); return }
         session.log(EntryKind.SYSTEM, "Undo: removed ${e.removed.winner.name} point", clock())
-        commit(e, Calls.undo(e.state, calls))
+        commit(e, if (quiet) null else Calls.undo(e.state, calls))
+    }
+
+    /**
+     * "Edit score": puts the match straight at [t] (sets, games, points and who serves) and reads the new score.
+     * False when that score cannot happen; nothing changes then.
+     */
+    fun setScore(t: app.padelumpire.engine.ScoreTarget): Boolean {
+        gate.noteManualAction(clock())
+        if (!session.setScore(t, clock())) return false
+        askServe = false
+        session.log(EntryKind.SYSTEM, "Score edited to ${app.padelumpire.engine.ScoreText.compact(session.state)}", clock())
+        settings.update { it.copy(firstServer = session.record.config.firstServer) }
+        commit(ScoreEvent.Reset(session.state), Calls.fullScore(session.state, calls))
+        return true
+    }
+
+    /** The answer to "Who serves first?" before the first point. */
+    fun chooseFirstServer(team: Team) {
+        askServe = false
+        setFirstServer(team)
     }
 
     /** Reads the score aloud. Changes nothing and posts no alert. */
@@ -115,6 +146,7 @@ class MatchController(
         confirmNewMatchUntil = 0
         val a = Calls.newMatch(session.state.config, calls)
         session.log(EntryKind.SYSTEM, "New match started", clock())
+        askServe = BuildConfig.V3
         commit(ScoreEvent.NewMatch(session.state), a)
     }
 
@@ -131,6 +163,7 @@ class MatchController(
         session = MatchSession(MatchRecord(startedAt = clock(), config = s.matchConfig(), names = s.names, players = s.players, lineup = s.lineup))
         settingsChanged()
         store.saveActive(session.record)
+        askServe = BuildConfig.V3
         _ui.value = snapshot("")
     }
 
@@ -398,6 +431,7 @@ class MatchController(
 
     private fun point(team: Team, source: RallySource, reason: String?) {
         val e = session.award(team, source, clock(), reason) ?: run { speak(Calls.matchOverNoPoint(lang)); return }
+        askServe = false
         var call = Calls.afterRally(e.t, calls)
         // Arena adds one hype line on big moments; the biggest one wins.
         if (settings.value.voice == app.padelumpire.VoiceChoice.ARENA) {

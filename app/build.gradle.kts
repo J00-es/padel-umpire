@@ -70,6 +70,7 @@ android {
                     it.filter.includeTestsMatching("app.padelumpire.V3ScreensTest")
                     it.filter.includeTestsMatching("app.padelumpire.ThemeScreensTest")
                     it.filter.includeTestsMatching("app.padelumpire.WatchLinkTest")
+                    it.filter.includeTestsMatching("app.padelumpire.ScoreFixScreensTest")
                 }
             }
         }

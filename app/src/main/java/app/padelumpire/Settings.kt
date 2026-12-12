@@ -41,6 +41,8 @@ enum class ScoreTheme {
     @SerialName("sunlight") SUNLIGHT,
     @SerialName("clash") CLASH,
     @SerialName("arcade") ARCADE,
+    /** The first app's scoreboard: court green, yellow and sky blue, games and sets in the middle. */
+    @SerialName("court") COURT,
 }
 
 /** PadelPop: how undo works when you score by tapping the screen. */
