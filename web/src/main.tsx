@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './app'
 import './styles.css'
+import './pop.css'
 
 // Auto-update: a new version downloads in the background. It switches over at once on the home screen, and waits
 // (with a banner) while a match is on screen so the scoreboard never reloads mid-rally.

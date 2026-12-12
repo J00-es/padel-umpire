@@ -181,3 +181,6 @@ details > * + * { margin-top: 8px; }
 .th-sunlight i:first-child { background: #F1F3F6; border-top: 3px solid #0047FF; } .th-sunlight i:nth-child(2) { background: #F1F3F6; border-top: 3px solid #E25300; }
 .th-clash i:first-child { background: #1452E6; } .th-clash i:nth-child(2) { background: #D9480F; }
 .th-arcade i:first-child { background: #0C0C0C; border-top: 3px solid #00C8FF; } .th-arcade i:nth-child(2) { background: #0C0C0C; border-top: 3px solid #FFB000; }
+
+/* A scoreboard drawn small inside the theme picker. */
+.board.embed { position: absolute; inset: auto; left: 0; top: 0; width: 844px; height: 390px; padding: 0; pointer-events: none; }

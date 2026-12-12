@@ -3,7 +3,7 @@
 The same umpire as the Android app (the scoring engine is shared Kotlin, compiled to JavaScript), as a web app you can
 install on any phone. It works offline once opened, and updates itself when a new version is published.
 
-- **Open it:** https://padelpop.vercel.app
+- **Open it:** https://gopadelpop.vercel.app
 - **Install:** Android (Chrome): "Install PadelPop" on the home screen, or the browser menu. iPhone (Safari): Share, then
   "Add to Home Screen".
 - **Updates:** Vercel (project `padelpop`) builds `web/` on every push: `main` goes live, other branches get a preview
@@ -19,7 +19,7 @@ install on any phone. It works offline once opened, and updates itself when a ne
 ## Google sign-in setup (once, free)
 
 1. In Google Cloud Console, create a project, then an OAuth client of type "Web application".
-2. Authorised JavaScript origin: `https://padelpop.vercel.app`.
+2. Authorised JavaScript origin: `https://gopadelpop.vercel.app`.
 3. In Vercel, project `padelpop` → Settings → Environment Variables, add `VITE_GOOGLE_CLIENT_ID` (it is public, not a
    secret) and redeploy. Or paste it in the app under Settings → Google Drive backup.
 
