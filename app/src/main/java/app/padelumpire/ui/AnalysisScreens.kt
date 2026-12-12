@@ -108,6 +108,7 @@ fun AnalysisScreen(act: MainActivity, id: String, go: (Screen) -> Unit) {
                 }
             }
         }
+        if (app.padelumpire.BuildConfig.V3) item { WatchSection(act, record.id) }
         if (a.momentum.size > 1) item {
             Section(tr("Momentum (up = you on top)", "Dinámica (arriba = Equipo A por delante)")) {
                 val pts = listOf(0) + a.momentum
@@ -194,5 +195,38 @@ private fun StatRow(label: String, us: String, them: String) {
         Text(label, Modifier.weight(1f), color = C.Dim)
         Text(us, Modifier.weight(0.4f), color = C.Ball, fontWeight = FontWeight.Bold)
         Text(them, Modifier.weight(0.4f), color = C.Sky, fontWeight = FontWeight.Bold)
+    }
+}
+
+
+/** PadelPop only: the shots and heart rate the watch measured in this match, if it was worn. */
+@Composable
+private fun WatchSection(act: MainActivity, id: String) {
+    val store = remember { app.padelumpire.WatchStatsStore(act) }
+    val m = remember(id) { store.load(id) } ?: return
+    val all = m.summary()
+    val lang = UiLang.current
+    Section(tr("From your watch", "Desde tu reloj")) {
+        Text(tr("${all.shots} shots · average power ${all.avgPower} · hardest ${all.maxPower}", "${all.shots} golpes · potencia media ${all.avgPower} · máxima ${all.maxPower}"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        if (all.maxHeart > 0) Text(tr("Heart rate: average ${all.avgHeart}, highest ${all.maxHeart} bpm", "Pulso: media ${all.avgHeart}, máximo ${all.maxHeart} ppm"), fontSize = 16.sp)
+        if (all.shots >= 12 && all.latePower < all.earlyPower * 0.9)
+            Text(tr("Your hardest shots got softer later in the match (${all.earlyPower} to ${all.latePower}).", "Tus golpes más fuertes perdieron potencia al final (${all.earlyPower} a ${all.latePower})."), fontSize = 16.sp)
+        if (all.byType.isNotEmpty()) Text(all.byType.entries.sortedByDescending { it.value }.joinToString(" · ") { "${it.key.label(lang.code)} ${it.value}" }, fontSize = 16.sp)
+        m.setSummaries().forEach { (set, x) ->
+            Text("Set $set: " + tr("${x.shots} shots, power ${x.avgPower}", "${x.shots} golpes, potencia ${x.avgPower}") + (if (x.avgHeart > 0) ", ♥ ${x.avgHeart}" else ""), fontSize = 15.sp)
+        }
+        TextButton(onClick = {
+            // The numbers per swing (no raw sensor stream), as a file the player can choose to send, for example to tune shot detection.
+            val f = store.file(id) ?: return@TextButton
+            val dir = java.io.File(act.cacheDir, "shared").apply { mkdirs() }
+            val out = java.io.File(dir, "padelpop-watch-$id.json").also { f.copyTo(it, overwrite = true) }
+            val uri = androidx.core.content.FileProvider.getUriForFile(act, "${act.packageName}.share", out)
+            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            act.startActivity(android.content.Intent.createChooser(send, tr("Share watch data", "Compartir datos del reloj")))
+        }) { Text(tr("Share watch data", "Compartir datos del reloj")) }
     }
 }

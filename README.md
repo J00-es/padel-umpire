@@ -12,6 +12,26 @@ Everything runs on the phone. There is no cloud backend, no analytics and no pai
 
 For **PadelPop** (V3, the esports look, below), install `dist/PadelPopV3-debug.apk` the same way. It is a separate app, so it sits next to Padel Umpire and keeps its own matches and settings. (It replaces the earlier `PadelUmpireV3-debug.apk`: same app id, so it installs over it.)
 
+### PadelPop on a Wear OS watch (Pixel Watch, Galaxy Watch…)
+
+`dist/PadelPopWatch-debug.apk` is PadelPop for the watch. It works with PadelPop on the phone (update the phone app too: the watch link is new):
+
+* **Score from the wrist**: tap the top half for Blue, the bottom half for Red; press and hold to undo. Swipe up for the menu: who serves, undo, shot counting, teach me, this match.
+* **The score on the wrist**: points, games, sets, a volt dot for the server and the box they serve from (L / R), deuce, tiebreak and other badges. In always-on mode the score stays on screen in white on black.
+* **Buzzes**: a short tick when your tap is sent, one buzz for a point scored on the phone, two for a game, a long pattern for a set and a longer one for the match.
+* **Shots and heart rate** (wear the watch on your racket arm): the watch counts every swing from its motion sensors, rates its power (0 to 100: how fast the wrist turned), and reads your heart rate. **Teach me** learns your own forehand, backhand, volley, bandeja, smash, lob and serve: pick a shot, play it at least 4 times, and once two shots are taught the watch names your shots. The phone shows it all per set under the match in Your matches ("From your watch"), with **Share watch data** to send the numbers to someone if you choose. Swings are statistics only: they never score a point.
+* Everything stays on the watch and the phone, over Bluetooth. No account, no internet, no Fitbit.
+
+**Installing it** (once): a watch cannot install an app from a download link, so it is installed from a computer over Wi-Fi with Google's free `adb` tool:
+
+1. On the watch: Settings > System > About > Versions, tap **Build number** 7 times. Then Settings > Developer options: turn on **ADB debugging** and **Wireless debugging** (watch and computer on the same Wi-Fi).
+2. On the computer: install Android SDK Platform-Tools (developer.android.com/tools/releases/platform-tools) and download `dist/PadelPopWatch-debug.apk`.
+3. On the watch, Wireless debugging > **Pair new device** shows an address and a 6-digit code. On the computer run `adb pair <address>` and type the code.
+4. Then `adb connect <address shown on the Wireless debugging screen>` and `adb install PadelPopWatch-debug.apk`.
+5. Turn Wireless debugging off again (it uses battery). Open PadelPop on the watch, allow heart rate, and start a match on the phone.
+
+The watch app has the same app id and signing key as PadelPop on the phone (`app.padelumpire.v3`, `app/debug.keystore`): Wear OS only lets an app talk to its own phone app. Built with `./gradlew :wear:assembleDebug`.
+
 To build it yourself (needs JDK 17+ and the Android SDK), there are two apps in this project:
 
 * `./gradlew :app:assembleClassicDebug` builds the original Padel Umpire (app id `app.padelumpire`).

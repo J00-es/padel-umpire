@@ -40,5 +40,9 @@ class UmpireApp : Application() {
         }
         clicker = app.padelumpire.input.Clicker(this, settings, { controller }).also { it.start() }
         if (settings.value.liveScoreboard) liveServer.start()
+        // PadelPop only: the watch app link lives in the v3 flavor's sources.
+        if (BuildConfig.V3) runCatching {
+            Class.forName("app.padelumpire.watchlink.WatchLink").getMethod("start", UmpireApp::class.java).invoke(null, this)
+        }
     }
 }

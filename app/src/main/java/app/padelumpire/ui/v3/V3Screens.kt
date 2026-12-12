@@ -293,6 +293,12 @@ fun MatchesScreen(act: MainActivity, go: (Screen) -> Unit) {
                             IText("VS", 20.sp, color = E.Muted, glow = E.Violet, modifier = Modifier.padding(horizontal = 6.dp))
                             TeamSide(r, Team.THEM, lang, Modifier.weight(1f))
                         }
+                        val watch = remember(r.id) { app.padelumpire.WatchStatsStore(act).load(r.id)?.summary() }
+                        if (watch != null && watch.shots > 0) IText(
+                            tr("WATCH: ${watch.shots} SHOTS · HARDEST ${watch.maxPower}", "RELOJ: ${watch.shots} GOLPES · MÁX ${watch.maxPower}") +
+                                if (watch.maxHeart > 0) " · ♥ ${watch.avgHeart}" else "",
+                            13.sp, color = E.Volt, align = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                        )
                         IText(
                             if (s.completedSets.isEmpty()) ScoreText.compact(s, lang) else ScoreText.completedSets(s) +
                                 if (s.winner == null) "  ·  " + ScoreText.compact(s, lang) else "",

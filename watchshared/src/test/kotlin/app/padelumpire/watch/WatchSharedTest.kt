@@ -1,0 +1,90 @@
+package app.padelumpire.watch
+
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class WatchSharedTest {
+    /** Feeds [ms] of 100 Hz samples; [w] gives the gyro vector and [a] the accelerometer at a time. */
+    private fun feed(d: SwingDetector, from: Long, ms: Long, w: (Long) -> FloatArray, a: (Long) -> FloatArray = { floatArrayOf(0f, 0f, 9.81f) }) {
+        var t = from
+        while (t < from + ms) {
+            val av = a(t); d.accel(t, av[0], av[1], av[2])
+            val g = w(t); d.gyro(t, g[0], g[1], g[2])
+            t += 10
+        }
+    }
+
+    /** A swing: rotation about [axis] rising to [peak] rad/s and back, over [len] ms. */
+    private fun swing(at: Long, len: Long, peak: Float, axis: FloatArray): (Long) -> FloatArray = { t ->
+        val k = if (t in at until at + len) sin(PI * (t - at) / len).toFloat() * peak else 0.3f
+        floatArrayOf(axis[0] * k, axis[1] * k, axis[2] * k)
+    }
+
+    @Test fun walkingAndWavingAreNotSwings() {
+        val got = mutableListOf<Swing>()
+        val d = SwingDetector { got += it }
+        feed(d, 0, 10_000, { t -> val v = (sin(t / 150.0) * 3).toFloat(); floatArrayOf(v, v / 2, 0f) })
+        assertEquals(0, got.size)
+    }
+
+    @Test fun oneSwingIsCountedOnce() {
+        val got = mutableListOf<Swing>()
+        val d = SwingDetector { got += it }
+        feed(d, 0, 2000, swing(500, 300, 20f, floatArrayOf(0f, 0f, 1f)))
+        assertEquals(1, got.size)
+        val s = got[0]
+        assertTrue(s.peakGyro in 19f..20.1f, "peak ${s.peakGyro}")
+        assertTrue(s.gz > 0.99f)
+        assertEquals(66, s.power)
+    }
+
+    @Test fun twoSwingsInARallyAreTwoShots() {
+        val got = mutableListOf<Swing>()
+        val d = SwingDetector { got += it }
+        val a = swing(200, 250, 15f, floatArrayOf(1f, 0f, 0f))
+        val b = swing(1500, 250, 25f, floatArrayOf(0f, 1f, 0f))
+        feed(d, 0, 3000, { t -> if (t < 1000) a(t) else b(t) })
+        assertEquals(2, got.size)
+        assertTrue(got[1].gy > 0.99f)
+    }
+
+    private fun sw(gx: Float, gz: Float, az: Float, peak: Float = 18f) = Swing(0, peak, gx, 0f, gz, 0f, 0f, az, 20f, 300)
+
+    @Test fun classifierNeedsTeachingThenNamesShots() {
+        val c = ShotClassifier()
+        assertNull(c.classify(sw(1f, 0f, 1f)))
+        repeat(5) { c.add(Example(ShotType.FOREHAND, sw(0.95f, 0.1f, 1f))) }
+        assertNull(c.classify(sw(1f, 0f, 1f)), "one type is not enough")
+        repeat(5) { c.add(Example(ShotType.SMASH, sw(0.1f, 0.95f, -1f, 28f))) }
+        assertEquals(ShotType.FOREHAND, c.classify(sw(0.9f, 0.15f, 0.9f)))
+        assertEquals(ShotType.SMASH, c.classify(sw(0.15f, 0.9f, -0.9f, 26f)))
+        val back = ShotClassifier.decode(c.encode())
+        assertEquals(10, back.examples.size)
+        assertEquals(ShotType.SMASH, back.classify(sw(0.15f, 0.9f, -0.9f, 26f)))
+    }
+
+    @Test fun scoreRoundTripsAndMomentsBuzzRight() {
+        val a = WatchScore("m1", "BLUE", "RED", "30", "15", 4, 3, 1, 0, 2, "us", "KIM", "R", rallies = 40)
+        assertEquals(a, WatchScore.decode(a.encode()))
+        assertEquals(Moment.POINT, moment(a, a.copy(pointsA = "40", rallies = 41)))
+        assertEquals(Moment.GAME, moment(a, a.copy(gamesA = 5, pointsA = "0", pointsB = "0", rallies = 41)))
+        assertEquals(Moment.SET, moment(a, a.copy(setsA = 2, gamesA = 0, gamesB = 0, rallies = 41)))
+        assertEquals(Moment.MATCH, moment(a, a.copy(setsA = 2, winner = "us", rallies = 41)))
+        assertEquals(Moment.NONE, moment(a, a.copy(matchId = "m2")))
+    }
+
+    @Test fun matchSummaryPerSet() {
+        var m = MatchMotion("m1", 0)
+        m = m.withShot(Shot(sw(1f, 0f, 1f, 15f), 1, ShotType.FOREHAND)).withShot(Shot(sw(0f, 1f, -1f, 30f), 2, ShotType.SMASH))
+        m = m.withHeart(1, 120).withHeart(1, 140).withHeart(2, 160).withHeart(2, 999)
+        val s = m.summary()
+        assertEquals(2, s.shots); assertEquals(100, s.maxPower); assertEquals(160, s.maxHeart); assertEquals(140, s.avgHeart)
+        assertEquals(listOf(1, 2), m.setSummaries().map { it.first })
+        assertEquals(130, m.setSummaries()[0].second.avgHeart)
+        assertEquals(m, MatchMotion.decode(m.encode()))
+    }
+}
