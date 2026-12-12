@@ -1,0 +1,41 @@
+name: Web app inputs
+
+# Vercel builds the web app from web/ with plain Node, so the two things it cannot build itself are kept in the repo:
+# the scoring engine compiled to JavaScript (web/engine) and the umpire clips as AAC (web/public/voice).
+# When the engine or the Android clips change on main, this rebuilds both and commits them; Vercel then redeploys.
+on:
+  push:
+    branches: [main]
+    paths: ['engine/**', 'app/src/*/assets/voice/**', 'web/scripts/voices.mjs', '.github/workflows/web-sync.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Engine tests, then engine to JavaScript
+        run: ./gradlew --no-daemon :engine:jvmTest && cd web && npm run engine
+      - name: Umpire clips
+        working-directory: web
+        run: node scripts/voices.mjs
+      - name: Commit if anything changed
+        run: |
+          git add web/engine web/public/voice
+          if git diff --cached --quiet; then echo "Web app inputs already up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898283+github-actions[bot]@users.noreply.github.com" \
+            commit -m "Web app: refresh engine bundle and umpire clips"
+          git push

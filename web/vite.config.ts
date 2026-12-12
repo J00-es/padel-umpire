@@ -3,13 +3,13 @@ import preact from '@preact/preset-vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath } from 'node:url'
 
-// Served from GitHub Pages at /padel-umpire/ (BASE can override, e.g. "/" for a local preview).
-const base = process.env.BASE ?? (process.env.NODE_ENV === 'production' ? '/padel-umpire/' : '/')
+// Served by Vercel at the site root.
+const base = process.env.BASE ?? '/'
 
 export default defineConfig({
   base,
   resolve: {
-    alias: { '@engine': fileURLToPath(new URL('../engine/build/dist/js/productionLibrary/padel-engine.mjs', import.meta.url)) },
+    alias: { '@engine': fileURLToPath(new URL('./engine/padel-engine.mjs', import.meta.url)) },
   },
   build: { target: 'es2020', chunkSizeWarningLimit: 1500 },
   plugins: [

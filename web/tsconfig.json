@@ -11,7 +11,7 @@
     "skipLibCheck": true,
     "allowJs": false,
     "types": ["vite/client", "vite-plugin-pwa/client"],
-    "paths": { "@engine": ["../engine/build/dist/js/productionLibrary/padel-engine.d.mts", "../engine/build/dist/js/productionLibrary/padel-engine.d.ts"] }
+    "paths": { "@engine": ["./engine/padel-engine.d.ts"] }
   },
   "include": ["src"]
 }
