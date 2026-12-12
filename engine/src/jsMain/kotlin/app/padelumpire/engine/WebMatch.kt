@@ -1,0 +1,493 @@
+@file:OptIn(ExperimentalJsExport::class)
+
+package app.padelumpire.engine
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/**
+ * The web app's settings: the part of the Android app's AppSettings that the web version uses.
+ * Stored as JSON in the browser (and in the player's own Google Drive when they back up).
+ */
+@Serializable
+data class WebSettings(
+    val language: Lang = Lang.EN,
+    val voiceLanguage: Lang? = null,
+    val listenLanguage: Lang? = null,
+    val usName: String = "Team A",
+    val themName: String = "Team B",
+    val deuceRule: DeuceRule = DeuceRule.ADVANTAGE,
+    val setsToWin: Int = 2,
+    val finalSetMatchTiebreak: Boolean = false,
+    val firstServer: Team = Team.US,
+    val scoreOrder: CallOrder = CallOrder.SERVER_FIRST,
+    val announceChangeEnds: Boolean = true,
+    val announceServer: Boolean = true,
+    val announceEveryPoint: Boolean = true,
+    /** george, emma, arena or system. */
+    val voice: String = "george",
+    val transcribeConversation: Boolean = false,
+    val duplicateWindowMs: Long = 2500,
+    val needWakeWord: Boolean = false,
+    val extraWakeWords: String = "",
+    val umpireLoudness: Int = 150,
+    val lineup: Lineup = Lineup(),
+    val shortCalls: Boolean = true,
+    val shortServeCall: Boolean = false,
+    val voiceEnabled: Boolean = true,
+) {
+    val names get() = TeamNames(usName.ifBlank { "Team A" }, themName.ifBlank { "Team B" })
+    val voiceLang: Lang get() = voiceLanguage ?: language
+    val listenLang: Lang get() = listenLanguage ?: language
+    val calls get() = CallSettings(
+        names, scoreOrder, announceChangeEnds, if (shortCalls) shortServeCall else announceServer, voiceLang, short = shortCalls,
+    )
+    val wakeWords get() = extraWakeWords.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+    fun matchConfig() = MatchConfig(
+        setsToWin = setsToWin, deuceRule = deuceRule, finalSetMatchTiebreak = finalSetMatchTiebreak, firstServer = firstServer,
+    )
+}
+
+private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+
+/**
+ * One match in the web app: the same flow as the Android MatchController (taps, voice, the announcer, storage),
+ * with plain strings in and out so the TypeScript side stays simple.
+ *
+ * After every call the page reads [takeEffects]: clips to play, the record to save, settings to store.
+ * Times are milliseconds since 1970 as numbers.
+ */
+@JsExport
+class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
+    private var settings: WebSettings =
+        settingsJson?.let { runCatching { json.decodeFromString(WebSettings.serializer(), it) }.getOrNull() } ?: WebSettings()
+    private var now: Long = nowMs.toLong()
+    private var session = MatchSession(
+        activeJson?.let { runCatching { json.decodeFromString(MatchRecord.serializer(), it) }.getOrNull() } ?: freshRecord(),
+    )
+    private var gate = CommandGate(settings.duplicateWindowMs)
+    private var parser = buildParser()
+    private var armedUntil = 0L
+    private var confirmNewMatchUntil = 0L
+    private var lastSayAgainAt = 0L
+    private var lastAnnouncement: Announcement? = null
+    private var lastCall = ""
+    private var lastHeard = ""
+    private var lastHeardCmd = false
+
+    // Effects collected since the last takeEffects().
+    private val speak = mutableListOf<Announcement>()
+    private val archived = mutableListOf<MatchRecord>()
+    private var settingsChanged = false
+    private var stopListening = false
+    private var volume = 0
+
+    private val lang get() = settings.voiceLang
+    private val calls get() = settings.calls
+    private val short get() = settings.shortCalls
+
+    private fun freshRecord() = MatchRecord(
+        startedAt = now, config = settings.matchConfig(), names = settings.names, lineup = settings.lineup,
+    )
+
+    private fun buildParser() = CommandParser(settings.names, settings.needWakeWord, settings.wakeWords)
+
+    private fun at(ms: Double) { now = ms.toLong() }
+
+    // ---------- Settings ----------
+
+    fun settingsJson(): String = json.encodeToString(WebSettings.serializer(), settings)
+
+    /** New settings from the page. Team names and rules apply to the match in progress too. */
+    fun applySettings(settingsJson: String, nowMs: Double) {
+        at(nowMs)
+        val n = runCatching { json.decodeFromString(WebSettings.serializer(), settingsJson) }.getOrNull() ?: return
+        val old = settings
+        settings = n
+        if (old.names != n.names) session.updateNames(n.names)
+        if (old.lineup != n.lineup) session.updateLineup(n.lineup)
+        val c = session.record.config
+        val want = c.copy(deuceRule = n.deuceRule, setsToWin = n.setsToWin, finalSetMatchTiebreak = n.finalSetMatchTiebreak)
+        if (want != c) session.updateConfig(want)
+        if (n.firstServer != c.firstServer) session.setFirstServer(n.firstServer)
+        rebuild()
+        persist()
+    }
+
+    private fun update(f: (WebSettings) -> WebSettings) {
+        settings = f(settings)
+        settingsChanged = true
+    }
+
+    private fun rebuild() {
+        parser = buildParser()
+        gate = CommandGate(settings.duplicateWindowMs)
+    }
+
+    // ---------- Actions ----------
+
+    /** team: "US" or "THEM". */
+    fun tap(team: String, nowMs: Double) {
+        at(nowMs)
+        gate.noteManualAction(now)
+        point(Team.valueOf(team), RallySource.TAP, null)
+    }
+
+    fun undo(nowMs: Double) {
+        at(nowMs)
+        gate.noteManualAction(now)
+        undoInternal()
+    }
+
+    private fun undoInternal() {
+        val e = session.undo() ?: run { say(Calls.nothingToUndo(lang)); return }
+        session.log(EntryKind.SYSTEM, "Undo: removed ${e.removed.winner.name} point", now)
+        commit(e, Calls.undo(e.state, calls))
+    }
+
+    fun readScore(nowMs: Double) { at(nowMs); answer(Calls.fullScore(session.state, calls)) }
+
+    fun newMatch(nowMs: Double) {
+        at(nowMs)
+        archive()
+        session = MatchSession(freshRecord())
+        rebuild()
+        confirmNewMatchUntil = 0
+        session.log(EntryKind.SYSTEM, "New match started", now)
+        commit(ScoreEvent.NewMatch(session.state), Calls.newMatch(session.state.config, calls))
+    }
+
+    /** Stops the match where it is (kept in history as unfinished) and starts a fresh one in silence. */
+    fun quitMatch(nowMs: Double) {
+        at(nowMs)
+        gate.noteManualAction(now)
+        session.quit(now)
+        session.log(EntryKind.SYSTEM, "Match quit at ${ScoreText.compact(session.state)}", now)
+        archive()
+        session = MatchSession(freshRecord())
+        rebuild()
+        lastCall = ""
+    }
+
+    fun setServer(team: String, nowMs: Double) { at(nowMs); setServerInternal(Team.valueOf(team)) }
+
+    private fun setServerInternal(team: Team) {
+        if (session.setServer(team)) {
+            update { it.copy(firstServer = session.record.config.firstServer) }
+            session.log(EntryKind.SYSTEM, "Server set to ${team.name}", now)
+        }
+        answer(Calls.whoServes(session.state, calls))
+    }
+
+    fun oneMoreSet(nowMs: Double) { at(nowMs); oneMoreSetInternal() }
+
+    private fun oneMoreSetInternal() {
+        gate.noteManualAction(now)
+        if (session.addSet()) {
+            val c = session.record.config
+            session.log(EntryKind.SYSTEM, if (c.open) "Open play: keep playing sets" else "One more set: best of ${c.bestOf}", now)
+            commit(ScoreEvent.RulesChanged(session.state), Calls.oneMoreSet(session.state, calls))
+        } else answer(Calls.oneMoreSet(session.state, calls))
+    }
+
+    private fun setDeuceRule(rule: DeuceRule) {
+        val before = session.state
+        if (session.record.config.deuceRule != rule) {
+            session.updateConfig(session.record.config.copy(deuceRule = rule))
+            update { it.copy(deuceRule = rule) }
+            session.log(EntryKind.SYSTEM, "Rules changed to $rule", now)
+        }
+        val a = Announcement(Calls.rulesChanged(session.record.config, lang).segs + Calls.fullScore(session.state, calls).segs)
+        if (session.state != before) commit(ScoreEvent.RulesChanged(session.state), a) else answer(a)
+    }
+
+    private fun setLanguages(voice: Lang?, listen: Lang?) {
+        update { it.copy(voiceLanguage = voice ?: it.voiceLanguage, listenLanguage = listen ?: it.listenLanguage) }
+        rebuild()
+        session.log(EntryKind.SYSTEM, "Languages: umpire ${settings.voiceLang.code}, listening ${settings.listenLang.code}", now)
+        answer(Calls.fullScore(session.state, calls))
+    }
+
+    // ---------- Voice ----------
+
+    /**
+     * One final speech-recognition result (up to three alternatives). [sessionId] numbers the recognizer run it came from.
+     * Returns what happened: POINT, ANSWER, UNDO, ACTION, DUPLICATE, WAKE, NOT_UNDERSTOOD, CONVERSATION or EMPTY.
+     */
+    fun onSpeech(alternatives: Array<String>, sessionId: Double, nowMs: Double): String {
+        at(nowMs)
+        val alts = alternatives.toList()
+        val top = alts.firstOrNull()?.trim().orEmpty()
+        if (top.isEmpty()) return "EMPTY"
+        val armed = now < armedUntil
+        when (val heard = parser.parseAlternatives(alts, armed)) {
+            Heard.Chatter -> {
+                if (settings.transcribeConversation) { session.log(EntryKind.SPEECH, top, now); persist() }
+                heard(top, false)
+                return "CONVERSATION"
+            }
+            Heard.WakeOnly -> {
+                armedUntil = now + ARM_WINDOW_MS
+                session.log(EntryKind.COMMAND, top, now, "wake word")
+                persist()
+                speak += Calls.listening(lang, short)
+                heard("$top …", true)
+                return "WAKE"
+            }
+            is Heard.NotUnderstood -> {
+                session.log(EntryKind.IGNORED, top, now, "not understood")
+                persist()
+                heard("$top (?)", false)
+                sayAgain()
+                return "NOT_UNDERSTOOD"
+            }
+            is Heard.Cmd -> {
+                armedUntil = 0
+                val cmd = heard.command
+                val verdict = gate.check(cmd, now, sessionId.toLong())
+                if (verdict is CommandGate.Verdict.Reject) {
+                    session.log(EntryKind.IGNORED, top, now, verdict.why)
+                    persist()
+                    heard("$top (ignored: ${verdict.why})", false)
+                    return "DUPLICATE"
+                }
+                session.log(EntryKind.COMMAND, top, now)
+                heard(top, true)
+                return run(cmd)
+            }
+        }
+    }
+
+    private fun heard(text: String, cmd: Boolean) { lastHeard = text; lastHeardCmd = cmd }
+
+    private fun sayAgain() {
+        if (now - lastSayAgainAt > SAY_AGAIN_EVERY_MS) {
+            lastSayAgainAt = now
+            armedUntil = now + ARM_WINDOW_MS
+            speak += Calls.sayAgain(lang, short)
+        }
+    }
+
+    private fun run(cmd: Command): String = when (cmd) {
+        is Command.Point -> { point(cmd.team, RallySource.VOICE, cmd.reason); "POINT" }
+        is Command.ServePoint -> {
+            val server = session.state.server
+            point(if (cmd.serverWins) server else server.other(), RallySource.VOICE, cmd.reason); "POINT"
+        }
+        is Command.ScoreCall -> when (val r = ScoreCallResolver.resolve(session.state, cmd.tokens, calls.order)) {
+            is ScoreCallResult.Award -> { point(r.team, RallySource.VOICE, null); "POINT" }
+            ScoreCallResult.AlreadyCurrent -> { answer(Calls.fullScore(session.state, calls)); "ANSWER" }
+            ScoreCallResult.Ambiguous -> { answer(Calls.whosePoint(lang, short)); armedUntil = now + ARM_WINDOW_MS; "NOT_UNDERSTOOD" }
+            ScoreCallResult.NoMatch -> {
+                answer(if (session.state.isOver) Calls.matchOverNoPoint(lang) else Calls.noMatch(session.state, calls))
+                "NOT_UNDERSTOOD"
+            }
+        }
+        is Command.Ask -> { ask(cmd.what); "ANSWER" }
+        Command.Undo -> {
+            if (now < confirmNewMatchUntil) { confirmNewMatchUntil = 0; answer(Calls.fullScore(session.state, calls)) } else undoInternal()
+            "UNDO"
+        }
+        is Command.SetServer -> { setServerInternal(cmd.team); "ACTION" }
+        is Command.SetFirstServer -> {
+            if (session.setFirstServer(cmd.team)) session.log(EntryKind.SYSTEM, "First server set to ${cmd.team.name}", now)
+            update { it.copy(firstServer = cmd.team) }
+            answer(if (session.state.isOver) Calls.fullScore(session.state, calls) else Calls.whoServes(session.state, calls))
+            "ACTION"
+        }
+        is Command.SetLanguage -> { setLanguages(cmd.voice, cmd.listen); "ACTION" }
+        is Command.Do -> { act(cmd.what); "ACTION" }
+    }
+
+    private fun ask(q: Question) {
+        val s = session.state
+        when (q) {
+            Question.SCORE -> answer(Calls.fullScore(s, calls))
+            Question.SETS -> answer(Calls.whatSet(s, calls))
+            Question.GAMES -> answer(Calls.whatGames(s, calls))
+            Question.SERVER -> answer(if (s.isOver) Calls.fullScore(s, calls) else Calls.whoServes(s, calls, session.serveView()?.box))
+            Question.TIME -> {
+                val end = session.record.endedAt ?: now
+                answer(Calls.minutesPlayed(((end - session.record.startedAt) / 60_000).toInt().coerceAtLeast(0), lang))
+            }
+            Question.POINTS -> answer(Calls.pointsWon(session.pointsWon(Team.US), session.pointsWon(Team.THEM), calls))
+            Question.REPEAT -> lastAnnouncement?.let { speak += it } ?: answer(Calls.fullScore(s, calls))
+            Question.HELP -> answer(Calls.help(lang, short))
+        }
+    }
+
+    private fun act(a: Action) {
+        when (a) {
+            Action.LET -> answer(Calls.let(lang, short))
+            Action.QUIET -> { update { it.copy(announceEveryPoint = false) }; answer(Calls.quiet(true, lang, short)) }
+            Action.SPEAK -> { update { it.copy(announceEveryPoint = true) }; answer(Calls.quiet(false, lang, short)) }
+            Action.STOP_LISTENING -> { answer(Calls.micOff(lang)); stopListening = true }
+            Action.NEW_MATCH -> {
+                confirmNewMatchUntil = now + CONFIRM_WINDOW_MS
+                armedUntil = now + ARM_WINDOW_MS
+                answer(Calls.confirmNewMatch(lang, short))
+            }
+            Action.CONFIRM -> if (now < confirmNewMatchUntil) newMatch(now.toDouble()) else answer(Calls.sayAgain(lang, short))
+            Action.SWAP_SERVER -> setServerInternal(session.state.server.other())
+            Action.GOLDEN_RULE -> setDeuceRule(DeuceRule.GOLDEN_POINT)
+            Action.ADVANTAGE_RULE -> setDeuceRule(DeuceRule.ADVANTAGE)
+            Action.LOUDER -> { volume = 1; answer(Calls.volume(true, lang)) }
+            Action.SOFTER -> { volume = -1; answer(Calls.volume(false, lang)) }
+            Action.ONE_MORE_SET -> oneMoreSetInternal()
+        }
+    }
+
+    // ---------- Internals ----------
+
+    private fun point(team: Team, source: RallySource, reason: String?) {
+        val e = session.award(team, source, now, reason) ?: run { say(Calls.matchOverNoPoint(lang)); return }
+        var call = Calls.afterRally(e.t, calls)
+        // Arena adds one hype line on big moments; the biggest one wins.
+        if (settings.voice == "arena") {
+            Hype.detect(session.record.config, session.record.rallies)?.let { k ->
+                call = Announcement(call.segs + Hype.seg(k, e.t.matchWinner, calls))
+            }
+        }
+        val quiet = !settings.announceEveryPoint && e.t.gameWinner == null
+        lastAnnouncement = call
+        commit(e, if (quiet) null else call, displayCall = call.text)
+    }
+
+    private fun commit(e: ScoreEvent, a: Announcement?, displayCall: String? = a?.text) {
+        if (a != null) { session.log(EntryKind.ANNOUNCER, a.text, now); lastAnnouncement = a }
+        persist()
+        if (session.state.isOver || e is ScoreEvent.NewMatch) archive()
+        if (a != null) speak += a
+        lastCall = displayCall ?: ""
+    }
+
+    private fun answer(a: Announcement) {
+        session.log(EntryKind.ANNOUNCER, a.text, now)
+        persist()
+        lastAnnouncement = a
+        say(a)
+    }
+
+    private fun say(a: Announcement) { speak += a; lastCall = a.text }
+
+    private fun persist() { if (session.record.rallies.isNotEmpty()) archived += session.record }
+
+    private fun archive() {
+        val r = session.record
+        if (r.rallies.isEmpty() && r.transcript.none { it.kind == EntryKind.SPEECH }) return
+        archived += r
+    }
+
+    // ---------- Output ----------
+
+    /**
+     * Everything to do since the last call, as JSON:
+     * {"speak":[[{"clip":"pts_1_0","text":"Fifteen, love."}]], "active":{record}, "archive":[{record}],
+     *  "settings":{…} or null, "stopListening":false, "volume":0}
+     */
+    fun takeEffects(): String {
+        val out = buildJsonObject {
+            put("speak", buildJsonArray {
+                speak.forEach { a ->
+                    add(buildJsonArray { a.segs.forEach { s -> add(buildJsonObject { put("clip", s.clip); put("text", s.text) }) } })
+                }
+            })
+            put("active", json.encodeToJsonElement(MatchRecord.serializer(), session.record))
+            // Several snapshots of one match in one batch: keep the newest.
+            put("archive", JsonArray(archived.associateBy { it.id }.values.map { json.encodeToJsonElement(MatchRecord.serializer(), it) }))
+            put("settings", if (settingsChanged) json.encodeToJsonElement(WebSettings.serializer(), settings) else kotlinx.serialization.json.JsonNull)
+            put("stopListening", stopListening)
+            put("volume", volume)
+        }
+        speak.clear(); archived.clear(); settingsChanged = false; stopListening = false; volume = 0
+        return out.toString()
+    }
+
+    /** What the scoreboard shows, as JSON. */
+    fun view(): String {
+        val s = session.state
+        val r = session.record
+        val names = r.names
+        val serve = session.serveView()
+        return buildJsonObject {
+            put("id", r.id)
+            put("pointsUs", s.pointLabel(Team.US)); put("pointsThem", s.pointLabel(Team.THEM))
+            put("gamesUs", s.gamesUs); put("gamesThem", s.gamesThem)
+            put("setsUs", s.setsUs); put("setsThem", s.setsThem)
+            put("completedSets", JsonArray(s.completedSets.map { JsonObject(mapOf("us" to JsonPrimitive(it.us), "them" to JsonPrimitive(it.them), "label" to JsonPrimitive(it.label()))) }))
+            put("inTiebreak", s.inTiebreak); put("inMatchTiebreak", s.inMatchTiebreak)
+            put("server", s.server.name)
+            put("box", if (s.isOver) null else serve?.box?.name)
+            put("serverName", serve?.let { r.lineup.name(it.serverTeam, it.serverSide) }?.takeIf { it.isNotBlank() })
+            put("winner", s.winner?.name)
+            put("isDeuce", s.isDeuce); put("isGoldenPoint", s.isGoldenPoint)
+            put("advantage", s.advantage?.name)
+            put("gamePointUs", s.isGamePointFor(Team.US)); put("gamePointThem", s.isGamePointFor(Team.THEM))
+            put("breakPoint", s.isBreakPoint)
+            put("setNumber", s.setNumber)
+            put("rallies", r.rallies.size)
+            put("nameUs", names.label(Team.US, settings.language)); put("nameThem", names.label(Team.THEM, settings.language))
+            put("defaultNames", names.isDefault)
+            put("bestOf", r.config.bestOf)
+            put("deuceRule", r.config.deuceRule.name)
+            put("startedAt", r.startedAt.toDouble())
+            put("compact", ScoreText.compact(s, settings.language))
+            put("lastCall", lastCall)
+            put("lastHeard", lastHeard)
+            put("lastHeardWasCommand", lastHeardCmd)
+        }.toString()
+    }
+
+    companion object {
+        const val ARM_WINDOW_MS = 9_000L
+        const val CONFIRM_WINDOW_MS = 30_000L
+        const val SAY_AGAIN_EVERY_MS = 6_000L
+    }
+}
+
+/** Helpers for the history screen. */
+@JsExport
+object WebHistory {
+    /** One line per match: {"id","startedAt","names","result","winner","sets","quit","rallies","minutes"}. */
+    fun summary(recordJson: String, langCode: String): String {
+        val r = json.decodeFromString(MatchRecord.serializer(), recordJson)
+        val lang = if (langCode == "es") Lang.ES else Lang.EN
+        val s = PadelScoring.replay(r.config, r.rallies)
+        return buildJsonObject {
+            put("id", r.id)
+            put("startedAt", r.startedAt.toDouble())
+            put("nameUs", r.names.label(Team.US, lang)); put("nameThem", r.names.label(Team.THEM, lang))
+            put("sets", ScoreText.completedSets(s))
+            put("compact", ScoreText.compact(s, lang))
+            put("winner", s.winner?.name)
+            put("quit", r.quit)
+            put("rallies", r.rallies.size)
+            put("minutes", r.endedAt?.let { ((it - r.startedAt) / 60_000).toInt() })
+        }.toString()
+    }
+
+    /** The full plain-text match report (stats, insights, set by set, transcript). */
+    fun report(recordJson: String, langCode: String): String {
+        val r = json.decodeFromString(MatchRecord.serializer(), recordJson)
+        val lang = if (langCode == "es") Lang.ES else Lang.EN
+        return MatchAnalyzer.report(r, MatchAnalyzer.analyze(r, lang), lang)
+    }
+
+    /** The voice-command guide for the help screen: [[heading, [lines]]]. */
+    fun commandGuide(langCode: String): String = JsonArray(CommandGuide.sections(langCode == "es").map { (h, lines) ->
+        JsonArray(listOf(JsonPrimitive(h), JsonArray(lines.map { JsonPrimitive(it) })))
+    }).toString()
+
+    /** A short sample in the chosen voice, for the voice picker: [{"clip","text"}]. */
+    fun sample(settingsJson: String): String {
+        val s = runCatching { json.decodeFromString(WebSettings.serializer(), settingsJson) }.getOrNull() ?: WebSettings()
+        val st = PadelScoring.replay(s.matchConfig(), listOf(Rally(Team.US, 0), Rally(Team.US, 0), Rally(Team.THEM, 0)))
+        return JsonArray(Calls.fullScore(st, s.calls).segs.map { JsonObject(mapOf("clip" to (it.clip?.let(::JsonPrimitive) ?: kotlinx.serialization.json.JsonNull), "text" to JsonPrimitive(it.text))) }).toString()
+    }
+}
