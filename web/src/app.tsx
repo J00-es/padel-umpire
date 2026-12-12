@@ -3,18 +3,18 @@ import type { ComponentChildren } from 'preact'
 import { WebMatch, WebHistory } from '@engine'
 import { announcer, myClipKey, voiceFolder, type Seg } from './audio'
 import { files } from './idb'
-import { music, SECTIONS, type Cue, type MusicTheme, type Section } from './music'
+import { music, type Cue } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
 import * as google from './google'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
-import { EditScore, ServeFirst, type Start } from './edit'
+import { EditScore, ServeFirst, step, type Start } from './edit'
+import { sfx, buttonClicks } from './sfx'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court'
-type UndoMode = 'double' | 'long' | 'two'
 type View = Record<string, any>
 type S = Record<string, any>
 type Team = 'US' | 'THEM'
@@ -58,8 +58,8 @@ function announcerName(s: S) {
     case 'george': return es ? 'ÁLEX' : 'GEORGE'
     case 'emma': return es ? 'DORA' : 'EMMA'
     case 'mine': return tr(s, 'MY VOICE', 'MI VOZ')
-    case 'system': return tr(s, 'PHONE VOICE', 'VOZ DEL MÓVIL')
-    default: return tr(s, 'SILENT', 'SILENCIO')
+    case 'off': return tr(s, 'SILENT UMPIRE', 'ÁRBITRO EN SILENCIO')
+    default: return es ? 'ÁLEX' : 'GEORGE'
   }
 }
 const backIcon = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
@@ -85,11 +85,12 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const [hub, setHub] = useState<Screen>('home')
   const [pausedAt, setPausedAt] = useState(Date.now())
   const sRef = useRef(settings); sRef.current = settings
+  const readLater = useRef(0)
 
   const setTheme = (t: Theme) => { localStorage.setItem('pp.theme', t); setThemeState(t) }
 
   /** Runs whatever the engine asked for: speak, save, archive, settings. */
-  function flush() {
+  function flush(quiet = false) {
     const fx = JSON.parse(match.takeEffects())
     if (fx.settings) { store.saveSettings(JSON.stringify(fx.settings)); setSettings(fx.settings) }
     const s = fx.settings ?? sRef.current
@@ -100,13 +101,13 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     }
     if (fx.volume) announcer.loudness = Math.min(400, Math.max(25, announcer.loudness + fx.volume * 25))
     if (fx.stopListening) listener.stop()
-    if (s.voice !== 'off') for (const segs of fx.speak as Seg[][]) void announcer.say(segs, s.voice, voiceLang(s))
+    if (s.voice !== 'off' && !quiet) for (const segs of fx.speak as Seg[][]) void announcer.say(segs, s.voice, voiceLang(s))
     setView(JSON.parse(match.view()))
   }
 
   const now = () => Date.now()
   const act = {
-    tap: (team: Team) => { announcer.unlock(); match.tap(team, now()); flush(); navigator.vibrate?.(30) },
+    tap: (team: Team) => { clearTimeout(readLater.current); announcer.unlock(); match.tap(team, now()); flush(); navigator.vibrate?.(30) },
     undo: () => { announcer.unlock(); match.undo(now()); flush(); navigator.vibrate?.([20, 40, 20]) },
     /** A clicker press that joined the pattern before it: take that point back without a word. */
     undoQuiet: () => { announcer.stop(); match.undoQuiet(now()); flush() },
@@ -114,9 +115,16 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     skipServe: () => { match.dismissServe(); setView(JSON.parse(match.view())) },
     editStart: (): Start => JSON.parse(match.editStart()),
     editEngine: match,
-    setScore: (targetJson: string) => { announcer.unlock(); const ok = match.setScore(targetJson, now()); flush(); return ok },
+    /** Sets the score by hand. Quiet for the inline number edits: the score is read once they settle. */
+    setScore: (targetJson: string, quiet = false) => {
+      announcer.unlock()
+      const ok = match.setScore(targetJson, now()); flush(quiet)
+      if (quiet && ok) { clearTimeout(readLater.current); readLater.current = window.setTimeout(() => act.read(), 1300) }
+      return ok
+    },
     read: () => { announcer.unlock(); match.readScore(now()); flush() },
-    newMatch: () => { announcer.unlock(); match.newMatch(now()); flush() },
+    /** A new match starts without a word: the board shows who serves. */
+    newMatch: () => { announcer.unlock(); announcer.stop(); match.newMatch(now()); flush(true) },
     quit: () => { match.quitMatch(now()); flush() },
     server: (t: Team) => { match.setServer(t, now()); flush() },
     oneMoreSet: () => { match.oneMoreSet(now()); flush() },
@@ -161,13 +169,15 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     return () => { document.removeEventListener('visibilitychange', get); lock?.release?.() }
   }, [screen])
 
-  // Menu music by screen. Never on the scoreboard, and never while the microphone listens.
+  // Music only on the VS screen (never while the microphone listens), with a sound for each move of the animation.
   useEffect(() => {
-    if (screen === 'intro') return
-    const cue: Cue = mic !== 'off' || screen === 'score' || screen === 'myvoice' ? null
-      : screen === 'vs' ? 'vs' : screen === 'add' || screen === 'rules' ? 'select' : 'title'
+    const cue: Cue = screen === 'vs' && mic === 'off' ? 'vs' : null
     music.cue(cue)
+    if (screen === 'vs') { sfx.vs(); return () => sfx.stopVs() }
   }, [screen, mic])
+  useEffect(() => buttonClicks(), [])
+  // The phone voice is gone: anyone who had it gets George.
+  useEffect(() => { if (settings.voice === 'system') act.settings({ voice: 'george' }) }, [])
 
   const live = view.rallies > 0 && !view.winner
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3500) }
@@ -244,95 +254,98 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 // ---------- Home (HomePop.dc.html) ----------
 
 /** The card avatar shrinks on short landscape phones. */
-const vp_h = (max: number) => Math.max(96, Math.min(max, Math.round(window.innerHeight * 0.36)))
 
 function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; update: { ready: boolean; apply: () => void } }) {
   const { s, go } = p
   const v = useViewport()
-  const profile = profileOf()
-  const played = useMemo(() => Object.keys(store.history()).length, [])
-  const [installEvt, setInstallEvt] = useState<any>((window as any).__installPrompt ?? null)
-  useEffect(() => {
-    const h = (e: any) => { e.preventDefault(); setInstallEvt(e) }
-    window.addEventListener('beforeinstallprompt', h)
-    return () => window.removeEventListener('beforeinstallprompt', h)
-  }, [])
-  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent)
   const micLine = (p.mic !== 'off' ? tr(s, 'LISTENING', 'ESCUCHANDO') : !s.voiceEnabled ? tr(s, 'VOICE OFF', 'VOZ APAGADA') : tr(s, 'MIC READY', 'MICRO LISTO'))
     + (s.needWakeWord && s.voiceEnabled ? tr(s, ' · SAY “UMPIRE”', ' · DI “ÁRBITRO”') : '')
-  const clicker = local.get('clicker', false)
-
-  const left = (
-    <>
-      <div class="logo-row"><Logo width={v.portrait ? Math.min(300, v.w - 150) : 300} /><span class="vtag it">WEB</span><span class="grow" /><SoundToggle s={s} /></div>
-      {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s, 'A NEW VERSION IS READY · TAP TO UPDATE', 'HAY UNA VERSIÓN NUEVA · TOCA PARA ACTUALIZAR')}</button>}
-      <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} onClick={() => go('add')} />
-      <button class="slant it" onClick={p.quick}>
-        <span>{p.live ? tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO') : tr(s, 'QUICK MATCH', 'PARTIDO RÁPIDO')}</span>
-        <small>{p.live ? tr(s, 'BACK TO THE SCOREBOARD', 'AL MARCADOR') : tr(s, 'TEAM A VS TEAM B', 'EQUIPO A VS EQUIPO B')}</small>
-      </button>
-      <div class="tiles3">
-        <Tile title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
-        <Tile title={tr(s, 'PLAYER CARD', 'TU TARJETA')} sub={tr(s, 'YOUR LOOK', 'TU LOOK')} onClick={() => go('card')} />
-        <Tile title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
-      </div>
-      <div class="chips">
-        <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
-        <button class="status it" onClick={() => go('controls')}><i class={clicker ? 'ok' : ''} />{clicker ? tr(s, 'CLICKER ON', 'MANDO ACTIVO') : tr(s, 'NO CLICKER', 'SIN MANDO')}</button>
-      </div>
-      {!standalone && (installEvt ? (
-        <button class="install it" onClick={async () => { installEvt.prompt(); await installEvt.userChoice; setInstallEvt(null) }}>
-          {tr(s, '+ INSTALL PADELPOP ON THIS PHONE', '+ INSTALAR PADELPOP EN ESTE MÓVIL')}
-        </button>
-      ) : ios ? <span class="install it">{tr(s, 'TO INSTALL: SHARE → ADD TO HOME SCREEN', 'PARA INSTALAR: COMPARTIR → AÑADIR A INICIO')}</span> : null)}
-    </>
-  )
-  const card = (avatar: number, style?: any) => (
-    <button class="card-you it" style={style} onClick={() => go('card')}>
-      <span class="top"><span>{tr(s, 'YOUR CARD', 'TU TARJETA')}</span><span>{tr(s, 'SEASON ', 'TEMPORADA ')}{new Date().getFullYear() % 100}</span></span>
-      <Avatar look={profileLook(profile, C.blue)} size={avatar} bg="#1A1440" ring={C.blue} label={profile.name || 'Player'} />
-      <span class="name">{(profile.name || tr(s, 'PLAYER', 'JUGADOR')).toUpperCase()}</span>
-      <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        {profile.level && <span class="lvl">LVL {profile.level}</span>}
-        <span class="rec">{played} {tr(s, 'MATCHES', 'PARTIDOS')}</span>
-      </span>
-    </button>
-  )
+  // Everything in one column in the middle of the screen, in both orientations.
   return (
     <div class="pop">
       <Bg />
-      <div class="pop-scroll" style={v.portrait ? undefined : { padding: '22px 24px 22px 28px' }}>
-        {v.portrait ? (
-          <div class="home-tall">{left}{card(130)}</div>
-        ) : (
-          <div class="home-wide">
-            <div class="home-left">{left}</div>
-            <span class="grow" />
-            {card(vp_h(150), { width: 'min(318px, 40vw)', flex: 'none', justifyContent: 'center' })}
+      <div class={`pop-scroll center-col ${v.portrait ? 'tall' : 'wide'}`}>
+        <div class="mid-col">
+          <div class="logo-row center"><button class="logo-btn" onClick={() => go('home')} aria-label="PadelPop"><Logo width={v.portrait ? Math.min(300, v.w - 140) : Math.min(260, v.h * 0.6)} /></button><SoundToggle s={s} /></div>
+          {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s, 'A NEW VERSION IS READY · TAP TO UPDATE', 'HAY UNA VERSIÓN NUEVA · TOCA PARA ACTUALIZAR')}</button>}
+          <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={v.portrait ? 74 : 56} onClick={() => go('add')} />
+          <button class="slant it" onClick={p.quick}>
+            <span>{p.live ? tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO') : tr(s, 'QUICK MATCH', 'PARTIDO RÁPIDO')}</span>
+            <small>{p.live ? tr(s, 'BACK TO THE SCOREBOARD', 'AL MARCADOR') : tr(s, 'TEAM A VS TEAM B', 'EQUIPO A VS EQUIPO B')}</small>
+          </button>
+          <div class="tiles2">
+            <Tile height={v.portrait ? 64 : 48} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
+            <Tile height={v.portrait ? 64 : 48} title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
           </div>
-        )}
+          <div class="chips center">
+            <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
+            {!v.portrait && <InstallButton s={s} />}
+          </div>
+          {v.portrait && <InstallButton s={s} />}
+        </div>
       </div>
     </div>
   )
 }
 
-/** Music on or off, on the home screen and in Settings. The umpire's voice has its own setting (Announcer). */
-function SoundToggle(p: { s: S }) {
-  const [muted, setMuted] = useState(music.muted)
-  const silent = () => music.theme === 'off' && !music.hasOwn()
-  const off = muted || silent()
-  const flip = () => {
-    music.unlock()
-    if (silent()) { music.setTheme('90s'); music.setMuted(false); setMuted(false); return }
-    music.setMuted(!muted); setMuted(!muted)
+/** "Install on phone / iPad": the browser's own install where it has one, else the steps for this device. Hidden once installed. */
+function InstallButton(p: { s: S }) {
+  const { s } = p
+  const [evt, setEvt] = useState<any>((window as any).__installPrompt ?? null)
+  const [help, setHelp] = useState(false)
+  const [done, setDone] = useState(false)
+  useEffect(() => {
+    const h = (e: any) => { e.preventDefault(); (window as any).__installPrompt = e; setEvt(e) }
+    const ok = () => setDone(true)
+    window.addEventListener('beforeinstallprompt', h)
+    window.addEventListener('appinstalled', ok)
+    return () => { window.removeEventListener('beforeinstallprompt', h); window.removeEventListener('appinstalled', ok) }
+  }, [])
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
+  if (standalone || done) return null
+  const ua = navigator.userAgent
+  const ipad = /ipad/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
+  const ios = ipad || /iphone|ipod/i.test(ua)
+  const device = ipad ? 'iPad' : ios ? 'iPhone' : tr(s, 'phone', 'móvil')
+  const click = async () => {
+    if (evt) { evt.prompt(); const r = await evt.userChoice; (window as any).__installPrompt = null; setEvt(null); if (r?.outcome === 'accepted') setDone(true); return }
+    setHelp(true)
   }
   return (
-    <button class={`sound-btn ${off ? 'off' : ''}`} onClick={flip} aria-pressed={!off}
-      aria-label={off ? tr(p.s, 'Music off. Tap to turn it on', 'Música apagada. Toca para encenderla') : tr(p.s, 'Music on. Tap to turn it off', 'Música encendida. Toca para apagarla')}>
+    <>
+      <button class="install-btn it" onClick={click}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" /></svg>
+        {tr(s, `INSTALL ON ${device.toUpperCase()}`, `INSTALAR EN ${device.toUpperCase()}`)}
+      </button>
+      {help && (
+        <div class="dim" onClick={e => e.target === e.currentTarget && setHelp(false)}>
+          <div class="dlg ok" role="dialog" aria-modal="true">
+            <h2 class="it">{tr(s, `INSTALL ON ${device.toUpperCase()}`, `INSTALAR EN ${device.toUpperCase()}`)}</h2>
+            {ios ? (
+              <p>{tr(s, `In Safari, tap Share (the square with the arrow up)${ipad ? ' at the top' : ' at the bottom'}, then “Add to Home Screen”, then Add. PadelPop opens full screen from your home screen and works offline.`,
+                `En Safari, toca Compartir (el cuadrado con la flecha)${ipad ? ' arriba' : ' abajo'}, luego “Añadir a pantalla de inicio” y Añadir. PadelPop se abre a pantalla completa y funciona sin conexión.`)}</p>
+            ) : (
+              <p>{tr(s, 'Open the browser menu (⋮ at the top right) and tap “Install app” or “Add to Home screen”. PadelPop then opens full screen and works offline.',
+                'Abre el menú del navegador (⋮ arriba a la derecha) y toca “Instalar aplicación” o “Añadir a pantalla de inicio”. PadelPop se abre a pantalla completa y funciona sin conexión.')}</p>
+            )}
+            <div class="btns"><button class="keep it" onClick={() => setHelp(false)}>{tr(s, 'GOT IT', 'ENTENDIDO')}</button></div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** Sound on or off for the app's music and effects. The umpire's voice has its own setting (Announcer). */
+function SoundToggle(p: { s: S }) {
+  const [muted, setMuted] = useState(music.muted)
+  const flip = () => { music.unlock(); music.setMuted(!muted); setMuted(!muted) }
+  return (
+    <button class={`sound-btn ${muted ? 'off' : ''}`} onClick={flip} aria-pressed={!muted}
+      aria-label={muted ? tr(p.s, 'Sound off. Tap to turn it on', 'Sonido apagado. Toca para encenderlo') : tr(p.s, 'Sound on. Tap to turn it off', 'Sonido encendido. Toca para apagarlo')}>
       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
-        {off ? <path d="m17 9 5 6m0-6-5 6" /> : <><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19.5 5.5a9 9 0 0 1 0 13" /></>}
+        {muted ? <path d="m17 9 5 6m0-6-5 6" /> : <><path d="M16.5 8.5a5 5 0 0 1 0 7" /><path d="M19.5 5.5a9 9 0 0 1 0 13" /></>}
       </svg>
     </button>
   )
@@ -391,21 +404,40 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     p.go('vs')
   }
   const sets = s.setsToWin ?? 2
+  const golden = s.deuceRule === 'GOLDEN_POINT'
+  const opt = (label: string, on: boolean, pick: () => void, color?: string) => (
+    <button class={`opt it ${on ? 'on' : ''}`} role="radio" aria-checked={on} onClick={pick} style={on && color ? { '--oc': color } as any : undefined}>
+      <i class="radio" aria-hidden="true" />{label}
+    </button>
+  )
   const formats = (
-    <div class="chips">
-      <Chip class="slanted" label={setsLabel(s, sets)} on onClick={() => act.settings({ setsToWin: sets % 3 + 1 })} />
-      <Chip class="slanted" label={ruleLabel(s, s.deuceRule)} on={s.deuceRule !== 'GOLDEN_POINT'} onClick={() => act.settings({ deuceRule: s.deuceRule === 'GOLDEN_POINT' ? 'ADVANTAGE' : 'GOLDEN_POINT' })} />
-      <button class="pchip slanted it" style={{ background: first === 'US' ? C.blue : C.red }} onClick={() => act.settings({ firstServer: first === 'US' ? 'THEM' : 'US' })}>
-        {first === 'US' ? tr(s, 'BLUE SERVES FIRST', 'SACAN AZULES') : tr(s, 'RED SERVES FIRST', 'SACAN ROJOS')}
-      </button>
+    <div class={`opts ${v.portrait ? 'tall' : ''}`}>
+      <div class="opt-group" role="radiogroup" aria-label={tr(s, 'Match length', 'Duración')}>
+        <span class="og-t it">{tr(s, 'MATCH', 'PARTIDO')}</span>
+        <div class="og-row">{[1, 2, 3].map(n => opt(setsLabel(s, n), sets === n, () => act.settings({ setsToWin: n })))}</div>
+      </div>
+      <div class="opt-group" role="radiogroup" aria-label={tr(s, 'At deuce', 'En iguales')}>
+        <span class="og-t it">{tr(s, 'AT 40–40', 'EN 40–40')}</span>
+        <div class="og-row">
+          {opt(ruleLabel(s, 'ADVANTAGE'), !golden, () => act.settings({ deuceRule: 'ADVANTAGE' }))}
+          {opt(ruleLabel(s, 'GOLDEN_POINT'), golden, () => act.settings({ deuceRule: 'GOLDEN_POINT' }))}
+        </div>
+      </div>
+      <div class="opt-group" role="radiogroup" aria-label={tr(s, 'Serves first', 'Saca primero')}>
+        <span class="og-t it">{tr(s, 'SERVES FIRST', 'SACA PRIMERO')}</span>
+        <div class="og-row">
+          {opt(tr(s, 'BLUE', 'AZULES'), first === 'US', () => act.settings({ firstServer: 'US' }), C.blue)}
+          {opt(tr(s, 'RED', 'ROJOS'), first === 'THEM', () => act.settings({ firstServer: 'THEM' }), C.red)}
+        </div>
+      </div>
     </div>
   )
   return (
     <div class="pop">
       <Bg still />
       <div class="pop-scroll">
-        <Header title={tr(s, 'ADD PLAYERS', 'JUGADORES')} back={p.back} glow>{!v.portrait && formats}</Header>
-        {v.portrait && <div style={{ marginBottom: 12 }}>{formats}</div>}
+        <Header title={tr(s, 'ADD PLAYERS', 'JUGADORES')} back={p.back} glow />
+        {formats}
         <div class={`teams ${v.portrait ? 'tall' : ''}`}>{team('US')}{team('THEM')}</div>
         <div class="add-foot">
           {recent.length > 0 && <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'RECENT', 'RECIENTES')}</span>}
@@ -448,54 +480,74 @@ function Vs(p: { s: S; play: () => void }) {
   )
 }
 
-// ---------- Scoreboard (the readable layout, four themes) ----------
+// ---------- Scoreboard (the readable layout, five themes) ----------
 
-/** The scoreboard itself, also drawn small in the theme picker. */
-function Board(p: {
-  s: S; v: View; portrait: boolean; embed?: boolean; tools?: ComponentChildren; overlay?: ComponentChildren; actions?: ComponentChildren; court?: boolean
-  onDown?: (e: PointerEvent) => void; onUp?: (e: PointerEvent) => void; onCancel?: (e: PointerEvent) => void; onKeyTap?: (t: Team) => void
-}) {
-  const { s, v } = p
-  const team = (t: Team) => {
-    const name = t === 'US' ? v.nameUs : v.nameThem
-    return v.defaultNames ? defaultName(s, t, p.court) : String(name).toUpperCase()
+/** Points, games and sets as numbers for the roll direction: 0 15 30 40 AD. */
+const rank = (x: string | number) => ({ '0': 0, '15': 1, '30': 2, '40': 3, AD: 4 } as Record<string, number>)[String(x)] ?? Number(x)
+
+/** A number that rolls like a slot machine when it changes: up when it grows, down when it falls. */
+function Roll(p: { value: string | number }) {
+  const r = useRef({ v: p.value, old: null as string | number | null, dir: 0, k: 0 })
+  if (r.current.v !== p.value) {
+    const dir = rank(p.value) >= rank(r.current.v) ? 1 : -1
+    r.current = { v: p.value, old: r.current.v, dir, k: r.current.k + 1 }
   }
-  const lineupName = (t: Team) => namesOf(s, v, t, p.court)
-  const box: 'RIGHT' | 'LEFT' | null = v.box ?? null
-  const badge = v.winner ? tr(s, 'MATCH OVER', 'FIN DEL PARTIDO')
+  const { old, dir, k } = r.current
+  return (
+    <span class="roll">
+      {old != null && <span key={'o' + k} class={`ro ${dir > 0 ? 'up' : 'down'}`} aria-hidden="true">{old}</span>}
+      <span key={'n' + k} class={`ri ${k ? (dir > 0 ? 'up' : 'down') : ''}`}>{p.value}</span>
+    </span>
+  )
+}
+
+type BoardProps = {
+  s: S; v: View; portrait: boolean; embed?: boolean; tools?: ComponentChildren; overlay?: ComponentChildren; actions?: ComponentChildren; court?: boolean
+  handlers?: Record<string, (e: any) => void>
+}
+
+function badgeOf(s: S, v: View, court?: boolean) {
+  return v.winner ? tr(s, 'MATCH OVER', 'FIN DEL PARTIDO')
     : v.inMatchTiebreak ? tr(s, 'SUPER TIEBREAK', 'SÚPER TIE-BREAK')
     : v.inTiebreak ? 'TIEBREAK'
     : v.isGoldenPoint ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO')
     : v.isDeuce ? tr(s, 'DEUCE', 'IGUALES')
-    : v.advantage ? 'AD ' + (p.court ? (v.advantage === 'US' ? 'A' : 'B') : v.advantage === 'US' ? tr(s, 'BLUE', 'AZUL') : tr(s, 'RED', 'ROJO'))
+    : v.advantage ? 'AD ' + (court ? (v.advantage === 'US' ? 'A' : 'B') : v.advantage === 'US' ? tr(s, 'BLUE', 'AZUL') : tr(s, 'RED', 'ROJO'))
     : v.breakPoint ? tr(s, 'BREAK POINT', 'BOLA DE BREAK') : ''
+}
+
+/** The scoreboard itself, also drawn small in the theme picker. Every number has data-num, so it can be changed in place. */
+function Board(p: BoardProps) {
+  if (p.court) return <CourtBoard {...p} />
+  const { s, v } = p
+  const team = (t: Team) => v.defaultNames ? defaultName(s, t) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
+  const box: 'RIGHT' | 'LEFT' | null = v.box ?? null
+  const badge = badgeOf(s, v)
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     return (
-      <button class={`half ${t === 'US' ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} tabIndex={p.embed ? -1 : 0}
-        aria-label={`${lineupName(t)}, ${pts}${serving ? ', serving' : ''}. Tap to score.`}
-        onClick={e => { if (e.detail === 0) p.onKeyTap?.(t) }}>
+      <div class={`half ${t === 'US' ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+        aria-label={`${namesOf(s, v, t)}, ${pts}${serving ? ', serving' : ''}. Tap to score, double tap or swipe down to take one off.`}>
         <i class="stripe" />
-        <span class="name">{serving && <i class="dot" />}{lineupName(t)}{serving && <span class="srvtag"> · {v.serverName ? `${String(v.serverName).toUpperCase().slice(0, 8)} ${tr(s, 'SERVES', 'SACA')}` : tr(s, 'SERVING', 'SACA')}</span>}</span>
-        <span class="pts">{pts}</span>
+        <span class="name">{namesOf(s, v, t)}</span>
+        <span class="pts"><Roll value={pts} /></span>
         <span class="foot">
           {serving && <span class="pill"><Ball />{(v.serverName ? String(v.serverName).toUpperCase().slice(0, 8) : team(t))} {tr(s, 'SERVES', 'SACA')}</span>}
           {serving && box && <span class="from"><small>{tr(s, 'FROM', 'DESDE')}</small><b>{box === 'RIGHT' ? tr(s, 'RIGHT', 'DERECHA') : tr(s, 'LEFT', 'IZQUIERDA')}</b><Court side={box} /></span>}
         </span>
-      </button>
+      </div>
     )
   }
   return (
-    <div class={`board ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''} ${p.actions && p.portrait ? 'acts' : ''}`} onPointerDown={p.onDown} onPointerUp={p.onUp} onPointerCancel={p.onCancel}>
+    <div class={`board ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''} ${p.actions && p.portrait ? 'acts' : ''}`} {...p.handlers}>
       {half('US')}
       <div class="strip">
         <span class="set">{tr(s, 'SET', 'SET')} {v.setNumber}</span>
         <span class="label">{tr(s, 'GAMES', 'JUEGOS')}</span>
-        <span class="games"><b class="ua">{v.gamesUs}</b><b class="ub">{v.gamesThem}</b></span>
+        <span class="games"><b class="ua" data-num="games-US"><Roll value={v.gamesUs} /></b><b class="ub" data-num="games-THEM"><Roll value={v.gamesThem} /></b></span>
         <span class="label">SETS</span>
-        <span class="sets"><b>{v.setsUs}</b><b>{v.setsThem}</b></span>
-        {p.court && (v.completedSets?.length ?? 0) > 0 && <span class="hist">{v.completedSets.map((x: any) => x.label).join('  ')}</span>}
+        <span class="sets"><b data-num="sets-US"><Roll value={v.setsUs} /></b><b data-num="sets-THEM"><Roll value={v.setsThem} /></b></span>
         {badge && <span class="badge">{badge}</span>}
         {p.tools}
         {!p.portrait && p.actions}
@@ -507,8 +559,56 @@ function Board(p: {
   )
 }
 
+/**
+ * The Court theme: the first app's scoreboard, kept exactly: court green, Team A in ball yellow and Team B in sky blue,
+ * giant points, and in the middle the set, games, sets and the finished sets. The serving side also shows a padel ball
+ * and L or R for the side the serve goes from.
+ */
+function CourtBoard(p: BoardProps) {
+  const { s, v } = p
+  const badge = badgeOf(s, v, true)
+  const half = (t: Team) => {
+    const serving = !v.winner && v.server === t
+    const pts = t === 'US' ? v.pointsUs : v.pointsThem
+    return (
+      <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+        aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
+        <span class="cname">{serving && <i class="cdot" />}<span>{namesOf(s, v, t, true)}{serving ? ` · ${tr(s, 'SERVING', 'SACA')}` : ''}</span></span>
+        <span class="cpts"><Roll value={pts} /></span>
+        {serving && v.box && <span class="cserve" aria-label={v.box === 'RIGHT' ? 'from the right' : 'from the left'}><Ball /><b>{v.box === 'RIGHT' ? tr(s, 'R', 'D') : tr(s, 'L', 'I')}</b></span>}
+      </div>
+    )
+  }
+  const pair = (kind: 'games' | 'sets', a: number, b: number) => (
+    <span class={`cpair p-${kind}`}>
+      <b class="ca" data-num={`${kind}-US`}><Roll value={a} /></b><i>–</i><b class="cb" data-num={`${kind}-THEM`}><Roll value={b} /></b>
+    </span>
+  )
+  const hist = (v.completedSets ?? []).map((x: any) => x.label).join('  ')
+  return (
+    <div class={`cboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
+      {half('US')}
+      <div class="cmid">
+        <span class="cset">Set {v.setNumber}</span>
+        {badge && <span class="cbadge">{badge}</span>}
+        <span class="clab cg">{tr(s, 'GAMES', 'JUEGOS')}</span>
+        {pair('games', v.gamesUs, v.gamesThem)}
+        <span class="clab cs">SETS</span>
+        {pair('sets', v.setsUs, v.setsThem)}
+        {hist && <span class="chist">{hist}</span>}
+      </div>
+      {half('THEM')}
+      {p.tools}
+      {p.actions}
+      {p.overlay}
+    </div>
+  )
+}
+
 const CLICK_KEYS = new Set([' ', 'Enter', 'PageDown', 'PageUp', 'ArrowRight', 'ArrowLeft', 'ArrowUp', 'ArrowDown', 'MediaPlayPause', 'MediaTrackNext', 'MediaTrackPrevious', 'AudioVolumeUp', 'AudioVolumeDown'])
 const stop = (e: Event) => e.stopPropagation()
+/** How far a finger moves for one step of the slot machine. */
+const STEP_PX = 44
 
 function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
@@ -518,63 +618,86 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   const [askQuit, setAskQuit] = useState(false)
   const [editing, setEditing] = useState<Start | null>(null)
   const vRef = useRef(v); vRef.current = v
-  const blocked = useRef(false); blocked.current = !!editing
-  const undoMode = local.get<UndoMode>('undo', 'double')
-  const tapOn = local.get('tap', true)
-  const clickerOn = local.get('clicker', false)
-  const pending = useRef(0)
-  const lastTap = useRef(0)
-  const touches = useRef(new Map<number, { x: number; y: number; team: Team | null; edge: boolean }>())
-  const consumed = useRef(false)
-  const longTimer = useRef(0)
+  const blocked = useRef(false); blocked.current = !!editing || !!v.askServe
+  const lastTap = useRef({ key: '', at: 0 })
+  const drag = useRef<{ id: number; y0: number; x0: number; at: number; num: string | null; edge: boolean; steps: number } | null>(null)
+  const wheel = useRef({ acc: 0, at: 0 })
   useNow(30_000)
 
-  const score = (t: Team) => {
-    if (undoMode !== 'double') { act.tap(t); return }
-    // Double tap means undo, so a single tap waits 0.3 s for a possible second one.
-    const n = Date.now()
-    if (pending.current && n - lastTap.current < 300) {
-      clearTimeout(pending.current); pending.current = 0; lastTap.current = 0
-      act.undo(); return
+  // ---- Every number changes in place: tap +1, double tap -1, swipe or scroll up and down like a slot machine. ----
+  /** One step on a number ("points-US", "games-THEM", "sets-US"). True when it changed. */
+  const change = (num: string, delta: number): boolean => {
+    const [kind, t] = num.split('-') as ['points' | 'games' | 'sets', Team]
+    if (kind === 'points' && delta > 0) {
+      if (vRef.current.winner) return false
+      act.tap(t); return true
     }
-    lastTap.current = n
-    pending.current = window.setTimeout(() => { pending.current = 0; act.tap(t) }, 300)
+    const json = step(act.editStart(), kind, t, delta, act.editEngine)
+    if (!json) { navigator.vibrate?.(80); sfx.nope(); return false }
+    act.setScore(json, true)
+    sfx.tick(delta)
+    return true
   }
+  const tap = (num: string) => {
+    const n = Date.now(), last = lastTap.current
+    if (last.key === num && n - last.at < 320) {
+      // The second tap of a double: take the first one back, then one down.
+      lastTap.current = { key: '', at: 0 }
+      act.undoQuiet()
+      change(num, -1)
+      return
+    }
+    lastTap.current = change(num, 1) ? { key: num, at: n } : { key: '', at: 0 }
+  }
+  const numOf = (e: Event) => ((e.target as HTMLElement).closest('[data-num]') as HTMLElement | null)?.dataset.num ?? null
 
   const onDown = (e: PointerEvent) => {
     announcer.unlock()
-    const el = (e.target as HTMLElement).closest('[data-team]') as HTMLElement | null
-    const edge = e.clientY > window.innerHeight - 56
-    touches.current.set(e.pointerId, { x: e.clientX, y: e.clientY, team: (el?.dataset.team as Team) ?? null, edge })
-    if (touches.current.size === 1) consumed.current = false
-    if (touches.current.size === 2 && undoMode === 'two' && tapOn) { consumed.current = true; clearTimeout(longTimer.current); act.undo(); return }
-    if (undoMode === 'long' && tapOn && el) {
-      clearTimeout(longTimer.current)
-      longTimer.current = window.setTimeout(() => { consumed.current = true; act.undo() }, 550)
-    }
+    if (drag.current) return
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: e.clientY, num: numOf(e), edge: e.clientY > window.innerHeight - 48, steps: 0 }
+  }
+  const onMove = (e: PointerEvent) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId || !d.num || d.edge) return
+    const dy = e.clientY - d.at
+    if (Math.abs(dy) < STEP_PX || Math.abs(e.clientY - d.y0) < Math.abs(e.clientX - d.x0)) return
+    d.at = e.clientY
+    d.steps++
+    change(d.num, dy < 0 ? 1 : -1)
   }
   const onUp = (e: PointerEvent) => {
-    clearTimeout(longTimer.current)
-    const d = touches.current.get(e.pointerId)
-    touches.current.delete(e.pointerId)
-    if (!d) return
-    const dy = e.clientY - d.y, dx = e.clientX - d.x
-    // A swipe up from the bottom edge shows the panel; it never scores.
-    if (dy < -30 && Math.abs(dy) > Math.abs(dx)) { if (d.edge || dy < -90) setPanel(true); return }
-    if (dy > 30 && panel) { setPanel(false); return }
-    if (consumed.current || touches.current.size > 0 || !tapOn || !d.team) return
-    if (Math.hypot(dx, dy) > 24) return
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    const dy = e.clientY - d.y0, dx = e.clientX - d.x0
+    // A swipe up from the bottom edge shows the menu; it never scores.
+    if (d.edge && dy < -30) { setPanel(true); return }
     if (panel) { setPanel(false); return }
-    score(d.team)
+    if (d.steps > 0 || !d.num || Math.hypot(dx, dy) > 24) return
+    tap(d.num)
   }
-  const onCancel = (e: PointerEvent) => { clearTimeout(longTimer.current); touches.current.delete(e.pointerId) }
+  const onCancel = () => { drag.current = null }
+  const onWheel = (e: WheelEvent) => {
+    const num = numOf(e)
+    if (!num) return
+    e.preventDefault()
+    const w = wheel.current, n = Date.now()
+    if (n - w.at > 400) w.acc = 0
+    // One wheel notch is one step; trackpads add up small moves. Firefox counts in lines.
+    w.acc += e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY
+    if (Math.abs(w.acc) < 40 || n - w.at < 140) return
+    w.at = n
+    const dir = w.acc < 0 ? 1 : -1
+    w.acc = 0
+    change(num, dir)
+  }
+  const handlers = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onCancel, onWheel }
 
-  // A Bluetooth clicker or presenter remote: 1 press = Blue, 2 = Red, 3 = undo, hold = read the score.
+  // A Bluetooth clicker or presenter remote, always on: 1 press = Blue, 2 = Red, 3 = undo, hold = read the score.
   // Before the first point it answers "Who serves first?" instead: 1 press Blue, 2 presses Red.
   // A press that comes just after a 1- or 2-press pattern was taken (within LATE ms) joins it, so three quick
   // presses with a slower last one still count as three: the point the first two gave is taken back in silence.
   useEffect(() => {
-    if (!clickerOn) return
     const GAP = 550, LATE = 450
     let count = 0, timer = 0, downAt = 0, held = false, holdTimer = 0
     let lastN = 0, lastAt = 0, lastWasServe = false, joined = 0
@@ -582,8 +705,6 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       const n = count + joined
       const late = joined > 0
       count = 0; joined = 0
-      if (blocked.current) { lastN = 0; return }
-      // The presses before this one already did something: take it back first.
       if (late && !lastWasServe && vRef.current.rallies > 0) act.undoQuiet()
       lastN = n <= 2 ? n : 0; lastAt = Date.now()
       if (n <= 2 && (vRef.current.askServe || (late && lastWasServe))) {
@@ -594,8 +715,9 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       lastWasServe = false
       if (n === 1) act.tap('US'); else if (n === 2) act.tap('THEM'); else act.undo()
     }
+    const mine = (e: KeyboardEvent) => CLICK_KEYS.has(e.key) && !(blocked.current && !vRef.current.askServe) && !(e.target as HTMLElement)?.closest?.('input, textarea, .edit')
     const down = (e: KeyboardEvent) => {
-      if (!CLICK_KEYS.has(e.key)) return
+      if (!mine(e)) return
       e.preventDefault()
       if (e.repeat) return
       announcer.unlock()
@@ -604,7 +726,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       holdTimer = window.setTimeout(() => { held = true; count = 0; joined = 0; lastN = 0; act.read() }, 800)
     }
     const up = (e: KeyboardEvent) => {
-      if (!CLICK_KEYS.has(e.key)) return
+      if (!mine(e)) return
       e.preventDefault()
       clearTimeout(holdTimer)
       if (held || Date.now() - downAt > 800) return
@@ -616,14 +738,14 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); clearTimeout(timer); clearTimeout(holdTimer) }
-  }, [clickerOn])
+  }, [])
 
   const tools = <span class="tools"><button class={`chip mic ${p.mic}`} onPointerDown={stop} onPointerUp={stop} onClick={p.toggleMic} aria-label="Microphone">● MIC</button></span>
-  // Undo and Edit are always on the board: one tap fixes a wrong point, Edit sets the whole score by hand.
+  // Undo and Edit are always on the board: one tap fixes a wrong point, Edit sets the whole score on one screen.
   const canUndo = v.rallies > 0 || v.canUndoEdit
   const openEdit = () => { setPanel(false); setEditing(act.editStart()) }
   const actions = (
-    <div class={`acts-row ${vp.portrait ? 'tall' : ''}`} onPointerDown={stop} onPointerUp={stop}>
+    <div class={`acts-row ${vp.portrait ? 'tall' : ''}`} onPointerDown={stop} onPointerUp={stop} onWheel={stop}>
       <button class="b-undo it" data-test="undo" disabled={!canUndo} onClick={() => act.undo()} aria-label={tr(s, 'Undo', 'Deshacer')}>↶ {tr(s, 'UNDO', 'DESHACER')}</button>
       <button class="b-edit it" data-test="edit" onClick={openEdit} aria-label={tr(s, 'Edit score', 'Corregir marcador')}>✎{vp.portrait ? ' ' + tr(s, 'EDIT', 'EDITAR') : ''}</button>
     </div>
@@ -633,7 +755,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   const overlay = (
     <>
       {(v.lastHeard || p.micNote) && <div class={`heard ${v.lastHeardWasCommand ? 'cmd' : ''}`}>{p.micNote || `“${v.lastHeard}”`}</div>}
-      {!panel && <button class="handle" aria-label={tr(s, 'Show the menu', 'Mostrar el menú')} onClick={() => setPanel(true)}><i /></button>}
+      {!panel && <button class="handle" aria-label={tr(s, 'Show the menu', 'Mostrar el menú')} onPointerDown={stop} onPointerUp={stop} onClick={() => setPanel(true)}><i /></button>}
       {panel && (
         <div class="panel" onPointerDown={stop} onPointerUp={stop}>
           <span class="grip" />
@@ -650,8 +772,8 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   )
   return (
     <>
-      <Board s={s} v={v} portrait={vp.portrait} court={court} tools={tools} actions={actions} overlay={overlay} onDown={onDown} onUp={onUp} onCancel={onCancel} onKeyTap={t => act.tap(t)} />
-      {v.askServe && !editing && <ServeFirst es={s.language === 'ES'} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker={clickerOn}
+      <Board s={s} v={v} portrait={vp.portrait} court={court} tools={tools} actions={actions} overlay={overlay} handlers={handlers} />
+      {v.askServe && !editing && <ServeFirst es={s.language === 'ES'} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
       {editing && <EditScore es={s.language === 'ES'} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
         save={json => act.setScore(json)} close={() => setEditing(null)} />}
@@ -703,72 +825,37 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
   const vp = useViewport()
   const [askQuit, setAskQuit] = useState(false)
   const [askNew, setAskNew] = useState(false)
-  useNow(1000)
   const fromScore = p.from === 'score'
   const resume = () => go(fromScore || live ? 'score' : 'home')
-  const secs = Math.max(0, Math.floor((Date.now() - p.since) / 1000))
-  const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`
-  const left = (
-    <>
-      <div class="logo-row" style={{ gap: 12 }}><Logo width={vp.portrait ? Math.min(190, vp.w - 200) : 190} /><span class="ptag it">{tr(s, 'PAUSED', 'EN PAUSA')}</span><span class="grow" /><SoundToggle s={s} /></div>
-      {live || fromScore ? (
-        <>
-          <VoltButton title={tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO')} sub={tr(s, 'Back to the scoreboard', 'Volver al marcador')} height={70} onClick={resume} />
-          {live && <button class="slant quit it" onClick={() => setAskQuit(true)}><span>{tr(s, 'QUIT GAME', 'SALIR DEL PARTIDO')}</span><small>{tr(s, 'STOPS HERE · SAVED AS UNFINISHED', 'SE PARA AQUÍ · SE GUARDA SIN TERMINAR')}</small></button>}
-        </>
-      ) : (
-        <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={70} onClick={() => go('add')} />
-      )}
-      <div class="tiles3">
-        <Tile height={58} title={tr(s, 'CONTROLS', 'CONTROLES')} sub={tr(s, 'CLICKER · TAP · VOICE', 'MANDO · TOQUE · VOZ')} onClick={() => go('controls')} />
-        <Tile height={58} title={tr(s, 'ANNOUNCER', 'LOCUTOR')} sub={announcerName(s)} subColor={C.yellow} onClick={() => go('announcer')} />
-        <Tile height={58} title={tr(s, 'MATCH RULES', 'REGLAS')} sub={`${setsLabel(s, s.setsToWin)} · ${ruleLabel(s, s.deuceRule)}`} onClick={() => go('rules')} />
-        <Tile height={58} title={tr(s, 'NEW MATCH', 'NUEVO PARTIDO')} sub={live ? tr(s, 'ENDS THIS ONE', 'TERMINA ESTE') : tr(s, 'ADD PLAYERS', 'AÑADE JUGADORES')} onClick={() => live ? setAskNew(true) : go('add')} />
-        <Tile height={58} title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
-        <Tile height={58} title={tr(s, 'THEME', 'TEMA')} sub={`${p.theme.toUpperCase()} · ${music.theme === 'off' ? tr(s, 'NO MUSIC', 'SIN MÚSICA') : music.theme.toUpperCase()}`} subColor={C.yellow} onClick={() => go('theme')} />
-      </div>
-    </>
-  )
-  const row = (t: Team) => (
-    <div class="tm" style={{ '--c': t === 'US' ? C.blue : C.red } as any}>
-      <i /><span class="n">{namesOf(s, v, t)}</span>
-      <span class="g">{t === 'US' ? v.gamesUs : v.gamesThem}</span>
-      <span class="p">{v.winner ? '' : t === 'US' ? v.pointsUs : v.pointsThem}</span>
-    </div>
-  )
-  const server = v.serverName ? String(v.serverName).toUpperCase() : v.server === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')
-  const liveCard = (style: any) => (
-    <button class="live it" style={style} onClick={resume} aria-label={tr(s, 'Current match, tap to resume', 'Partido actual, toca para seguir')}>
-      <span class="top"><span>{v.winner ? tr(s, 'LAST MATCH', 'ÚLTIMO PARTIDO') : tr(s, 'LIVE MATCH', 'PARTIDO EN JUEGO')}</span>{live && <b>● SET {v.setNumber}</b>}</span>
-      {v.rallies === 0 && !live ? (
-        <span style={{ margin: 'auto', textAlign: 'center' }}><span style={{ display: 'block', fontSize: 24 }}>{tr(s, 'NO MATCH ON', 'SIN PARTIDO')}</span>
-          <span style={{ fontSize: 12, color: C.muted }}>{tr(s, 'Start one with Play match', 'Empieza con Jugar partido')}</span></span>
-      ) : (
-        <>
-          {row('US')}{row('THEM')}
-          <span class="grow" />
-          {live && v.box && <span class="srv">{server}{tr(s, ' SERVES · ', ' SACA · ')}{v.box === 'RIGHT' ? tr(s, 'FROM THE RIGHT', 'DESDE LA DERECHA') : tr(s, 'FROM THE LEFT', 'DESDE LA IZQUIERDA')}</span>}
-          {fromScore && <span class="foot">{tr(s, `Paused ${clock} · tap to resume`, `En pausa ${clock} · toca para seguir`)}</span>}
-        </>
-      )}
-    </button>
-  )
+  // Everything in one column in the middle; the tiles go two or three across with the screen.
   return (
     <div class="pop">
       <Bg />
-      <div class="pop-scroll" style={vp.portrait ? undefined : { padding: '22px 24px 22px 28px' }}>
-        {vp.portrait ? (
-          <div class="home-tall">
-            <div style={{ display: 'flex' }}><button class="pback" onClick={resume} aria-label="Back">{backIcon}</button></div>
-            {left}{liveCard({ minHeight: 230 })}
+      <div class={`pop-scroll center-col ${vp.portrait ? 'tall' : 'wide'}`}>
+        <div class="mid-col">
+          <div class="logo-row center">
+            <button class="pback" onClick={resume} aria-label="Back">{backIcon}</button>
+            <button class="logo-btn" onClick={() => go('home')} aria-label={tr(s, 'PadelPop home', 'Inicio de PadelPop')}><Logo width={vp.portrait ? Math.min(190, vp.w - 200) : 190} /></button>
+            <span class="ptag it">{tr(s, 'PAUSED', 'EN PAUSA')}</span>
+            <SoundToggle s={s} />
           </div>
-        ) : (
-          <div class="paused-wide">
-            <div class="paused-left">{left}</div>
-            <span class="grow" />
-            {liveCard({ width: 'min(300px, 38vw)', flex: 'none' })}
+          {live || fromScore ? (
+            <>
+              <VoltButton title={tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO')} sub={tr(s, 'Back to the scoreboard', 'Volver al marcador')} height={vp.portrait ? 70 : 62} onClick={resume} />
+              {live && <button class="slant quit it" onClick={() => setAskQuit(true)}><span>{tr(s, 'QUIT GAME', 'SALIR DEL PARTIDO')}</span><small>{tr(s, 'STOPS HERE · SAVED AS UNFINISHED', 'SE PARA AQUÍ · SE GUARDA SIN TERMINAR')}</small></button>}
+            </>
+          ) : (
+            <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={vp.portrait ? 70 : 62} onClick={() => go('add')} />
+          )}
+          <div class={vp.portrait ? 'tiles2' : 'tiles3'}>
+            <Tile height={58} title={tr(s, 'CONTROLS', 'CONTROLES')} sub={tr(s, 'TAP · SWIPE · VOICE', 'TOQUE · DESLIZAR · VOZ')} onClick={() => go('controls')} />
+            <Tile height={58} title={tr(s, 'ANNOUNCER', 'LOCUTOR')} sub={announcerName(s)} subColor={C.yellow} onClick={() => go('announcer')} />
+            <Tile height={58} title={tr(s, 'MATCH RULES', 'REGLAS')} sub={`${setsLabel(s, s.setsToWin)} · ${ruleLabel(s, s.deuceRule)}`} onClick={() => go('rules')} />
+            <Tile height={58} title={tr(s, 'NEW MATCH', 'NUEVO PARTIDO')} sub={live ? tr(s, 'ENDS THIS ONE', 'TERMINA ESTE') : tr(s, 'ADD PLAYERS', 'AÑADE JUGADORES')} onClick={() => live ? setAskNew(true) : go('add')} />
+            <Tile height={58} title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
+            <Tile height={58} title={tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
           </div>
-        )}
+        </div>
       </div>
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { p.act.quit(); setAskQuit(false); go('home') }} />}
       {askNew && (
@@ -794,20 +881,23 @@ type VoiceCard = { id: string; lang: 'EN' | 'ES' | null; name: string; tag: stri
 function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => void }) {
   const { s, act } = p
   const v = useViewport()
+  const lang = voiceLang(s)
+  const es = lang === 'ES'
   const voices: VoiceCard[] = [
-    { id: 'arena', lang: null, name: 'ARENA', tag: tr(s, 'HYPE ANNOUNCER · EN + ES', 'LOCUTOR ÉPICO · EN + ES'), line: 'Forty, love. HAT TRICK!', full: 'Forty, love. Blue team on a hat trick!' },
-    { id: 'george', lang: 'EN', name: 'GEORGE', tag: tr(s, 'CALM UMPIRE · ENGLISH', 'ÁRBITRO · INGLÉS'), line: 'Thirty, fifteen.', full: 'Thirty, fifteen. Blue serves from the left.' },
-    { id: 'emma', lang: 'EN', name: 'EMMA', tag: tr(s, 'CALM UMPIRE · ENGLISH', 'ÁRBITRA · INGLÉS'), line: 'Deuce.', full: 'Deuce. Golden point coming up.' },
-    { id: 'george', lang: 'ES', name: 'ÁLEX', tag: 'ÁRBITRO · ESPAÑOL', line: 'Treinta, quince.', full: 'Treinta, quince. Saca azul desde la izquierda.' },
-    { id: 'emma', lang: 'ES', name: 'DORA', tag: 'ÁRBITRA · ESPAÑOL', line: 'Iguales.', full: 'Iguales. Punto de oro.' },
+    { id: 'arena', lang, name: 'ARENA', tag: es ? tr(s, 'HYPE ANNOUNCER · SPANISH', 'LOCUTOR ÉPICO · ESPAÑOL') : tr(s, 'HYPE ANNOUNCER · ENGLISH', 'LOCUTOR ÉPICO · INGLÉS'),
+      line: es ? 'Cuarenta, nada. ¡TRIPLETE!' : 'Forty, love. HAT TRICK!', full: es ? 'Cuarenta, nada. ¡Los azules van a por el triplete!' : 'Forty, love. Blue team on a hat trick!' },
+    es ? { id: 'george', lang, name: 'ÁLEX', tag: 'ÁRBITRO · ESPAÑOL', line: 'Treinta, quince.', full: 'Treinta, quince. Saca azul desde la izquierda.' }
+      : { id: 'george', lang, name: 'GEORGE', tag: tr(s, 'CALM UMPIRE · ENGLISH', 'ÁRBITRO · INGLÉS'), line: 'Thirty, fifteen.', full: 'Thirty, fifteen. Blue serves from the left.' },
+    es ? { id: 'emma', lang, name: 'DORA', tag: 'ÁRBITRA · ESPAÑOL', line: 'Iguales.', full: 'Iguales. Punto de oro.' }
+      : { id: 'emma', lang, name: 'EMMA', tag: tr(s, 'CALM UMPIRE · ENGLISH', 'ÁRBITRA · INGLÉS'), line: 'Deuce.', full: 'Deuce. Golden point coming up.' },
     { id: 'mine', lang: null, name: tr(s, 'MY VOICE', 'MI VOZ'), tag: tr(s, 'RECORD YOUR OWN CLIPS', 'GRABA TUS PROPIOS CLIPS'), line: tr(s, 'Record about 40 short calls once.', 'Graba unas 40 frases cortas una vez.'), full: tr(s, 'Record the calls once; lines you skip use George.', 'Graba las frases una vez; las que no grabes las dice Álex.') },
-    { id: 'system', lang: null, name: tr(s, 'PHONE VOICE', 'VOZ DEL MÓVIL'), tag: tr(s, "YOUR PHONE'S OWN VOICE", 'LA VOZ DE TU MÓVIL'), line: tr(s, 'Any language, nothing to download.', 'Cualquier idioma, sin descargas.'), full: tr(s, 'Any language, nothing to download.', 'Cualquier idioma, sin descargas.') },
+    { id: 'off', lang: null, name: tr(s, 'SILENT UMPIRE', 'ÁRBITRO EN SILENCIO'), tag: tr(s, 'NO VOICE · JUST THE SCOREBOARD', 'SIN VOZ · SOLO EL MARCADOR'), line: tr(s, 'The board keeps score without a word.', 'El marcador lleva la cuenta sin decir nada.'), full: tr(s, 'The board keeps score without a word.', 'El marcador lleva la cuenta sin decir nada.') },
   ]
-  const isOn = (x: VoiceCard) => s.voice === x.id && (x.lang == null || voiceLang(s) === x.lang)
-  const pick = (x: VoiceCard) => act.settings(x.lang ? { voice: x.id, voiceLanguage: x.lang } : { voice: x.id })
+  const isOn = (x: VoiceCard) => s.voice === x.id
+  const pick = (x: VoiceCard) => act.settings({ voice: x.id })
   const sample = (x: VoiceCard) => {
     announcer.unlock()
-    const ss = { ...s, voice: x.id, ...(x.lang ? { voiceLanguage: x.lang } : {}) }
+    const ss = { ...s, voice: x.id }
     void announcer.say(JSON.parse(history.sample(JSON.stringify(ss))), x.id, voiceLang(ss))
   }
   return (
@@ -820,16 +910,22 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
             <button class={`it ${s.shortCalls ? 'on' : ''}`} onClick={() => act.settings({ shortCalls: true })}>{tr(s, 'SHORT', 'CORTAS')}</button>
             <button class={`it ${!s.shortCalls ? 'on' : ''}`} onClick={() => act.settings({ shortCalls: false })}>{tr(s, 'FULL', 'LARGAS')}</button>
           </div>
+          <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'VOICE', 'VOZ')}</span>
+          <div class="seg">
+            <button class={`it ${!es ? 'on' : ''}`} onClick={() => act.settings({ voiceLanguage: 'EN' })}>EN</button>
+            <button class={`it ${es ? 'on' : ''}`} onClick={() => act.settings({ voiceLanguage: 'ES' })}>ES</button>
+          </div>
         </Header>
         <div class={`voices ${v.portrait ? 'tall' : ''}`}>
           {voices.map(x => (
-            <div class={`voice ${isOn(x) ? 'on' : ''}`}>
+            <div class={`voice ${isOn(x) ? 'on' : ''} ${x.id === 'off' ? 'silent' : ''}`}>
               <button class="pick" aria-label={`Use ${x.name}`} onClick={() => pick(x)} />
               <div class="hd"><span class="nm it">{x.name}</span><span class="sel it">{isOn(x) ? tr(s, 'SELECTED', 'ELEGIDO') : ''}</span></div>
               <span class="tag it">{x.tag}</span>
               <span class="line">“{s.shortCalls ? x.line : x.full}”</span>
               {x.id === 'mine'
                 ? <button class="sample it rec" onClick={() => p.go('myvoice')} aria-label={tr(s, 'Record my voice', 'Grabar mi voz')}><i class="dot" />{tr(s, 'RECORD', 'GRABAR')}</button>
+                : x.id === 'off' ? <button class="sample it" onClick={() => pick(x)}>{isOn(x) ? tr(s, 'ON', 'ACTIVO') : tr(s, 'USE IT', 'USAR')}</button>
                 : <button class="sample it" onClick={() => sample(x)} aria-label={`Play ${x.name} sample`}><Play size={12} color="#fff" />{tr(s, 'SAMPLE', 'ESCUCHAR')}</button>}
             </div>
           ))}
@@ -838,9 +934,6 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
           {s.shortCalls ? tr(s, 'Short calls: just the score, plus one hype line on big moments with Arena.', 'Frases cortas: solo el marcador y una frase épica en los grandes momentos con Arena.')
             : tr(s, 'Full calls: score plus who serves and from which side.', 'Frases largas: marcador, quién saca y desde qué lado.')}
         </p>
-        <div class="chips" style={{ marginTop: 12 }}>
-          <Chip label={tr(s, 'SILENT UMPIRE', 'ÁRBITRO EN SILENCIO')} on={s.voice === 'off'} onClick={() => act.settings({ voice: s.voice === 'off' ? 'george' : 'off' })} />
-        </div>
       </div>
     </div>
   )
@@ -850,9 +943,6 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
 
 function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mic: string; toggleMic: () => void; back: () => void }) {
   const { s, act } = p
-  const [clicker, setClicker] = useLocal('clicker', false)
-  const [tap, setTap] = useLocal('tap', true)
-  const [undo, setUndo] = useLocal<UndoMode>('undo', 'double')
   const voiceOk = speechSupported()
   return (
     <div class="pop">
@@ -860,26 +950,20 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
       <div class="pop-scroll">
         <div class="cards">
           <Header title={tr(s, 'CONTROLS', 'CONTROLES')} back={p.back} />
-          <p class="hint">{tr(s, 'Turn on any mix. They all work at the same time.', 'Activa los que quieras. Funcionan a la vez.')}</p>
+          <p class="hint">{tr(s, 'Tap, swipe, scroll, clicker and voice all work at the same time. Nothing to switch.', 'Tocar, deslizar, rueda, mando y voz funcionan a la vez. No hay nada que activar.')}</p>
           <button class="slant it" style={{ background: '#17142A' }} onClick={() => p.go('theme')}>
             <span>{tr(s, 'SCOREBOARD THEME', 'TEMA DEL MARCADOR')}</span><small style={{ color: C.yellow }}>{p.theme.toUpperCase()} ›</small>
           </button>
           <div class="pcard">
-            <div class="row"><h2 class="it">{tr(s, 'CLICKER', 'MANDO')}</h2><Switch on={clicker} label="Clicker" set={setClicker} /></div>
-            <p><span class="key it">1×</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">2×</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">3×</span>{tr(s, 'Undo', 'Deshacer')} <span class="key it">{tr(s, 'Hold', 'Mantener')}</span>{tr(s, 'Read score', 'Leer marcador')}</p>
-            <p>{tr(s, 'A Bluetooth presenter remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones Bluetooth o un teclado, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
+            <div class="row"><h2 class="it">{tr(s, 'TOUCH THE NUMBERS', 'TOCA LOS NÚMEROS')}</h2></div>
+            <div class="taps"><span class="b it">{tr(s, 'TAP · +1', 'TOCA · +1')}</span><span class="r it">{tr(s, 'DOUBLE TAP · −1', 'DOBLE TOQUE · −1')}</span></div>
+            <p>{tr(s, 'Works on points, games and sets. Swipe a number up or down, or scroll the wheel over it, to roll it like a slot machine.', 'Funciona en puntos, juegos y sets. Desliza un número arriba o abajo, o usa la rueda encima, para girarlo como una tragaperras.')}</p>
+            <p>{tr(s, 'Tap anywhere else on a team’s side to give them the point.', 'Toca cualquier otra parte del lado de un equipo para darle el punto.')}</p>
           </div>
           <div class="pcard">
-            <div class="row"><h2 class="it">{tr(s, 'TAP SCREEN', 'TOCAR PANTALLA')}</h2><Switch on={tap} label="Tap" set={setTap} /></div>
-            <div class="taps"><span class="b it">{tr(s, 'TAP · BLUE', 'TOCA · AZUL')}</span><span class="r it">{tr(s, 'TAP · RED', 'TOCA · ROJO')}</span></div>
-            <div class="chips">
-              <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'Undo with', 'Deshacer con')}</span>
-              <Chip label={tr(s, 'Double tap', 'Doble toque')} on={undo === 'double'} onClick={() => setUndo('double')} />
-              <Chip label={tr(s, 'Long press', 'Mantener')} on={undo === 'long'} onClick={() => setUndo('long')} />
-              <Chip label={tr(s, 'Two fingers', 'Dos dedos')} on={undo === 'two'} onClick={() => setUndo('two')} />
-            </div>
-            <p>{undo === 'double' ? tr(s, 'Taps wait 0.3 s to check for a second tap, so points land a beat later.', 'Cada toque espera 0,3 s por si hay un segundo, así que el punto entra un poco después.')
-              : tr(s, 'Points land straight away.', 'Los puntos entran al momento.')}</p>
+            <div class="row"><h2 class="it">{tr(s, 'CLICKER', 'MANDO')}</h2><span class="it" style={{ color: C.yellow, fontSize: 13 }}>{tr(s, 'ALWAYS ON', 'SIEMPRE ACTIVO')}</span></div>
+            <p><span class="key it">1×</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">2×</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">3×</span>{tr(s, 'Undo', 'Deshacer')} <span class="key it">{tr(s, 'Hold', 'Mantener')}</span>{tr(s, 'Read score', 'Leer marcador')}</p>
+            <p>{tr(s, 'A Bluetooth presenter remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones Bluetooth o un teclado, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
           </div>
           <div class="pcard">
             <div class="row"><h2 class="it">{tr(s, 'VOICE', 'VOZ')}</h2><Switch on={p.mic !== 'off'} label="Voice" set={() => p.toggleMic()} /></div>
@@ -969,68 +1053,6 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
             </div>
           </div>
         </div>
-        <MusicSettings s={s} />
-      </div>
-    </div>
-  )
-}
-
-// ---------- Music ----------
-
-function MusicSettings(p: { s: S }) {
-  const { s } = p
-  const [theme, setTheme] = useState<MusicTheme>(music.theme)
-  const [vol, setVol] = useState(music.volume)
-  const [, bump] = useState(0)
-  useEffect(() => { music.onChange = () => bump(n => n + 1); return () => { music.onChange = () => {} } }, [])
-  const pick = (t: MusicTheme) => { music.unlock(); music.setTheme(t); setTheme(t) }
-  const label = (sec: Section) => ({
-    intro: tr(s, 'INTRO SONG (PADELPOP LOGO)', 'CANCIÓN DE INTRO (LOGO PADELPOP)'),
-    title: tr(s, 'HOME & MENUS', 'INICIO Y MENÚS'),
-    select: tr(s, 'PLAYERS & RULES', 'JUGADORES Y REGLAS'),
-    vs: tr(s, 'VS INTRO', 'INTRO VS'),
-  })[sec]
-  const choose = (sec: Section) => {
-    const inp = document.createElement('input')
-    inp.type = 'file'; inp.accept = 'audio/*'
-    inp.onchange = async () => {
-      const f = inp.files?.[0]
-      if (!f) return
-      await music.setOwn(sec, f)
-      music.preview(sec)
-    }
-    inp.click()
-  }
-  const builtInName = theme === 'off' ? tr(s, 'SILENT', 'SILENCIO') : tr(s, `BUILT-IN ${theme.toUpperCase()}`, `INCLUIDA ${theme.toUpperCase()}`)
-  return (
-    <div class="music-set">
-      <div class="section it">{tr(s, 'MUSIC', 'MÚSICA')}</div>
-      <div class="chips">
-        <Chip class="slanted" label={tr(s, "90s ARCADE", 'ARCADE 90s')} on={theme === '90s'} onClick={() => pick('90s')} />
-        <Chip class="slanted" label="2010s" on={theme === '2010s'} onClick={() => pick('2010s')} />
-        <Chip class="slanted" label={tr(s, 'NO BUILT-IN MUSIC', 'SIN MÚSICA INCLUIDA')} on={theme === 'off'} onClick={() => pick('off')} />
-      </div>
-      <p class="hint">{theme === '90s' ? tr(s, 'Arcade fighter: a heroic title theme, a bouncy player select and a versus fanfare.', 'Arcade de lucha: tema de portada épico, selección de jugadores animada y fanfarria del VS.')
-        : theme === '2010s' ? tr(s, 'Dark and heavy: one loop from home until the teams are set, then a versus drop.', 'Oscuro y potente: un bucle desde el inicio hasta elegir equipos y un drop en el VS.')
-        : tr(s, 'Only the songs you pick below play.', 'Solo suenan las canciones que elijas abajo.')} {tr(s, 'Music never plays on the scoreboard or while the mic listens.', 'La música nunca suena en el marcador ni mientras escucha el micro.')}</p>
-      <div class="pcard" style={{ maxWidth: 620 }}>
-        <div class="row"><h2 class="it" style={{ fontSize: 16 }}>{tr(s, 'MUSIC VOLUME', 'VOLUMEN')}</h2><span class="it">{Math.round(vol * 100)}%</span></div>
-        <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={tr(s, 'Music volume', 'Volumen de la música')}
-          onInput={e => { const v = Number((e.target as HTMLInputElement).value); setVol(v); music.setVolume(v) }} />
-        <h2 class="it" style={{ fontSize: 16, marginTop: 8 }}>{tr(s, 'SONG FOR EACH PART', 'CANCIÓN PARA CADA PARTE')}</h2>
-        <p>{tr(s, 'Pick any audio file on this phone for any part. It stays on this phone only and plays whatever music style is chosen above.', 'Elige cualquier archivo de audio de este móvil para cada parte. Se queda solo en este móvil y suena con cualquier estilo elegido arriba.')}</p>
-        {SECTIONS.map(sec => {
-          const name = music.ownName(sec)
-          return (
-            <div class="row own-row" data-sec={sec}>
-              <span class="it" style={{ flex: '1 1 200px', minWidth: 0, fontSize: 13 }}>{label(sec)}
-                <small style={{ display: 'block', color: name ? C.volt : C.dim, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name ?? builtInName}</small></span>
-              <Chip label={tr(s, 'PLAY', 'OÍR')} on={false} onClick={() => music.preview(sec)} />
-              <Chip label={name ? tr(s, 'CHANGE', 'CAMBIAR') : tr(s, 'CHOOSE FILE', 'ELEGIR')} on={false} onClick={() => choose(sec)} />
-              {name && <Chip label={tr(s, 'USE BUILT-IN', 'USAR INCLUIDA')} on={false} onClick={() => void music.clearOwn(sec)} />}
-            </div>
-          )
-        })}
       </div>
     </div>
   )

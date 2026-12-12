@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Bg, Frame, img, reducedMotion, useViewport } from './kit'
 import { music } from './music'
+import { sfx } from './sfx'
 
 const W = 422, H = 195, TY = 100, S = 2
 // The canvas is drawn at R times its logical size so the 8-bit text stays sharp when the card is scaled up.
@@ -70,18 +71,12 @@ function chiptune() {
     g.gain.setValueAtTime(vol * 3, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
     o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + dur + 0.02)
   }
-  const noise = (at: number, dur: number, vol: number) => {
-    const n = Math.floor(a.sampleRate * dur), b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0)
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n)
-    const s = a.createBufferSource(), g = a.createGain(); s.buffer = b; g.gain.value = vol * 3; s.connect(g); g.connect(out); s.start(a.currentTime + at)
-  }
   tone(N(76), T_D1, 0.12, 'square', 0.05, N(88)); tone(N(79), T_D2, 0.12, 'square', 0.05, N(91))
   ;[[72, 0], [76, 0.12], [79, 0.24], [84, 0.36]].forEach(([n, d]) => { tone(N(n), T_PRES + d, 0.2, 'square', 0.04); tone(N(n - 12), T_PRES + d, 0.2, 'triangle', 0.06) })
   tone(N(88), T_PRES + 0.5, 0.6, 'square', 0.035); tone(N(76), T_PRES + 0.5, 0.6, 'triangle', 0.05)
   tone(N(84), T_BLINK, 0.06, 'square', 0.03); tone(N(84), T_BLINK + 0.25, 0.06, 'square', 0.03)
-  noise(T_POP + 0.05, 0.3, 0.18); tone(N(43), T_POP + 0.05, 0.35, 'square', 0.07, N(31))
-  ;[[0.45, 0.36], [0.82, 0.23], [1.05, 0.13], [1.18, 0.05]].forEach(([d, k]) => tone(N(84), T_POP + d, 0.06, 'square', 0.05 * k / 0.36 + 0.01))
-  ;[[988, 1.75], [1319, 1.84], [1976, 1.93]].forEach(([f, d]) => tone(f, T_POP + d, 0.12, 'square', 0.05))
+  // The logo itself has an HD sound: a smash as the wordmark lands, the ball bouncing onto the P, then the crowd.
+  sfx.logo(T_POP)
 }
 const hush = () => { if (jingle) { jingle.disconnect(); jingle = null } }
 
@@ -122,14 +117,11 @@ function IntroRun(p: { done: () => void }) {
     return () => { alive = false; cancelAnimationFrame(raf) }
   }, [skipped])
   useEffect(() => () => hush(), [])
-  useEffect(() => {
-    const id = window.setTimeout(() => music.cue('intro'), skipped ? 300 : (T_POP + 2.1) * 1000)
-    return () => clearTimeout(id)
-  }, [skipped])
+  useEffect(() => { void sfx.loadLogo() }, [])
 
   const tap = () => {
     const t = (performance.now() - start.current) / 1000
-    if (!skipped && t < T_POP) { setSkipped(true); hush() } else { hush(); p.done() }
+    if (!skipped && t < T_POP) { setSkipped(true); hush(); sfx.stopLogo(); sfx.logo(0.05) } else { hush(); p.done() }
   }
 
   const fw = tall ? 720 : 844, fh = tall ? 1480 : 390
