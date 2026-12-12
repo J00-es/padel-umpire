@@ -6,6 +6,8 @@ import { Bg, Frame, img, reducedMotion, useViewport } from './kit'
 import { music } from './music'
 
 const W = 422, H = 195, TY = 100, S = 2
+// The canvas is drawn at R times its logical size so the 8-bit text stays sharp when the card is scaled up.
+const R = 4
 const T_TXT = 0.5, T_D1 = 1.1, T_D2 = 1.4, T_PRES = 1.9, T_BLINK = 3.2, T_FADE = 4.0, T_POP = 4.5, L0 = 0.4
 const FONT = "'Press Start 2P', monospace"
 
@@ -22,7 +24,8 @@ const clamp = (v: number) => Math.max(0, Math.min(1, v))
 const outBack = (p: number) => { const c = 1.9; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2) }
 const stepFade = (t: number, t0: number, d = 0.3) => STEP[Math.min(3, Math.max(0, Math.floor((t - t0) / d * 4)))]
 
-function draw(x: CanvasRenderingContext2D, t: number, tall: boolean) {
+function draw(x: CanvasRenderingContext2D, t: number) {
+  x.setTransform(R, 0, 0, R, 0, 0)
   x.fillStyle = '#000'; x.fillRect(0, 0, W, H)
   ;([[RUBIA, W / 2 - DW - 3, T_D1, 0], [NEGRA, W / 2 + 3, T_D2, 1]] as [Dog, number, number, number][]).forEach(([d, px, t0, k]) => {
     if (t < t0) return
@@ -45,10 +48,9 @@ function draw(x: CanvasRenderingContext2D, t: number, tall: boolean) {
     x.fillStyle = fill; x.fillText(s, W / 2, py)
   }
   if (t > T_TXT) {
-    if (tall) { txt('- Los Dos Patatas -', TY, stepFade(t, T_TXT)); txt('Studios', TY + 13, stepFade(t, T_TXT)) }
-    else txt('- Los Dos Patatas Studios -', TY, stepFade(t, T_TXT))
+    txt('- Los Dos Patatas Studios -', TY, stepFade(t, T_TXT))
   }
-  if (t > T_PRES) txt('Presents', tall ? TY + 33 : TY + 14, stepFade(t, T_PRES, 0.25))
+  if (t > T_PRES) txt('Presents', TY + 14, stepFade(t, T_PRES, 0.25))
   if (t > T_FADE) { x.fillStyle = `rgba(0,0,0,${clamp((t - T_FADE) / (T_POP - T_FADE - 0.1))})`; x.fillRect(0, 0, W, H) }
   if (t < L0) { x.fillStyle = `rgba(0,0,0,${1 - t / L0})`; x.fillRect(0, 0, W, H) }
 }
@@ -112,13 +114,13 @@ function IntroRun(p: { done: () => void }) {
       if (!alive) return
       const t = (now - start.current) / 1000
       const cv = canvas.current
-      if (cv && t < T_POP + 0.2) { const x = cv.getContext('2d')!; x.imageSmoothingEnabled = false; draw(x, Math.max(0, t), tall) }
+      if (cv && t < T_POP + 0.2) { const x = cv.getContext('2d')!; x.imageSmoothingEnabled = false; draw(x, Math.max(0, t)) }
       raf = requestAnimationFrame(loop)
     }
     const go = () => { start.current = performance.now(); raf = requestAnimationFrame(loop) }
     document.fonts?.load(`8px ${FONT}`).then(go, go) ?? go()
     return () => { alive = false; cancelAnimationFrame(raf) }
-  }, [skipped, tall])
+  }, [skipped])
   useEffect(() => () => hush(), [])
   useEffect(() => {
     const id = window.setTimeout(() => music.cue('intro'), skipped ? 300 : (T_POP + 2.1) * 1000)
@@ -148,9 +150,10 @@ function IntroRun(p: { done: () => void }) {
       <div aria-hidden="true" class="flash" />
       {!skipped && (
         <div class="studio">
-          <Frame w={tall ? 340 : 844} h={tall ? 330 : 390}>
-            <canvas ref={canvas} width={W} height={H} role="img" aria-label="Los Dos Patatas Studios presents"
-              style={{ position: 'absolute', left: tall ? (340 - 844) / 2 : 0, top: tall ? (330 - 390) / 2 : 0, width: 844, height: 390, imageRendering: 'pixelated' }} />
+          {/* Same small card on every screen, like the Android app: one line of text, dogs at their own size. */}
+          <Frame w={844} h={390}>
+            <canvas ref={canvas} width={W * R} height={H * R} role="img" aria-label="Los Dos Patatas Studios presents"
+              style={{ position: 'absolute', left: 0, top: 0, width: 844, height: 390, imageRendering: 'pixelated' }} />
           </Frame>
         </div>
       )}
