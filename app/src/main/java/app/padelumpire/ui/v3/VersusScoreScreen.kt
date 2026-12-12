@@ -10,6 +10,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +63,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.padelumpire.TapUndo
 import app.padelumpire.UiState
 import app.padelumpire.engine.DeuceRule
 import app.padelumpire.engine.MatchState
@@ -119,7 +123,7 @@ private fun badge(s: MatchState, nameA: String, nameB: String): String = when {
 
 /**
  * The V3 scoreboard in the esports look. Everything the classic screen does is here too:
- * tap a team's half to score, Undo, read the score, mic on and off, the clicker, the menu with every other screen.
+ * tap a team's half to score (undo by the gesture chosen in Controls), the mic chip, the clicker line.
  * The control bar hides off the bottom of the screen; swipe up from the bottom edge to bring it back.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -134,11 +138,7 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     val s = ui.state
     val profile = remember { ProfileStore(act) }
     var dock by remember { mutableStateOf(false) }
-    var tapsLocked by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf(false) }
-    var confirmReset by remember { mutableStateOf(false) }
-    var volumeDialog by remember { mutableStateOf(false) }
-    var setsDialog by remember { mutableStateOf(false) }
+    var askQuit by remember { mutableStateOf(false) }
 
     if (act.dimmed) {
         // Battery saver while courtside: near-black screen, tap anywhere to wake.
@@ -153,10 +153,13 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     val serve = remember(ui.record) { ctrl.serveView() }
     val listening = mic.state != MicState.OFF
     val toggleMic = { if (listening) act.stopListening() else act.startListening() }
-    val canTap = !s.isOver && !tapsLocked
+    val canTap = !s.isOver && settings.tapEnabled
+    val undoBy = settings.tapUndo
+    val onUndo = { ctrl.undo() }
     val whoA = players(ui, Team.US, nameA, serve, profile)
     val whoB = players(ui, Team.THEM, nameB, serve, profile)
     val tag = badge(s, nameA, nameB)
+    val serverName = (whoA + whoB).firstOrNull { it.serving }?.name ?: (if (serve?.serverTeam == Team.US) nameA else nameB)
     val clickerLine = if (settings.clickerEnabled && clicker.connected.isNotEmpty()) {
         val dots = "●".repeat(clicker.pending) + "○".repeat((4 - clicker.pending).coerceAtLeast(0))
         val (one, two) = if (settings.clickerSwap) "B" to "A" else "A" to "B"
@@ -167,13 +170,13 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
         EsportsBackground()
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val landscape = maxWidth > maxHeight
-            val bottomGap = if (dock) 212.dp else 14.dp // the dock wraps to up to three rows on a phone held upright
+            val bottomGap = if (dock) 84.dp else 14.dp
             if (landscape) {
                 Column(Modifier.fillMaxSize()) {
                     TopBar(s)
                     Row(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        TeamPanel(Team.US, s.pointLabel(Team.US), serve, s, canTap, Modifier.weight(1f).fillMaxHeight()) { ctrl.tap(Team.US) }
-                        TeamPanel(Team.THEM, s.pointLabel(Team.THEM), serve, s, canTap, Modifier.weight(1f).fillMaxHeight()) { ctrl.tap(Team.THEM) }
+                        TeamPanel(Team.US, s.pointLabel(Team.US), serve, serverName, s, canTap, undoBy, onUndo, Modifier.weight(1f).fillMaxHeight()) { ctrl.tap(Team.US) }
+                        TeamPanel(Team.THEM, s.pointLabel(Team.THEM), serve, serverName, s, canTap, undoBy, onUndo, Modifier.weight(1f).fillMaxHeight()) { ctrl.tap(Team.THEM) }
                     }
                     Row(Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         TeamStrip(Team.US, nameA, whoA, serve, s, Modifier.weight(1f))
@@ -186,9 +189,9 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
                 Column(Modifier.fillMaxSize()) {
                     TopBar(s, compact = true)
                     TeamStrip(Team.US, nameA, whoA, serve, s, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 12.dp))
-                    TeamPanel(Team.US, s.pointLabel(Team.US), serve, s, canTap, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) { ctrl.tap(Team.US) }
+                    TeamPanel(Team.US, s.pointLabel(Team.US), serve, serverName, s, canTap, undoBy, onUndo, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) { ctrl.tap(Team.US) }
                     CenterInfo(tag, ui.lastCall, clickerLine, mic, listening, toggleMic, act, Modifier.fillMaxWidth().padding(vertical = 6.dp))
-                    TeamPanel(Team.THEM, s.pointLabel(Team.THEM), serve, s, canTap, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) { ctrl.tap(Team.THEM) }
+                    TeamPanel(Team.THEM, s.pointLabel(Team.THEM), serve, serverName, s, canTap, undoBy, onUndo, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp)) { ctrl.tap(Team.THEM) }
                     TeamStrip(Team.THEM, nameB, whoB, serve, s, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 12.dp))
                     Spacer(Modifier.height(bottomGap))
                 }
@@ -223,53 +226,59 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
                         },
                     contentAlignment = Alignment.Center,
                 ) { Box(Modifier.width(50.dp).height(5.dp).clip(CircleShape).background(E.Muted)) }
-                // Wraps onto a second row on a narrow screen, so every control (Menu included) is visible without scrolling.
-                FlowRow(
-                    Modifier.clip(RoundedCornerShape(32.dp)).background(E.Bg).border(1.dp, E.Edge, RoundedCornerShape(32.dp)).padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp),
+                Row(
+                    Modifier.clip(RoundedCornerShape(32.dp)).background(E.Bg).border(1.dp, Color(0xFF3A2F66), RoundedCornerShape(32.dp)).padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    DockButton(tr("UNDO", "DESHACER"), E.Volt, E.VoltInk) { ctrl.undo() }
-                    DockButton(tr("SCORE", "MARCADOR")) { ctrl.readScore() }
-                    DockButton(if (listening) tr("STOP MIC", "PARAR MICRO") else tr("LISTEN", "ESCUCHAR"), if (listening) E.Chip else E.Volt, if (listening) E.Text else E.VoltInk, onClick = toggleMic)
-                    DockButton(tr("SWITCH SERVER", "CAMBIAR SAQUE")) { ctrl.setServer(s.server.other()) }
-                    DockButton(if (tapsLocked) tr("TAPS LOCKED", "TOQUES BLOQUEADOS") else tr("LOCK TAPS", "BLOQUEAR TOQUES"),
-                        if (tapsLocked) E.Ball else E.Chip, if (tapsLocked) E.VoltInk else E.Text) { tapsLocked = !tapsLocked }
-                    DockButton(tr("SHARE", "COMPARTIR")) { act.shareScore() }
-                    Box {
-                        DockButton(tr("MENU", "MENÚ")) { menu = true }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text(tr("New match", "Nuevo partido")) }, onClick = { menu = false; go(Screen.NewMatch) })
-                            DropdownMenuItem(text = { Text(tr("Your matches", "Tus partidos")) }, onClick = { menu = false; go(Screen.Matches) })
-                            DropdownMenuItem(text = { Text(tr("Your player card", "Tu tarjeta de jugador")) }, onClick = { menu = false; go(Screen.PlayerCard) })
-                            DropdownMenuItem(text = { Text(tr("Players on court", "Jugadores en pista")) }, onClick = { menu = false; go(Screen.NewMatch) })
-                            DropdownMenuItem(text = { Text(tr("Umpire volume", "Volumen del árbitro")) }, onClick = { menu = false; volumeDialog = true })
-                            DropdownMenuItem(text = { Text(tr("Number of sets", "Número de sets")) }, onClick = { menu = false; setsDialog = true })
-                            DropdownMenuItem(text = { Text(tr("One more set", "Un set más")) }, onClick = { menu = false; ctrl.oneMoreSet() })
-                            DropdownMenuItem(text = { Text(tr("Why we won / lost (this match)", "Por qué ganamos / perdimos (este partido)")) }, onClick = { menu = false; go(Screen.Analysis(ui.record.id)) })
-                            DropdownMenuItem(text = { Text(tr("History & transcripts", "Historial y transcripciones")) }, onClick = { menu = false; go(Screen.History) })
-                            DropdownMenuItem(text = { Text(tr("Voice commands & how scoring works", "Comandos de voz y cómo se puntúa")) }, onClick = { menu = false; go(Screen.Help) })
-                            DropdownMenuItem(text = { Text(tr("Players & Google sign-in", "Jugadores y acceso con Google")) }, onClick = { menu = false; go(Screen.Players) })
-                            DropdownMenuItem(text = { Text(tr("Fitbit alerts", "Avisos Fitbit")) }, onClick = { menu = false; go(Screen.Fitbit) })
-                            DropdownMenuItem(text = { Text(tr("Settings, language & announcer", "Ajustes, idioma y voz")) }, onClick = { menu = false; go(Screen.Settings) })
-                            DropdownMenuItem(text = { Text(tr("Dim screen (keeps listening)", "Atenuar pantalla (sigue escuchando)")) }, onClick = { menu = false; act.setDim(true) })
-                            DropdownMenuItem(text = { Text(tr("Reset this match to love all", "Reiniciar este partido a cero")) }, onClick = { menu = false; confirmReset = true })
-                        }
-                    }
-                    DockButton(tr("HIDE", "OCULTAR")) { dock = false }
+                    DockButton(tr("QUIT GAME", "SALIR"), E.Red, Color.White, height = 48.dp) { askQuit = true }
+                    DockButton("⚙  " + tr("SETTINGS", "AJUSTES"), Color(0xFF241C45), Color.White, height = 48.dp) { dock = false; go(Screen.Paused) }
+                    Box(
+                        Modifier.size(48.dp).clip(CircleShape).background(Color(0xFF241C45))
+                            .clickable(onClickLabel = tr("Hide", "Ocultar")) { dock = false },
+                        contentAlignment = Alignment.Center,
+                    ) { IText("⌄", 22.sp) }
                 }
             }
         }
-    }
 
-    if (volumeDialog) VolumeDialog(act) { volumeDialog = false }
-    if (setsDialog) SetsDialog(act, ui.record.config.setsToWin) { setsDialog = false }
-    if (confirmReset) AlertDialog(
-        onDismissRequest = { confirmReset = false },
-        title = { Text(tr("Reset to love all?", "¿Reiniciar a cero?")) },
-        text = { Text(tr("Removes every point of this match (same rules and transcript). Use Undo for a single point.", "Borra todos los puntos de este partido (mismas reglas y transcripción). Usa Deshacer para un solo punto.")) },
-        confirmButton = { TextButton(onClick = { confirmReset = false; ctrl.resetMatch() }) { Text(tr("Reset", "Reiniciar")) } },
-        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr("Cancel", "Cancelar")) } },
-    )
+        if (askQuit) QuitConfirm(
+            games = "${s.gamesUs}-${s.gamesThem}", set = s.setNumber,
+            keep = { askQuit = false },
+            quit = { askQuit = false; dock = false; ctrl.quitMatch(); go(Screen.Home) },
+        )
+    }
+}
+
+/** "Quit game?" over the scoreboard: keep playing, or stop and save the match as unfinished. */
+@Composable
+private fun QuitConfirm(games: String, set: Int, keep: () -> Unit, quit: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color(0xCC0B0A16)).clickable(onClick = keep).testTag("quitConfirm"),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.width(380.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF17142A))
+                .border(2.dp, E.Red, RoundedCornerShape(20.dp)).clickable(enabled = false) {}.padding(horizontal = 24.dp, vertical = 22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            IText(tr("QUIT GAME?", "¿SALIR DEL PARTIDO?"), 30.sp)
+            Text(
+                tr("Are you sure? The match stops at $games in set $set and is saved to Your matches as unfinished.",
+                    "¿Seguro? El partido se queda en $games en el set $set y se guarda en Tus partidos como sin terminar."),
+                color = Color(0xFFB9B2DA), fontSize = 14.sp, lineHeight = 20.sp,
+            )
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(CircleShape).background(E.Volt).clickable(onClick = keep),
+                    contentAlignment = Alignment.Center,
+                ) { IText(tr("KEEP PLAYING", "SEGUIR"), 16.sp, color = E.VoltInk) }
+                Box(
+                    Modifier.weight(1f).height(48.dp).clip(CircleShape).border(2.dp, E.Red, CircleShape).clickable(onClick = quit),
+                    contentAlignment = Alignment.Center,
+                ) { IText(tr("YES, QUIT", "SÍ, SALIR"), 16.sp) }
+            }
+        }
+    }
 }
 
 @Composable
@@ -315,7 +324,10 @@ private fun Stat(label: String, value: String, small: Boolean = false) {
 
 /** One team's half: a framed panel with the giant point score. The whole panel is the "point for this team" button. */
 @Composable
-private fun TeamPanel(team: Team, label: String, serve: ServeView?, s: MatchState, enabled: Boolean, modifier: Modifier, onTap: () -> Unit) {
+private fun TeamPanel(
+    team: Team, label: String, serve: ServeView?, serverName: String, s: MatchState, enabled: Boolean,
+    undoBy: TapUndo, onUndo: () -> Unit, modifier: Modifier, onTap: () -> Unit,
+) {
     val color = teamColor(team)
     val serving = !s.isOver && serve?.serverTeam == team
     val scale = remember { Animatable(1f) }
@@ -329,10 +341,10 @@ private fun TeamPanel(team: Team, label: String, serve: ServeView?, s: MatchStat
     BoxWithConstraints(
         modifier.then(halo).clip(shape).background(E.Panel)
             .border(if (serving) 4.dp else 2.dp, if (serving) color else color.copy(alpha = 0.5f), shape)
-            .clickable(enabled = enabled, onClickLabel = tr("Add a point", "Sumar un punto")) {
+            .then(if (enabled) Modifier.tapToScore(undoBy, onUndo) {
                 val now = android.os.SystemClock.uptimeMillis()
                 if (now - last >= 350) { last = now; onTap() }
-            }
+            } else Modifier)
             .testTag(if (team == Team.US) "tapA" else "tapB"),
     ) {
         val density = LocalDensity.current
@@ -345,7 +357,7 @@ private fun TeamPanel(team: Team, label: String, serve: ServeView?, s: MatchStat
         )
         val status = when {
             s.isOver -> ""
-            serving -> tr("SERVING", "SACA")
+            serving -> tr("SERVING · ", "SACA · ") + serverName.uppercase()
             else -> tr("RECEIVING", "RESTA")
         }
         if (status.isNotEmpty()) Row(
@@ -459,3 +471,27 @@ fun DockButton(label: String, bg: Color = E.Chip, ink: Color = E.Text, height: D
         contentAlignment = Alignment.Center,
     ) { IText(label, 15.sp, color = ink) }
 }
+
+/**
+ * Tap a half to score. Undo is the gesture chosen in Controls: a double tap (single taps then wait about 0.3 s
+ * to be sure), a long press, or a tap with two fingers (both instant). Screen readers and tests get a plain click.
+ */
+private fun Modifier.tapToScore(undoBy: TapUndo, onUndo: () -> Unit, onPoint: () -> Unit): Modifier =
+    semantics { onClick(label = tr("Add a point", "Sumar un punto")) { onPoint(); true } }.then(
+        when (undoBy) {
+            TapUndo.DOUBLE_TAP -> Modifier.pointerInput(undoBy) { detectTapGestures(onDoubleTap = { onUndo() }, onTap = { onPoint() }) }
+            TapUndo.LONG_PRESS -> Modifier.pointerInput(undoBy) { detectTapGestures(onLongPress = { onUndo() }, onTap = { onPoint() }) }
+            TapUndo.TWO_FINGERS -> Modifier.pointerInput(undoBy) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var most = 1
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        most = maxOf(most, e.changes.count { it.pressed })
+                        if (e.changes.none { it.pressed }) break
+                    }
+                    if (most >= 2) onUndo() else onPoint()
+                }
+            }
+        },
+    )

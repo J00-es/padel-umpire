@@ -18,12 +18,18 @@ import kotlinx.serialization.json.Json
 enum class VoiceChoice(private val en: String, private val es: String, private val folderEn: String?, private val folderEs: String?) {
     GEORGE("George · British male (Kokoro)", "Álex · voz masculina (Kokoro)", "george", "alex"),
     EMMA("Emma · British female (Kokoro)", "Dora · voz femenina (Kokoro)", "emma", "dora"),
+    /** PadelPop only: a hype announcer that adds one short line on big moments. */
+    ARENA("Arena · hype announcer", "Arena · locutor épico", "arena_en", "arena_es"),
     MY_VOICE("My voice (clips you record)", "Mi voz (clips que grabas)", null, null),
     SYSTEM("Phone's system voice", "Voz del sistema del teléfono", null, null);
 
     fun label(lang: Lang) = lang.t(en, es)
     fun folder(lang: Lang): String? = if (lang == Lang.ES) folderEs else folderEn
 }
+
+/** PadelPop: how undo works when you score by tapping the screen. */
+@Serializable
+enum class TapUndo { DOUBLE_TAP, LONG_PRESS, TWO_FINGERS }
 
 @Serializable
 data class AppSettings(
@@ -85,11 +91,22 @@ data class AppSettings(
     val lineup: app.padelumpire.engine.Lineup = app.padelumpire.engine.Lineup(),
     val googleWebClientId: String = "",
     val players: List<Player> = emptyList(),
+    /** PadelPop: the short script (bare scores, Blue and Red). The classic app keeps the full calls. */
+    val shortCalls: Boolean = BuildConfig.V3,
+    /** PadelPop: say who serves after each game in the short script. Off: the scoreboard shows it. */
+    val shortServeCall: Boolean = false,
+    /** PadelPop: tap a half of the scoreboard to give that team the point. */
+    val tapEnabled: Boolean = true,
+    val tapUndo: TapUndo = TapUndo.DOUBLE_TAP,
+    /** PadelPop: listen for voice commands while a match is on. */
+    val voiceEnabled: Boolean = true,
 ) {
     val names get() = TeamNames(usName.ifBlank { "Team A" }, themName.ifBlank { "Team B" })
     val voiceLang: Lang get() = voiceLanguage ?: language
     val listenLang: Lang get() = listenLanguage ?: language
-    val calls get() = CallSettings(names, scoreOrder, announceChangeEnds, announceServer, voiceLang)
+    val calls get() = CallSettings(
+        names, scoreOrder, announceChangeEnds, if (shortCalls) shortServeCall else announceServer, voiceLang, short = shortCalls,
+    )
     val wakeWords get() = extraWakeWords.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     fun matchConfig() = MatchConfig(
         setsToWin = setsToWin, deuceRule = deuceRule, finalSetMatchTiebreak = finalSetMatchTiebreak, firstServer = firstServer,

@@ -77,6 +77,7 @@ class MatchController(
     /** The umpire's spoken language. */
     private val lang: Lang get() = settings.value.voiceLang
     private val calls get() = settings.value.calls
+    private val short: Boolean get() = settings.value.shortCalls
 
     private fun buildParser() = CommandParser(settings.value.names, settings.value.needWakeWord, settings.value.wakeWords)
 
@@ -115,6 +116,22 @@ class MatchController(
         val a = Calls.newMatch(session.state.config, calls)
         session.log(EntryKind.SYSTEM, "New match started", clock())
         commit(ScoreEvent.NewMatch(session.state), a)
+    }
+
+    /**
+     * "Quit game": the match stops where it is and is kept in Your matches as unfinished.
+     * A fresh match (same names and rules, nothing said) takes its place.
+     */
+    fun quitMatch() {
+        gate.noteManualAction(clock())
+        session.quit(clock())
+        session.log(EntryKind.SYSTEM, "Match quit at ${app.padelumpire.engine.ScoreText.compact(session.state)}", clock())
+        archive()
+        val s = settings.value
+        session = MatchSession(MatchRecord(startedAt = clock(), config = s.matchConfig(), names = s.names, players = s.players, lineup = s.lineup))
+        settingsChanged()
+        store.saveActive(session.record)
+        _ui.value = snapshot("")
     }
 
     /** Clears every rally of the current match but keeps its rules and transcript. */
@@ -236,7 +253,7 @@ class MatchController(
                 armedUntil = now + ARM_WINDOW_MS
                 session.log(EntryKind.COMMAND, top, now, "wake word")
                 persist()
-                speaker.say(Calls.listening(lang))
+                speaker.say(Calls.listening(lang, short))
                 _ui.value = snapshot(_ui.value.lastCall, heard = "$top …", isCmd = true)
                 return VoiceOutcome.WAKE
             }
@@ -277,7 +294,7 @@ class MatchController(
         if (now - lastSayAgainAt > SAY_AGAIN_EVERY_MS) {
             lastSayAgainAt = now
             armedUntil = now + ARM_WINDOW_MS
-            speaker.say(Calls.sayAgain(lang))
+            speaker.say(Calls.sayAgain(lang, short))
         }
     }
 
@@ -316,7 +333,7 @@ class MatchController(
         is Command.ScoreCall -> when (val r = ScoreCallResolver.resolve(session.state, cmd.tokens, calls.order)) {
             is ScoreCallResult.Award -> { point(r.team, RallySource.VOICE, null); VoiceOutcome.POINT }
             ScoreCallResult.AlreadyCurrent -> { readScore(); VoiceOutcome.ANSWER }
-            ScoreCallResult.Ambiguous -> { answer(Calls.whosePoint(lang)); armedUntil = clock() + ARM_WINDOW_MS; VoiceOutcome.NOT_UNDERSTOOD }
+            ScoreCallResult.Ambiguous -> { answer(Calls.whosePoint(lang, short)); armedUntil = clock() + ARM_WINDOW_MS; VoiceOutcome.NOT_UNDERSTOOD }
             ScoreCallResult.NoMatch -> {
                 answer(if (session.state.isOver) Calls.matchOverNoPoint(lang) else Calls.noMatch(session.state, calls))
                 VoiceOutcome.NOT_UNDERSTOOD
@@ -339,29 +356,29 @@ class MatchController(
             Question.SCORE -> readScore()
             Question.SETS -> answer(Calls.whatSet(s, calls))
             Question.GAMES -> answer(Calls.whatGames(s, calls))
-            Question.SERVER -> answer(if (s.isOver) Calls.fullScore(s, calls) else Calls.whoServes(s, calls))
+            Question.SERVER -> answer(if (s.isOver) Calls.fullScore(s, calls) else Calls.whoServes(s, calls, session.serveView()?.box))
             Question.TIME -> {
                 val end = session.record.endedAt ?: clock()
                 answer(Calls.minutesPlayed(((end - session.record.startedAt) / 60_000).toInt().coerceAtLeast(0), lang))
             }
             Question.POINTS -> answer(Calls.pointsWon(session.pointsWon(Team.US), session.pointsWon(Team.THEM), calls))
             Question.REPEAT -> lastAnnouncement?.let { speaker.say(it) } ?: readScore()
-            Question.HELP -> answer(Calls.help(lang))
+            Question.HELP -> answer(Calls.help(lang, short))
         }
     }
 
     private fun act(a: Action) {
         when (a) {
-            Action.LET -> answer(Calls.let(lang))
-            Action.QUIET -> { settings.update { it.copy(announceEveryPoint = false) }; answer(Calls.quiet(true, lang)) }
-            Action.SPEAK -> { settings.update { it.copy(announceEveryPoint = true) }; answer(Calls.quiet(false, lang)) }
+            Action.LET -> answer(Calls.let(lang, short))
+            Action.QUIET -> { settings.update { it.copy(announceEveryPoint = false) }; answer(Calls.quiet(true, lang, short)) }
+            Action.SPEAK -> { settings.update { it.copy(announceEveryPoint = true) }; answer(Calls.quiet(false, lang, short)) }
             Action.STOP_LISTENING -> { answer(Calls.micOff(lang)); onStopListening?.invoke() }
             Action.NEW_MATCH -> {
                 confirmNewMatchUntil = clock() + CONFIRM_WINDOW_MS
                 armedUntil = clock() + ARM_WINDOW_MS
-                answer(Calls.confirmNewMatch(lang))
+                answer(Calls.confirmNewMatch(lang, short))
             }
-            Action.CONFIRM -> if (clock() < confirmNewMatchUntil) newMatch() else answer(Calls.sayAgain(lang))
+            Action.CONFIRM -> if (clock() < confirmNewMatchUntil) newMatch() else answer(Calls.sayAgain(lang, short))
             Action.SWAP_SERVER -> setServer(session.state.server.other())
             Action.GOLDEN_RULE -> setDeuceRule(DeuceRule.GOLDEN_POINT)
             Action.ADVANTAGE_RULE -> setDeuceRule(DeuceRule.ADVANTAGE)
@@ -381,7 +398,13 @@ class MatchController(
 
     private fun point(team: Team, source: RallySource, reason: String?) {
         val e = session.award(team, source, clock(), reason) ?: run { speak(Calls.matchOverNoPoint(lang)); return }
-        val call = Calls.afterRally(e.t, calls)
+        var call = Calls.afterRally(e.t, calls)
+        // Arena adds one hype line on big moments; the biggest one wins.
+        if (settings.value.voice == app.padelumpire.VoiceChoice.ARENA) {
+            app.padelumpire.engine.Hype.detect(session.record.config, session.record.rallies)?.let { k ->
+                call = Announcement(call.segs + app.padelumpire.engine.Hype.seg(k, e.t.matchWinner, calls))
+            }
+        }
         val quiet = !settings.value.announceEveryPoint && e.t.gameWinner == null
         lastAnnouncement = call
         commit(e, if (quiet) null else call, displayCall = call.text)

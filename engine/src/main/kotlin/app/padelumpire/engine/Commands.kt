@@ -341,6 +341,18 @@ class CommandParser(
             "teammate" to "team a", "tim a" to "team a", "equipo a" to "team a", "el equipo a" to "team a", "pareja a" to "team a",
             "team b" to "team b", "team be" to "team b", "team bee" to "team b", "team v" to "team b", "tim b" to "team b",
             "equipo b" to "team b", "el equipo b" to "team b", "equipo be" to "team b", "equipo v" to "team b", "pareja b" to "team b",
+            // PadelPop: the halves are blue and red. Only together with a team or point word, so "red" alone never scores.
+            "team blue" to "team a", "point blue" to "point team a", "blue point" to "point team a", "game blue" to "game team a",
+            "advantage blue" to "advantage team a", "point for blue" to "point team a",
+            "team red" to "team b", "point red" to "point team b", "red point" to "point team b", "game red" to "game team b",
+            "advantage red" to "advantage team b", "point for red" to "point team b",
+            "score a" to "point team a", "score b" to "point team b", "advantage a" to "advantage team a", "advantage b" to "advantage team b",
+            "equipo azul" to "team a", "los azules" to "team a", "punto azul" to "punto team a", "punto azules" to "punto team a",
+            "punto para azules" to "punto team a", "juego azul" to "juego team a", "juego azules" to "juego team a",
+            "ventaja azul" to "ventaja team a", "ventaja azules" to "ventaja team a",
+            "equipo rojo" to "team b", "los rojos" to "team b", "punto rojo" to "punto team b", "punto rojos" to "punto team b",
+            "punto para rojos" to "punto team b", "juego rojo" to "juego team b", "juego rojos" to "juego team b",
+            "ventaja a" to "ventaja team a", "ventaja b" to "ventaja team b", "ventaja roja" to "ventaja team b", "ventaja rojo" to "ventaja team b", "ventaja rojos" to "ventaja team b",
         ).sortedByDescending { it.first.length }
         private val NEGATIONS = setOf("not", "no", "dont", "didnt", "never", "nor", "ni", "nunca", "isnt", "wasnt", "if", "si", "maybe", "quiza")
         private val LOOSE_US = setOf("we", "our", "ours", "us", "i", "my", "mine", "nosotros", "nuestro", "nuestra", "mio", "yo")
@@ -388,7 +400,7 @@ class CommandParser(
             "team a has scored", "team a gets the point", "another one team a", "team a again", "team a one more",
             "marca team a", "team a marca", "team a ha marcado", "punto otra vez team a", "otro punto team a", "otro para team a",
             // Español
-            "punto nuestro", "nuestro punto", "nuestro", "nosotros", "punto nosotros", "punto para nosotros", "ganamos",
+            "punto nuestro", "punto a", "nuestro punto", "nuestro", "nosotros", "punto nosotros", "punto para nosotros", "ganamos",
             "ganado", "para nosotros", "el punto es nuestro", "punto a favor", "mio", "punto mio", "hemos ganado", "marcamos",
             "anotamos", "tanto nuestro", "ganamos el punto", "nos lo llevamos", "punto team a", "punto para team a", "gana team a",
         ).map { normalize(it) }.toSet()
@@ -404,7 +416,7 @@ class CommandParser(
             "team b has scored", "team b gets the point", "another one team b", "team b again", "team b one more",
             "marca team b", "team b marca", "team b ha marcado", "punto otra vez team b", "otro punto team b", "otro para team b",
             // Español
-            "punto suyo", "su punto", "suyo", "ellos", "punto ellos", "punto para ellos", "punto de ellos", "perdimos",
+            "punto suyo", "punto b", "su punto", "suyo", "ellos", "punto ellos", "punto para ellos", "punto de ellos", "perdimos",
             "perdido", "para ellos", "ganan ellos", "el punto es suyo", "punto en contra", "tuyo", "punto tuyo", "hemos perdido",
             "han ganado", "marcan ellos", "tanto suyo", "perdimos el punto", "se lo llevan", "fallamos", "punto team b",
             "punto para team b", "gana team b",

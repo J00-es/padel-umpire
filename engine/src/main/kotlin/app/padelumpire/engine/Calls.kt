@@ -48,6 +48,8 @@ data class CallSettings(
     /** Say who serves before each new game. */
     val announceServer: Boolean = true,
     val lang: Lang = Lang.EN,
+    /** PadelPop's short script ([ShortCalls]): bare scores after games, Blue and Red for the default teams. */
+    val short: Boolean = false,
 )
 
 /** Everything the umpire can say, in one language. [c] is a custom team name, or null for Team A / Team B. */
@@ -306,6 +308,7 @@ object Calls {
 
     /** What the umpire says after a rally. */
     fun afterRally(t: Transition, s: CallSettings): Announcement {
+        if (s.short) return ShortCalls.afterRally(t, s)
         val b = book(s.lang)
         val st = t.after
         val out = ArrayList<Seg>()
@@ -350,6 +353,7 @@ object Calls {
 
     /** "What's the score?" — reads points, games in this set and sets, changing nothing. */
     fun fullScore(state: MatchState, s: CallSettings): Announcement {
+        if (s.short) return ShortCalls.fullScore(state, s)
         val b = book(s.lang)
         if (state.isOver) {
             val w = state.winner!!
@@ -365,10 +369,11 @@ object Calls {
         return Announcement(out)
     }
 
-    fun undo(state: MatchState, s: CallSettings): Announcement =
+    fun undo(state: MatchState, s: CallSettings): Announcement = if (s.short) ShortCalls.undo(state, s) else
         Announcement(listOf(Seg("correction", book(s.lang).correction)) + fullScore(state, s).segs)
 
     fun newMatch(config: MatchConfig, s: CallSettings): Announcement {
+        if (s.short) return ShortCalls.newMatch(config, s)
         val b = book(s.lang)
         return Announcement(listOf(Seg("new_match", b.newMatch), rules(config, s.lang), serveSeg(PadelScoring.initial(config), s)))
     }
@@ -378,10 +383,10 @@ object Calls {
         return if (config.deuceRule == DeuceRule.ADVANTAGE) Seg("rules_adv", b.rulesAdv) else Seg("rules_golden", b.rulesGolden)
     }
     fun rulesChanged(config: MatchConfig, lang: Lang) = Announcement(listOf(rules(config, lang)))
-    fun confirmNewMatch(lang: Lang) = simple("confirm_new", book(lang).confirmNewMatch)
+    fun confirmNewMatch(lang: Lang, short: Boolean = false) = if (short) ShortCalls.confirmNewMatch(lang) else simple("confirm_new", book(lang).confirmNewMatch)
     /** "One more set": then where the match stands now. */
     fun oneMoreSet(state: MatchState, s: CallSettings): Announcement {
-        val head = if (state.config.open) simple("open_play", book(s.lang).openPlay) else simple("one_more_set", book(s.lang).oneMoreSet)
+        val head = if (state.config.open) (if (s.short) ShortCalls.openPlay(s.lang) else simple("open_play", book(s.lang).openPlay)) else simple("one_more_set", book(s.lang).oneMoreSet)
         return Announcement(head.segs + whatSet(state, s).segs)
     }
 
@@ -391,25 +396,26 @@ object Calls {
 
     fun nothingToUndo(lang: Lang) = Announcement(listOf(Seg(null, book(lang).nothingToUndo)))
     fun matchOverNoPoint(lang: Lang) = Announcement(listOf(Seg(null, book(lang).matchOverNoPoint)))
-    fun micAttention(lang: Lang) = Announcement(listOf(Seg("mic_attention", book(lang).micAttention)))
-    fun listening(lang: Lang) = Announcement(listOf(Seg("listening", book(lang).listening)))
+    fun micAttention(lang: Lang, short: Boolean = false) = if (short) ShortCalls.micAttention(lang) else Announcement(listOf(Seg("mic_attention", book(lang).micAttention)))
+    fun listening(lang: Lang, short: Boolean = false) = if (short) ShortCalls.listening(lang) else Announcement(listOf(Seg("listening", book(lang).listening)))
     fun preview(lang: Lang) = Announcement(listOf(Seg("preview", book(lang).preview)))
 
     private fun simple(clip: String, text: String) = Announcement(listOf(Seg(clip, text)))
-    fun let(lang: Lang) = simple("let", book(lang).let)
-    fun sayAgain(lang: Lang) = simple("say_again", book(lang).sayAgain)
-    fun whosePoint(lang: Lang) = simple("whose_point", book(lang).whosePoint)
-    fun quiet(on: Boolean, lang: Lang) = if (on) simple("quiet_on", book(lang).quietOn) else simple("quiet_off", book(lang).quietOff)
+    fun let(lang: Lang, short: Boolean = false) = if (short) ShortCalls.let(lang) else simple("let", book(lang).let)
+    fun sayAgain(lang: Lang, short: Boolean = false) = if (short) ShortCalls.sayAgain(lang) else simple("say_again", book(lang).sayAgain)
+    fun whosePoint(lang: Lang, short: Boolean = false) = if (short) ShortCalls.whosePoint(lang) else simple("whose_point", book(lang).whosePoint)
+    fun quiet(on: Boolean, lang: Lang, short: Boolean = false) = if (short) ShortCalls.quiet(on, lang) else if (on) simple("quiet_on", book(lang).quietOn) else simple("quiet_off", book(lang).quietOff)
     fun micOff(lang: Lang) = simple("mic_off", book(lang).micOff)
-    fun help(lang: Lang) = simple("help", book(lang).help)
+    fun help(lang: Lang, short: Boolean = false) = if (short) ShortCalls.help(lang) else simple("help", book(lang).help)
     fun minutesPlayed(n: Int, lang: Lang) = Announcement(listOf(Seg(null, book(lang).minutesPlayed(n))))
 
     /** "That doesn't match the score." followed by the real score. */
-    fun noMatch(state: MatchState, s: CallSettings) =
+    fun noMatch(state: MatchState, s: CallSettings) = if (s.short) ShortCalls.noMatch(state, s) else
         Announcement(listOf(Seg("no_match", book(s.lang).noMatch)) + fullScore(state, s).segs)
 
     /** "Who serves?" */
-    fun whoServes(state: MatchState, s: CallSettings) = Announcement(listOf(serveSeg(state, s)))
+    fun whoServes(state: MatchState, s: CallSettings, side: Side? = null) =
+        if (s.short) ShortCalls.whoServes(state, s, side) else Announcement(listOf(serveSeg(state, s)))
 
     /** "What set is it?" -> "Second set. One set all." */
     fun whatSet(state: MatchState, s: CallSettings): Announcement {

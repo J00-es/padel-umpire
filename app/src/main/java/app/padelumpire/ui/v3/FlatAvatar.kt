@@ -50,10 +50,11 @@ data class AvatarLook(
         val KITS = listOf(E.Blue, E.Red, Color(0xFF9B5CFF), E.Volt)
         val KIT_NAMES = listOf("BLUE", "RED", "VIOLET", "VOLT")
 
-        /** A stable look for a player we know only by name, in their team's kit colour. */
+        /** A stable look for a player we know only by name, in their team's kit colour (PadelPop's name hash). */
         fun forName(name: String, kit: Color): AvatarLook {
-            val h = name.trim().lowercase().hashCode() and 0x7fffffff
-            return AvatarLook(SKINS[h % 4], HAIRS[(h / 4) % 4], kit, HairStyle.entries[(h / 16) % 4])
+            var h = 0L
+            for (c in name.trim().uppercase()) h = (h * 31 + c.code) and 0xFFFFFFFFL
+            return AvatarLook(SKINS[(h % 4).toInt()], HAIRS[((h / 4) % 4).toInt()], kit, HairStyle.entries[((h / 16) % 4).toInt()])
         }
     }
 }
@@ -121,6 +122,8 @@ fun FlatAvatar(
     ring: Color? = null,
     animate: Boolean = true,
     description: String = "",
+    /** 0 = facing you, 1 = a three-quarter turn (the face slides over, the far eye and cheek shrink, an ear shows). */
+    turn: Float = 0f,
 ) {
     // Each character starts at its own point of the loop, so a group does not move in step.
     val offset = remember { (Math.random() * 3.0).toFloat() }
@@ -135,13 +138,13 @@ fun FlatAvatar(
     if (ring != null) m = m.border(2.dp, ring, CircleShape)
     Canvas(m) {
         val k = this.size.minDimension / 100f
-        scale(k, k, pivot = Offset.Zero) { drawCharacter(look, bg, time) }
+        scale(k, k, pivot = Offset.Zero) { drawCharacter(look, bg, time, turn) }
     }
 }
 
 private fun wave(t: Float, period: Float): Float = sin(2f * PI.toFloat() * t / period)
 
-private fun DrawScope.drawCharacter(look: AvatarLook, bg: Color?, t: Float) {
+private fun DrawScope.drawCharacter(look: AvatarLook, bg: Color?, t: Float, faceTurn: Float = 0f) {
     val skinDark = look.skin.darker(0.16f)
     val shirtDark = look.shirt.darker(0.22f)
     val hairLight = look.hair.lighter(0.3f)
@@ -177,6 +180,8 @@ private fun DrawScope.drawCharacter(look: AvatarLook, bg: Color?, t: Float) {
             }
             drawCircle(skinDark, 21f, Offset(50f, 46f))
             drawCircle(look.skin, 19.6f, Offset(48.4f, 45.4f))
+            // Turned head: the ear on the near side shows.
+            if (faceTurn > 0.2f) drawOval(skinDark, Offset(30.5f - 4f, 48f - 5.5f), Size(8f, 11f))
             if (look.style == HairStyle.CAP) {
                 drawPath(Shapes.cap, look.shirt)
                 drawPath(Shapes.capShade, shirtDark)
@@ -186,15 +191,16 @@ private fun DrawScope.drawCharacter(look: AvatarLook, bg: Color?, t: Float) {
                 drawPath(Shapes.fringe, look.hair)
                 drawPath(Shapes.fringeShine, hairLight, style = Stroke(2.4f, cap = StrokeCap.Round))
             }
-            val turn = 0.1f + 1.9f * wave(t, 4.4f)
+            val turn = 0.1f + 1.9f * wave(t, 4.4f) * (1f - faceTurn) + 4.5f * faceTurn
             translate(turn, 0f) {
                 // Blink: a short squeeze near the end of each 3.9 s cycle.
                 val c = (t % 3.9f) / 3.9f
                 val eyeH = if (c in 0.90f..0.96f) 0.6f else 5.6f
                 val ink = Color(0xFF2A2340)
-                drawOval(ink, Offset(40.2f, 48f - eyeH / 2f), Size(4.6f, eyeH))
+                val farRx = 2.3f - 0.35f * faceTurn
+                drawOval(ink, Offset(42.5f - farRx, 48f - eyeH / 2f), Size(farRx * 2f, eyeH))
                 drawOval(ink, Offset(53.2f, 48f - eyeH / 2f), Size(4.6f, eyeH))
-                drawCircle(Color(0xFFFF8FA3).copy(alpha = 0.45f), 3.2f, Offset(38f, 54f))
+                drawCircle(Color(0xFFFF8FA3).copy(alpha = 0.45f), 3.2f - 0.6f * faceTurn, Offset(38f, 54f))
                 drawCircle(Color(0xFFFF8FA3).copy(alpha = 0.45f), 3.2f, Offset(60f, 54f))
                 drawPath(Shapes.mouth, ink, style = Stroke(1.8f, cap = StrokeCap.Round))
             }

@@ -30,7 +30,7 @@ android {
             dimension = "ui"
             applicationIdSuffix = ".v3"
             versionNameSuffix = "-v3"
-            resValue("string", "app_name", "Padel Umpire V3")
+            resValue("string", "app_name", "PadelPop")
             buildConfigField("boolean", "V3", "true")
         }
     }
@@ -64,6 +64,9 @@ android {
                 it.systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
                 it.systemProperty("robolectric.dependency.repo.id", "central-mirror")
                 it.maxHeapSize = "2g"
+                // The shared tests in src/test describe the classic app (its screens and full calls).
+                // The v3 flavor runs its own screen walk-through, plus the shared engine tests in :engine.
+                if (it.name.contains("V3")) it.filter.includeTestsMatching("app.padelumpire.V3ScreensTest")
             }
         }
     }

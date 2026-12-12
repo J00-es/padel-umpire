@@ -203,7 +203,7 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
                 "También por voz: «Cucu, te hablo en inglés pero canta el marcador en español». Los comandos en los dos idiomas se entienden siempre que el reconocedor los oiga."), color = C.Dim, fontSize = 13.sp)
         }
         Section(tr("Announcer voice", "Voz del árbitro")) {
-            VoiceChoice.entries.forEach { v -> Choice(v.label(st.voiceLang), st.voice == v) { set.update { it.copy(voice = v) } } }
+            VoiceChoice.entries.filter { it != VoiceChoice.ARENA || app.padelumpire.BuildConfig.V3 }.forEach { v -> Choice(v.label(st.voiceLang), st.voice == v) { set.update { it.copy(voice = v) } } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 BigButton(tr("Hear announcer", "Oír al árbitro"), Modifier.weight(1f)) {
                     act.app.announcer.say(Calls.preview(st.voiceLang))
