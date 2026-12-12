@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -94,6 +95,11 @@ internal fun teamTitle(ui: UiState, team: Team, label: String): String =
     listOf(Side.LEFT, Side.RIGHT).map { ui.record.lineup.name(team, it) }.filter { it.isNotBlank() }.joinToString(" · ").uppercase()
         .ifBlank { teamWord(ui, team, label) }
 
+/** The Court theme's title: the players on court, else the team name as typed ("TEAM A"). */
+internal fun courtTitle(ui: UiState, team: Team, label: String): String =
+    listOf(Side.LEFT, Side.RIGHT).map { ui.record.lineup.name(team, it) }.filter { it.isNotBlank() }.joinToString(" · ").uppercase()
+        .ifBlank { label.uppercase() }
+
 /** Default teams are Blue and Red, as the short calls say them; typed team names are shown as typed. */
 internal fun teamWord(ui: UiState, team: Team, label: String): String =
     if (ui.record.names.isDefault) (if (team == Team.US) tr("BLUE", "AZULES") else tr("RED", "ROJOS")) else label.uppercase()
@@ -128,6 +134,7 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     val profile = remember { ProfileStore(act) }
     var dock by remember { mutableStateOf(false) }
     var askQuit by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
 
     if (act.dimmed) {
         // Battery saver while courtside: near-black screen, tap anywhere to wake.
@@ -149,16 +156,25 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
     val motion = V3Motion.enabled && remember {
         runCatching { android.provider.Settings.Global.getFloat(act.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }.getOrDefault(1f) != 0f
     }
+    // The Court theme is the first app's board: Team A in yellow, Team B in sky blue, so default names read "TEAM A / TEAM B".
+    val court = theme.id == app.padelumpire.ScoreTheme.COURT && ui.record.names.isDefault
+    val titleA = if (court) courtTitle(ui, Team.US, nameA) else teamTitle(ui, Team.US, nameA)
+    val titleB = if (court) courtTitle(ui, Team.THEM, nameB) else teamTitle(ui, Team.THEM, nameB)
+    val wordA = if (court) nameA.uppercase() else teamWord(ui, Team.US, nameA)
+    val wordB = if (court) nameB.uppercase() else teamWord(ui, Team.THEM, nameB)
+    val colorA = if (court) theme.blue.stripe else E.Blue
+    val colorB = if (court) theme.red.stripe else E.Red
     val board = BoardState(
-        nameA = teamTitle(ui, Team.US, nameA), nameB = teamTitle(ui, Team.THEM, nameB),
+        nameA = titleA, nameB = titleB,
         pointsA = s.pointLabel(Team.US), pointsB = s.pointLabel(Team.THEM),
         gamesA = s.gamesUs, gamesB = s.gamesThem, setsA = s.setsUs, setsB = s.setsThem, setNumber = s.setNumber,
         server = if (s.isOver) null else serve?.serverTeam,
         serverName = serve?.let { v ->
-            serverLabel(ui.record.lineup.name(v.serverTeam, v.serverSide).ifBlank { teamWord(ui, v.serverTeam, if (v.serverTeam == Team.US) nameA else nameB) })
+            serverLabel(ui.record.lineup.name(v.serverTeam, v.serverSide).ifBlank { if (v.serverTeam == Team.US) wordA else wordB })
         } ?: "",
         box = serve?.box,
-        badge = badge(s, teamWord(ui, Team.US, nameA), teamWord(ui, Team.THEM, nameB)),
+        badge = badge(s, wordA, wordB),
+        history = ScoreText.completedSets(s),
     )
 
     Box(Modifier.fillMaxSize()) {
@@ -166,8 +182,9 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
             val portrait = maxHeight > maxWidth
             // Taps: each whole half scores for its team; undo by the gesture chosen in Controls.
             var last by remember { mutableLongStateOf(Long.MIN_VALUE / 2) }
+            Column(Modifier.fillMaxSize().background(theme.bg)) {
             ReadableBoard(
-                theme, board, portrait, motion = motion,
+                theme, board, portrait, motion = motion, modifier = Modifier.weight(1f),
                 half = { team ->
                     (if (canTap) Modifier.tapToScore(undoBy, onUndo) {
                         val now = android.os.SystemClock.uptimeMillis()
@@ -192,8 +209,26 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
                             else -> tr("Stop listening", "Dejar de escuchar")
                         }) { if (broken) { act.stopListening(); act.startListening() } else toggleMic() },
                     )
+                    // Sideways the strip carries Undo and Edit score; upright they sit in the bar under the board.
+                    if (!portrait) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        BoardAction(theme, "↶ " + tr("UNDO", "ATRÁS"), true, "undo") { ctrl.undo() }
+                        // The 150 dp strip only fits a round pencil next to Undo; the Court strip is wider.
+                        if (court || theme.id == app.padelumpire.ScoreTheme.COURT) BoardAction(theme, tr("EDIT", "EDITAR"), false, "edit") { editing = true }
+                        else BoardAction(theme, "✎", false, "edit", Modifier.semantics { contentDescription = tr("Edit score", "Corregir marcador") }) { editing = true }
+                    }
                 }
             }
+            if (portrait) Row(
+                Modifier.fillMaxWidth().height(64.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BoardAction(theme, "↶  " + tr("UNDO", "DESHACER"), true, "undo", Modifier.weight(1f)) { ctrl.undo() }
+                // The middle stays free for the swipe-up handle.
+                Spacer(Modifier.width(110.dp))
+                BoardAction(theme, "✎  " + tr("EDIT", "EDITAR"), false, "edit", Modifier.weight(1f)) { editing = true }
+            }
+            }
+            if (ui.askServe && !editing) ServeFirstPrompt(titleA, titleB, portrait, colorA, colorB) { ctrl.chooseFirstServer(it) }
         }
 
         if (s.isOver) MatchOverCard(act, ui, nameA, nameB, go, Modifier.align(Alignment.Center))
@@ -238,6 +273,11 @@ fun VersusScoreScreen(act: MainActivity, go: (Screen) -> Unit) {
                 }
             }
         }
+
+        if (editing) EditScoreSheet(
+            ui.record, s, wordA, wordB, colorA, colorB,
+            save = { ctrl.setScore(it) }, close = { editing = false },
+        )
 
         if (askQuit) QuitConfirm(
             games = "${s.gamesUs}-${s.gamesThem}", set = s.setNumber,
@@ -299,6 +339,17 @@ private fun MatchOverCard(act: MainActivity, ui: UiState, nameA: String, nameB: 
             DockButton(tr("NEW MATCH", "NUEVO PARTIDO")) { go(Screen.NewMatch) }
         }
     }
+}
+
+/** Undo and Edit score on the board: always there, in the board's own colours, big enough to hit courtside. */
+@Composable
+fun BoardAction(theme: BoardTheme, label: String, strong: Boolean, tag: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Box(
+        modifier.height(46.dp).clip(CircleShape).background(if (strong) theme.serveBg else theme.bg)
+            .border(2.dp, if (strong) theme.serveBg else theme.muted.copy(alpha = .6f), CircleShape)
+            .clickable(onClick = onClick).then(if (label.length <= 2) Modifier.width(46.dp) else Modifier.padding(horizontal = 12.dp)).testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { IText(label, if (label.length <= 2) 20.sp else 16.sp, color = if (strong) theme.serveInk else theme.cInk, weight = androidx.compose.ui.text.font.FontWeight.Black) }
 }
 
 @Composable

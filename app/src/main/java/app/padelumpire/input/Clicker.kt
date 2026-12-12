@@ -45,6 +45,8 @@ class Clicker(
     private val _status = MutableStateFlow(ClickerStatus())
     val status: StateFlow<ClickerStatus> = _status
     private var tone: ToneGenerator? = null
+    /** The last pattern answered "Who serves first?" rather than scoring. */
+    private var servePick = false
 
     /** Tests set this to treat every key as coming from a remote. */
     var treatAllAsExternal = false
@@ -52,7 +54,7 @@ class Clicker(
     private val tick = object : Runnable {
         override fun run() {
             val a = decoder.poll(now())
-            if (a != null) act(a)
+            if (a != null) act(a, decoder.replaced)
             else if (decoder.pending > 0) main.postDelayed(this, 60)
         }
     }
@@ -83,9 +85,21 @@ class Clicker(
         return true
     }
 
-    private fun act(a: ClickAction) {
+    private fun act(a: ClickAction, replaced: ClickAction? = null) {
         main.removeCallbacks(tick)
         val c = controller()
+        // A late press joined the presses before it: take back the point they gave, quietly, then do the whole pattern.
+        val late = replaced == ClickAction.POINT_A || replaced == ClickAction.POINT_B
+        if (late && !servePick && c.record.rallies.isNotEmpty()) c.undo(quiet = true)
+        // Before the first point the clicker answers "Who serves first?": 1 press Team A, 2 presses Team B.
+        val point = a == ClickAction.POINT_A || a == ClickAction.POINT_B
+        if (point && (c.ui.value.askServe || (late && servePick))) {
+            servePick = true
+            c.chooseFirstServer(if (a == ClickAction.POINT_A) Team.US else Team.THEM)
+            _status.value = _status.value.copy(pending = 0, lastAction = a, at = System.currentTimeMillis())
+            return
+        }
+        servePick = false
         when (a) {
             ClickAction.POINT_A -> c.tap(Team.US)
             ClickAction.POINT_B -> c.tap(Team.THEM)

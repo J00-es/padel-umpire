@@ -127,11 +127,21 @@ data class BoardTheme(
             Color.White, Color.Black, Color.White, Color(0xFF0C0C0C), Color.White, Color(0xFF2A2A2A),
         )
 
+        /** Court: the first app's scoreboard colours (court green, ball yellow, sky blue). */
+        val COURT = BoardTheme(
+            ScoreTheme.COURT, Color(0xFF0B3D2E),
+            BoardTeam(Color(0xFF0B3D2E), Color(0xFFE4F44A), Color(0xFFE4F44A)),
+            BoardTeam(Color(0xFF0B3D2E), Color(0xFF8FD8FF), Color(0xFF8FD8FF)),
+            null, Color(0xFFC3D3CA), Color(0xFF0B3D2E), Color.White, Color(0xFFC3D3CA),
+            Color(0xFFE4F44A), Color(0xFF0B3D2E), Color(0xFFE4F44A), Color(0xFF0B3D2E), Color(0xFFE4F44A), Color(0xFF2C5C4B),
+        )
+
         fun of(t: ScoreTheme) = when (t) {
             ScoreTheme.MIDNIGHT -> MIDNIGHT
             ScoreTheme.SUNLIGHT -> SUNLIGHT
             ScoreTheme.CLASH -> CLASH
             ScoreTheme.ARCADE -> ARCADE
+            ScoreTheme.COURT -> COURT
         }
     }
 }
@@ -155,11 +165,13 @@ data class BoardState(
     val box: Side?,
     /** DEUCE, TIEBREAK… or empty. */
     val badge: String = "",
+    /** Finished sets, e.g. "6–2 4–6" (the Court theme shows them). */
+    val history: String = "",
 ) {
     companion object {
         /** The picker's sample match. */
         fun sample(server: Team, box: Side) = BoardState(
-            "LILY · KIM", "DANI · ANA", "30", "15", 4, 3, 1, 0, 2, server, if (server == Team.US) "KIM" else "ANA", box,
+            "LILY · KIM", "DANI · ANA", "30", "15", 4, 3, 1, 0, 2, server, if (server == Team.US) "KIM" else "ANA", box, history = "6–2",
         )
     }
 }
@@ -186,6 +198,7 @@ fun ReadableBoard(
         val p by rememberInfiniteTransition(label = "serve").animateFloat(1f, .75f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "servePulse")
         p
     } else 1f
+    if (theme.id == ScoreTheme.COURT) { CourtBoard(theme, st, portrait, modifier, half, extra); return }
     Box(modifier.fillMaxSize().background(theme.bg)) {
         if (portrait) {
             Column(Modifier.fillMaxSize()) {
@@ -283,7 +296,7 @@ fun Ball(modifier: Modifier) = Canvas(modifier) {
 
 /** "FROM / RIGHT" and the two service boxes with the active one filled. */
 @Composable
-private fun FromBox(theme: BoardTheme, ink: Color, box: Side) {
+internal fun FromBox(theme: BoardTheme, ink: Color, box: Side) {
     val word = if (box == Side.RIGHT) tr("RIGHT", "DERECHA") else tr("LEFT", "IZQUIERDA")
     Row(
         Modifier.clearAndSetSemantics { contentDescription = tr("Serve from the ", "Saque desde la ") + word.lowercase() },
@@ -447,6 +460,7 @@ fun ScoreTheme.label() = when (this) {
     ScoreTheme.SUNLIGHT -> "SUNLIGHT"
     ScoreTheme.CLASH -> "CLASH"
     ScoreTheme.ARCADE -> "ARCADE"
+    ScoreTheme.COURT -> "COURT"
 }
 
 fun ScoreTheme.why() = when (this) {
@@ -461,6 +475,10 @@ fun ScoreTheme.why() = when (this) {
     ScoreTheme.CLASH -> tr(
         "Solid blue and orange halves with white numbers. Instantly tells you which side is which. Blue and orange also work for colour blindness.",
         "Mitades azul y naranja con números blancos. Se ve al instante qué lado es cuál. El azul y el naranja también sirven con daltonismo.",
+    )
+    ScoreTheme.COURT -> tr(
+        "The first app's scoreboard: court green, yellow and sky blue, with games, sets and past sets in the middle.",
+        "El marcador de la primera app: verde pista, amarillo y azul cielo, con juegos, sets y sets anteriores en el centro.",
     )
     ScoreTheme.ARCADE -> tr(
         "Classic stadium LED look: digits in team colour on black. Fun and still high contrast.",

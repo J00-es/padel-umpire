@@ -61,7 +61,30 @@ class ClickerCourtShareTest {
             }
             shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(150))
         }
-        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(800))
+        // A real pause before the next pattern: a press within about a second would join this one (a late press).
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
+    }
+
+    @Test fun aLatePressJoinsTheClicksBeforeIt() {
+        val app = rule.activity.app
+        rule.runOnUiThread { app.controller.resetMatch(); app.controller.tap(Team.US) }
+        app.clicker.treatAllAsExternal = true
+        val a = rule.activity
+        fun one() {
+            val t = SystemClock.uptimeMillis()
+            rule.runOnUiThread {
+                a.dispatchKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_VOLUME_UP, 0))
+                a.dispatchKeyEvent(KeyEvent(t, t + 60, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_VOLUME_UP, 0))
+            }
+        }
+        // Three presses meant as undo, but the third arrives late: "two" (point Team B) is decided first...
+        one(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(150))
+        one(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
+        assertEquals("15–15", ScoreText.points(app.controller.state))
+        // ...then the late third press joins them: Team B's point is taken back and the undo is done.
+        one(); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1500))
+        assertEquals("0–0", ScoreText.points(app.controller.state))
+        app.clicker.treatAllAsExternal = false
     }
 
     @Test fun clickerScoresUndoesAndLeavesPhoneKeysAlone() {

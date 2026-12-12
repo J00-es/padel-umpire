@@ -50,6 +50,36 @@ class ClickDecoderTest {
         assertNull(d.poll(2000))
     }
 
+    @Test fun quickPressesOfTheSameKeyAreNotMerged() {
+        val d = ClickDecoder()
+        // Three very quick taps: 90 ms apart, each held 40 ms.
+        var t = 0L
+        repeat(3) { press(d, t, VOL, hold = 40); t += 90 }
+        assertEquals(ClickAction.UNDO, d.poll(t + 700))
+    }
+
+    @Test fun aLatePressJoinsThePatternThatJustEnded() {
+        val d = ClickDecoder()
+        var t = press(d, 0, VOL) + 200
+        t = press(d, t, VOL)
+        // The third press arrives late: "two" has already been decided...
+        assertEquals(ClickAction.POINT_B, d.poll(t + 560))
+        assertNull(d.replaced)
+        // ...but it comes right after, so it joins: three presses, which take the place of "two".
+        val end = press(d, t + 700, VOL)
+        assertEquals(ClickAction.UNDO, d.poll(end + 600))
+        assertEquals(ClickAction.POINT_B, d.replaced)
+    }
+
+    @Test fun aPressLaterOnIsANewPattern() {
+        val d = ClickDecoder()
+        val t = press(d, 0, VOL)
+        assertEquals(ClickAction.POINT_A, d.poll(t + 600))
+        val end = press(d, t + 3000, VOL)
+        assertEquals(ClickAction.POINT_A, d.poll(end + 600))
+        assertNull(d.replaced)
+    }
+
     @Test fun swapTeams() {
         val d = ClickDecoder(swapTeams = true)
         assertEquals(ClickAction.POINT_B, d.poll(press(d, 0, VOL) + 600))

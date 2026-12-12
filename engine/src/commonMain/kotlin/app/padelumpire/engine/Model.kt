@@ -13,7 +13,9 @@ enum class Team {
 enum class DeuceRule { ADVANTAGE, GOLDEN_POINT }
 
 @Serializable
-enum class RallySource { VOICE, TAP }
+enum class RallySource { VOICE, TAP,
+    /** Filled in by "Edit score" to reach a score typed by hand. */
+    EDIT }
 
 /**
  * Rules for one match. Defaults: best of three sets, classic advantage,
