@@ -90,16 +90,16 @@ val Slant: Shape = GenericShape { size, _ ->
 private fun teamColor(t: Team) = if (t == Team.US) E.Blue else E.Red
 
 /** A team's title on the board: the players on court ("LILY · KIM"), else the team name. */
-private fun teamTitle(ui: UiState, team: Team, label: String): String =
+internal fun teamTitle(ui: UiState, team: Team, label: String): String =
     listOf(Side.LEFT, Side.RIGHT).map { ui.record.lineup.name(team, it) }.filter { it.isNotBlank() }.joinToString(" · ").uppercase()
         .ifBlank { teamWord(ui, team, label) }
 
 /** Default teams are Blue and Red, as the short calls say them; typed team names are shown as typed. */
-private fun teamWord(ui: UiState, team: Team, label: String): String =
+internal fun teamWord(ui: UiState, team: Team, label: String): String =
     if (ui.record.names.isDefault) (if (team == Team.US) tr("BLUE", "AZULES") else tr("RED", "ROJOS")) else label.uppercase()
 
 /** The badge in the strip: deuce, tiebreak, break point… or nothing in an ordinary rally. */
-private fun badge(s: MatchState, nameA: String, nameB: String): String = when {
+internal fun badge(s: MatchState, nameA: String, nameB: String): String = when {
     s.isOver -> tr("MATCH OVER", "FIN DEL PARTIDO")
     s.inMatchTiebreak -> tr("MATCH TIEBREAK", "SÚPER TIE-BREAK")
     s.inTiebreak -> tr("TIEBREAK", "TIE-BREAK")

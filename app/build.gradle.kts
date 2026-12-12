@@ -69,6 +69,7 @@ android {
                 if (it.name.contains("V3")) {
                     it.filter.includeTestsMatching("app.padelumpire.V3ScreensTest")
                     it.filter.includeTestsMatching("app.padelumpire.ThemeScreensTest")
+                    it.filter.includeTestsMatching("app.padelumpire.WatchLinkTest")
                 }
             }
         }
@@ -78,6 +79,9 @@ android {
 
 dependencies {
     implementation(project(":engine"))
+    implementation(project(":watchshared"))
+    // PadelPop only: the link to the PadelPop watch app (Wear OS data layer).
+    "v3Implementation"("com.google.android.gms:play-services-wearable:19.0.0")
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
