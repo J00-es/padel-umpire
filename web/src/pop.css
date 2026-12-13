@@ -97,8 +97,6 @@
 .team-card { border-radius: 18px; background: #0B0A16CC; border: 3px solid var(--c); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
 .team-card .hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .team-card .tn { font-size: 22px; color: var(--c); text-shadow: 0 0 12px var(--c); }
-.serves-first { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 6px; background: var(--c); font-size: 12px; }
-.serves-first i { width: 8px; height: 8px; border-radius: 50%; background: #D7FF3D; }
 .player-row { display: flex; align-items: center; gap: 10px; }
 .player-row .f { flex: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .player-row label { font-size: 11px; color: #B9B2DA; }
@@ -200,13 +198,13 @@
 .intro .logo-box { position: absolute; width: 678px; height: 127px; }
 .intro .logo-box img { position: absolute; }
 .intro .ring { position: absolute; left: 53px; top: -6px; width: 80px; height: 80px; border-radius: 50%; border: 5px solid #E6FF1A; box-sizing: border-box; opacity: 0; }
-.intro .bx { position: absolute; left: 71px; top: 12px; width: 44px; height: 44px; opacity: 0; }
-.intro .by, .intro .bs { width: 44px; height: 44px; display: block; }
+.intro .bx { position: absolute; left: 76px; top: 15px; width: 38px; height: 38px; opacity: 0; }
+.intro .by, .intro .bs { width: 38px; height: 38px; display: block; }
 .tap-row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
 .tap-row span { padding: 10px 28px; border-radius: 999px; background: #0B0A16B3; font-size: 17px; letter-spacing: 3px; color: #fff; }
 .intro .flash, .vs .flash { position: absolute; inset: 0; background: #fff; pointer-events: none; opacity: 0; }
 .intro .studio { position: absolute; inset: 0; background: #000; animation: studioOut .45s ease-in 4.05s both; }
-.intro .tile { opacity: 0; animation: tileIn .45s cubic-bezier(.3, 1.4, .5, 1) 4.65s both, bump .35s ease-out 6.25s; }
+.intro .ptile { opacity: 0; animation: tileIn .45s cubic-bezier(.3, 1.4, .5, 1) 4.65s both, bump .35s ease-out 6.25s; }
 .intro .slam { opacity: 0; animation: slam .5s cubic-bezier(.2, 1.4, .4, 1) 4.5s both; }
 .intro .bx { animation: shown 0s linear 4.95s forwards, bx 1.3s cubic-bezier(.25, .55, .4, 1) 4.95s both; }
 .intro .by { animation: by 1.3s linear 4.95s both; }
@@ -214,7 +212,7 @@
 .intro .ring { animation: ring .6s ease-out 6.25s both; }
 .intro .flash { animation: flash .6s ease-out 4.55s both; }
 .intro .tap { opacity: 0; animation: rise .4s ease-out 6.9s both, pulse 1.6s ease-in-out 7.3s infinite; }
-.intro.still .tile, .intro.still .slam, .intro.still .bx, .intro.still .by, .intro.still .bs { animation: none; opacity: 1; transform: none; }
+.intro.still .ptile, .intro.still .slam, .intro.still .bx, .intro.still .by, .intro.still .bs { animation: none; opacity: 1; transform: none; }
 .intro.still .ring, .intro.still .flash { display: none; }
 .intro.still .tap { opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
 
@@ -319,7 +317,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pop-bg i { animation: none; }
-  .intro .tile, .intro .slam, .intro .bx, .intro .by, .intro .bs { animation: none; opacity: 1; transform: none; }
+  .intro .ptile, .intro .slam, .intro .bx, .intro .by, .intro .bs { animation: none; opacity: 1; transform: none; }
   .intro .ring, .intro .flash, .intro .studio { display: none; }
   .intro .tap { opacity: 1; animation: none; }
   .vs .wide { display: none; }
@@ -433,16 +431,20 @@
 .install-btn { align-self: center; display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 18px; border-radius: 21px; border: 2px solid #E6FF1A; color: #E6FF1A; background: #0B0A16B3; font-size: 14px; letter-spacing: .5px; }
 .install-btn:active { transform: scale(.97); }
 
-/* ---------- Add players: the match options are plainly choices ---------- */
-.opts { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; }
-.opts.tall { flex-direction: column; gap: 8px; }
-.opt-group { display: flex; flex-direction: column; gap: 5px; }
-.og-row { display: flex; gap: 6px; flex-wrap: wrap; }
-.og-t { font-size: 11px; letter-spacing: 2px; color: #B9B2DA; }
-.opt { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 13px 0 10px; border-radius: 18px; border: 2px solid #3A2F66; background: #0B0A16B3; color: #E9E3FF; font-size: 13px; white-space: nowrap; }
-.opt .radio { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #8E8AA8; flex: none; box-sizing: border-box; }
-.opt.on { --oc: #E6FF1A; border-color: var(--oc); background: color-mix(in srgb, var(--oc) 16%, #0B0A16); color: #fff; }
-.opt.on .radio { border-color: var(--oc); background: radial-gradient(circle, var(--oc) 0 45%, transparent 50%); }
+/* ---------- Add players: match rules as ‹ value › rows, like a game's settings menu ---------- */
+.rules-box { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.rules-t { font-size: 20px; letter-spacing: .5px; color: #E9E3FF; font-weight: 400; margin-bottom: 2px; }
+.stepper { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 8px 6px 18px; background: #000; }
+.st-l { flex: 1; min-width: 0; font-size: 21px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-b { flex: none; width: 46px; height: 46px; display: grid; place-items: center; background: #fff; border: 0; padding: 0; cursor: pointer; }
+.st-b svg { width: 26px; height: 26px; fill: none; stroke: #000; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.st-b:active { transform: scale(.94); background: #E6E1FF; }
+.st-v { flex: none; width: 150px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.st-v .it { font-size: 17px; color: #fff; font-weight: 400; white-space: nowrap; }
+.st-dots { display: flex; gap: 4px; width: 100%; justify-content: center; }
+.st-dots i { flex: 1; max-width: 44px; height: 3px; background: #5C5966; }
+.st-dots i.on { background: #9B5CFF; }
+@media (max-width: 460px) { .stepper { gap: 8px; padding-left: 14px; } .st-l { font-size: 16px; } .st-v { width: 112px; } .st-v .it { font-size: 14px; } .st-b { width: 42px; height: 42px; } }
 
 /* ---------- Announcer: Silent umpire stands out as the last choice ---------- */
 .voice.silent { border-style: dashed; border-color: #E6FF1A88; background: linear-gradient(135deg, #2A2450CC, #0B0A16E0); }
@@ -453,4 +455,3 @@
 .slant > span { white-space: nowrap; }
 .center-col.tall .slant.quit small { font-size: 11px; text-align: right; }
 .voice.silent { grid-column: 1 / -1; min-height: 0; }
-.opts:not(.tall) .opt { height: 34px; font-size: 12px; }

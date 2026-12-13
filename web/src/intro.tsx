@@ -130,7 +130,7 @@ function IntroRun(p: { done: () => void }) {
       <Bg still />
       <Frame w={fw} h={fh}>
         <div role="img" aria-label="PadelPop" class="logo-box" style={tall ? { left: (fw - 678) / 2, top: (fh - 127) / 2 - 60 } : { left: 83, top: 120 }}>
-          <img class="tile" src={img('padelpop-icon-noball.png')} alt="" style={{ left: 0, top: 0, width: 128, height: 127 }} />
+          <img class="ptile" src={img('padelpop-icon-noball.png')} alt="" style={{ left: 0, top: 0, width: 128, height: 127 }} />
           <img class="slam" src={img('padelpop-wordmark.png')} alt="" style={{ left: 134, top: 15, width: 544, height: 91 }} />
           <span class="ring" aria-hidden="true" />
           <div class="bx" aria-hidden="true"><div class="by"><img class="bs" src={img('padelpop-ball.png')} alt="" /></div></div>

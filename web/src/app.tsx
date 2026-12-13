@@ -3,7 +3,7 @@ import type { ComponentChildren } from 'preact'
 import { WebMatch, WebHistory } from '@engine'
 import { announcer, myClipKey, voiceFolder, type Seg } from './audio'
 import { files } from './idb'
-import { music, type Cue } from './music'
+import { music } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
 import * as google from './google'
@@ -21,7 +21,7 @@ type Team = 'US' | 'THEM'
 
 const history = WebHistory.getInstance()
 const listener = new Listener()
-const THEMES: Theme[] = ['midnight', 'sunlight', 'clash', 'arcade', 'court']
+const THEMES: Theme[] = ['court', 'midnight', 'sunlight', 'clash', 'arcade']
 
 // ---------- Small helpers ----------
 
@@ -43,7 +43,11 @@ function useLocal<T>(k: string, d: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => local.get(k, d))
   return [v, (n: T) => { local.set(k, n); setV(n) }]
 }
-const themeOf = (): Theme => (localStorage.getItem('pp.theme') as Theme) || 'midnight'
+/** Court (the first app's green board) is the default theme; everyone moves to it once, then their own pick stays. */
+const themeOf = (): Theme => {
+  if (!localStorage.getItem('pp.themeCourt')) { localStorage.setItem('pp.themeCourt', '1'); localStorage.setItem('pp.theme', 'court') }
+  return (localStorage.getItem('pp.theme') as Theme) || 'court'
+}
 
 type Profile = { name: string; skin: number; hair: number; kit: number; style: number; level: string }
 const profileOf = (): Profile => local.get('profile', { name: '', skin: 1, hair: 1, kit: 0, style: 1, level: '' })
@@ -169,12 +173,10 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     return () => { document.removeEventListener('visibilitychange', get); lock?.release?.() }
   }, [screen])
 
-  // Music only on the VS screen (never while the microphone listens), with a sound for each move of the animation.
+  // The VS screen has a sound for each move of the animation, and no music.
   useEffect(() => {
-    const cue: Cue = screen === 'vs' && mic === 'off' ? 'vs' : null
-    music.cue(cue)
     if (screen === 'vs') { sfx.vs(); return () => sfx.stopVs() }
-  }, [screen, mic])
+  }, [screen])
   useEffect(() => buttonClicks(), [])
   // The phone voice is gone: anyone who had it gets George.
   useEffect(() => { if (settings.voice === 'system') act.settings({ voice: 'george' }) }, [])
@@ -369,7 +371,6 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     return out.filter(n => !names.includes(n)).slice(0, 4)
   }, [names])
   const setName = (i: number, n: string) => { const a = names.slice(); a[i] = n.toUpperCase().slice(0, 16); setNames(a) }
-  const first: Team = s.firstServer ?? 'US'
   const look = (n: string, i: number, kit: string) => me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : lookForName(n || (i < 2 ? `US${i + 1}` : `THEM${i - 1}`), kit)
   const team = (t: Team) => {
     const color = t === 'US' ? C.blue : C.red
@@ -379,7 +380,6 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       <div class="team-card" style={{ '--c': color } as any}>
         <div class="hd">
           <span class="tn it">{t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
-          {first === t && <span class="serves-first it"><i />{tr(s, 'SERVES FIRST', 'SACA PRIMERO')}</span>}
         </div>
         {[0, 1].map(k => (
           <div class="player-row">
@@ -405,31 +405,31 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   }
   const sets = s.setsToWin ?? 2
   const golden = s.deuceRule === 'GOLDEN_POINT'
-  const opt = (label: string, on: boolean, pick: () => void, color?: string) => (
-    <button class={`opt it ${on ? 'on' : ''}`} role="radio" aria-checked={on} onClick={pick} style={on && color ? { '--oc': color } as any : undefined}>
-      <i class="radio" aria-hidden="true" />{label}
-    </button>
-  )
-  const formats = (
-    <div class={`opts ${v.portrait ? 'tall' : ''}`}>
-      <div class="opt-group" role="radiogroup" aria-label={tr(s, 'Match length', 'Duración')}>
-        <span class="og-t it">{tr(s, 'MATCH', 'PARTIDO')}</span>
-        <div class="og-row">{[1, 2, 3].map(n => opt(setsLabel(s, n), sets === n, () => act.settings({ setsToWin: n })))}</div>
+  /** One setting as a row: its name, then ‹ value › with a dash for each choice and the picked one lit. */
+  const stepper = (label: string, choices: string[], at: number, pick: (i: number) => void) => {
+    const go = (d: number) => pick((at + d + choices.length) % choices.length)
+    return (
+      <div class="stepper" role="group" aria-label={label}>
+        <span class="st-l it">{label}</span>
+        <button class="st-b" aria-label={`${label}: ${tr(s, 'previous', 'anterior')}`} onClick={() => go(-1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
+        </button>
+        <span class="st-v" aria-live="polite">
+          <span class="it">{choices[at]}</span>
+          <span class="st-dots" aria-hidden="true">{choices.map((_, k) => <i class={k === at ? 'on' : ''} />)}</span>
+        </span>
+        <button class="st-b" aria-label={`${label}: ${tr(s, 'next', 'siguiente')}`} onClick={() => go(1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+        </button>
       </div>
-      <div class="opt-group" role="radiogroup" aria-label={tr(s, 'At deuce', 'En iguales')}>
-        <span class="og-t it">{tr(s, 'AT 40–40', 'EN 40–40')}</span>
-        <div class="og-row">
-          {opt(ruleLabel(s, 'ADVANTAGE'), !golden, () => act.settings({ deuceRule: 'ADVANTAGE' }))}
-          {opt(ruleLabel(s, 'GOLDEN_POINT'), golden, () => act.settings({ deuceRule: 'GOLDEN_POINT' }))}
-        </div>
-      </div>
-      <div class="opt-group" role="radiogroup" aria-label={tr(s, 'Serves first', 'Saca primero')}>
-        <span class="og-t it">{tr(s, 'SERVES FIRST', 'SACA PRIMERO')}</span>
-        <div class="og-row">
-          {opt(tr(s, 'BLUE', 'AZULES'), first === 'US', () => act.settings({ firstServer: 'US' }), C.blue)}
-          {opt(tr(s, 'RED', 'ROJOS'), first === 'THEM', () => act.settings({ firstServer: 'THEM' }), C.red)}
-        </div>
-      </div>
+    )
+  }
+  const rules = (
+    <div class="rules-box">
+      <span class="rules-t it">{tr(s, 'MATCH RULES', 'REGLAS DEL PARTIDO')}</span>
+      {stepper(tr(s, 'MATCH', 'PARTIDO'), [1, 2, 3].map(n => setsLabel(s, n)), sets - 1, k => act.settings({ setsToWin: k + 1 }))}
+      {stepper(tr(s, 'AT 40–40', 'EN 40–40'), [ruleLabel(s, 'ADVANTAGE'), ruleLabel(s, 'GOLDEN_POINT')], golden ? 1 : 0,
+        k => act.settings({ deuceRule: k ? 'GOLDEN_POINT' : 'ADVANTAGE' }))}
     </div>
   )
   return (
@@ -437,8 +437,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'ADD PLAYERS', 'JUGADORES')} back={p.back} glow />
-        {formats}
         <div class={`teams ${v.portrait ? 'tall' : ''}`}>{team('US')}{team('THEM')}</div>
+        {rules}
         <div class="add-foot">
           {recent.length > 0 && <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'RECENT', 'RECIENTES')}</span>}
           {recent.map(n => (
@@ -470,12 +470,10 @@ function Vs(p: { s: S; play: () => void }) {
     return a.length ? a.join(' · ').toUpperCase() : t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')
   }
   const blue = duo('US'), red = duo('THEM')
-  const first: Team = s.firstServer ?? 'US'
-  const firstName = ((first === 'US' ? blue.lead : red.lead) || (first === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS'))).toUpperCase()
   const format = setsLabel(s, s.setsToWin ?? 2), rule = ruleLabel(s, s.deuceRule)
   return (
     <Versus blue={blue} red={red} nameL={names('US')} nameR={names('THEM')} format={format} rule={rule}
-      serves={`${rule} · ${firstName} ${tr(s, 'SERVES', 'SACA')}`} friendly={tr(s, 'FRIENDLY MATCH', 'PARTIDO AMISTOSO')}
+      serves={rule} friendly={tr(s, 'FRIENDLY MATCH', 'PARTIDO AMISTOSO')}
       formatWord={tr(s, 'MATCH FORMAT', 'FORMATO')} tapLabel={tr(s, 'TAP TO PLAY', 'TOCA PARA JUGAR')} play={() => { announcer.unlock(); p.play() }} />
   )
 }
@@ -504,6 +502,8 @@ function Roll(p: { value: string | number }) {
 type BoardProps = {
   s: S; v: View; portrait: boolean; embed?: boolean; tools?: ComponentChildren; overlay?: ComponentChildren; actions?: ComponentChildren; court?: boolean
   handlers?: Record<string, (e: any) => void>
+  /** Tapping the serve ball gives the serve to the other team. */
+  switchServer?: () => void
 }
 
 function badgeOf(s: S, v: View, court?: boolean) {
@@ -533,7 +533,7 @@ function Board(p: BoardProps) {
         <span class="name">{namesOf(s, v, t)}</span>
         <span class="pts"><Roll value={pts} /></span>
         <span class="foot">
-          {serving && <span class="pill"><Ball />{(v.serverName ? String(v.serverName).toUpperCase().slice(0, 8) : team(t))} {tr(s, 'SERVES', 'SACA')}</span>}
+          {serving && <span class="pill" role="button" data-test="serve" onPointerDown={stop} onPointerUp={stop} onWheel={stop} onClick={() => p.switchServer?.()}><Ball />{(v.serverName ? String(v.serverName).toUpperCase().slice(0, 8) : team(t))} {tr(s, 'SERVES', 'SACA')}</span>}
           {serving && box && <span class="from"><small>{tr(s, 'FROM', 'DESDE')}</small><b>{box === 'RIGHT' ? tr(s, 'RIGHT', 'DERECHA') : tr(s, 'LEFT', 'IZQUIERDA')}</b><Court side={box} /></span>}
         </span>
       </div>
@@ -573,9 +573,11 @@ function CourtBoard(p: BoardProps) {
     return (
       <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
-        <span class="cname">{serving && <i class="cdot" />}<span>{namesOf(s, v, t, true)}{serving ? ` · ${tr(s, 'SERVING', 'SACA')}` : ''}</span></span>
+        <span class="cname"><span>{defaultName(s, t, true)}</span></span>
         <span class="cpts"><Roll value={pts} /></span>
-        {serving && v.box && <span class="cserve" aria-label={v.box === 'RIGHT' ? 'from the right' : 'from the left'}><Ball /><b>{v.box === 'RIGHT' ? tr(s, 'R', 'D') : tr(s, 'L', 'I')}</b></span>}
+        {serving && v.box && <button class="cserve" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
+          onClick={() => p.switchServer?.()} aria-label={`${tr(s, 'Serving from the', 'Saca desde la')} ${v.box === 'RIGHT' ? tr(s, 'right', 'derecha') : tr(s, 'left', 'izquierda')}. ${tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}`}>
+          <Ball /><b>{v.box === 'RIGHT' ? tr(s, 'R', 'D') : tr(s, 'L', 'I')}</b></button>}
       </div>
     )
   }
@@ -772,7 +774,8 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   )
   return (
     <>
-      <Board s={s} v={v} portrait={vp.portrait} court={court} tools={tools} actions={actions} overlay={overlay} handlers={handlers} />
+      <Board s={s} v={v} portrait={vp.portrait} court={court} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
+        switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }} />
       {v.askServe && !editing && <ServeFirst es={s.language === 'ES'} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
       {editing && <EditScore es={s.language === 'ES'} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
@@ -1018,11 +1021,11 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
   const vp = useViewport()
   const [tryV, setTryV] = useState<View>(SAMPLE_VIEW)
   const about: Record<Theme, string> = {
-    midnight: tr(s, 'White on black, the serving team boxed in volt yellow. The most readable from far away, indoors or under lights. Recommended default.', 'Blanco sobre negro, el equipo que saca enmarcado en amarillo. El más legible de lejos, en interior o con focos. Recomendado.'),
+    midnight: tr(s, 'White on black, the serving team boxed in volt yellow. The most readable from far away, indoors or under lights.', 'Blanco sobre negro, el equipo que saca enmarcado en amarillo. El más legible de lejos, en interior o con focos.'),
     sunlight: tr(s, 'Black on white. Dark screens wash out in direct sun, so this is the one for outdoor courts at midday.', 'Negro sobre blanco. Las pantallas oscuras no se ven al sol, así que este es para pistas exteriores a mediodía.'),
     clash: tr(s, 'Solid blue and orange halves, so you know whose side is whose at a glance.', 'Mitades azul y naranja sólidas, para saber de un vistazo de quién es cada lado.'),
     arcade: tr(s, 'Neon digits on black: cyan for Blue, amber for Red. For fun nights.', 'Cifras neón sobre negro: cian para azules, ámbar para rojos. Para noches divertidas.'),
-    court: tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro.'),
+    court: tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle. The default.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro. El predeterminado.'),
   }
   const t = p.theme
   return (

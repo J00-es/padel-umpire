@@ -291,10 +291,12 @@ details > * + * { margin-top: 8px; }
   font-weight: 700; white-space: nowrap; line-height: 1;
 }
 .cname > span { overflow: hidden; text-overflow: ellipsis; }
-.cdot { flex: none; width: .9em; height: .9em; border-radius: 50%; background: currentColor; }
 .cpts { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; line-height: 1; letter-spacing: -.02em; }
 .cpts .roll { line-height: 1; }
-.cserve { position: absolute; display: flex; align-items: center; gap: .25em; font-weight: 900; line-height: 1; }
+.cserve { position: absolute; display: flex; align-items: center; gap: .25em; font: inherit; font-weight: 900; line-height: 1; color: inherit;
+  background: none; border: 0; padding: .25em .3em; margin: -.25em -.3em; border-radius: .4em; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cserve:active { background: rgba(255, 255, 255, .14); }
+.board .pill[role=button] { cursor: pointer; }
 .cserve .ball { width: 1.15em; height: 1.15em; fill: #E4F44A; stroke: #0B3D2E; stroke-width: 1.6; }
 .cmid { position: relative; min-width: 0; min-height: 0; color: var(--cm); }
 .cmid > * { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; white-space: nowrap; line-height: 1; transform: translateY(-50%); }
