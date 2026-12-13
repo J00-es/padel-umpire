@@ -75,7 +75,8 @@ function chiptune() {
   ;[[72, 0], [76, 0.12], [79, 0.24], [84, 0.36]].forEach(([n, d]) => { tone(N(n), T_PRES + d, 0.2, 'square', 0.04); tone(N(n - 12), T_PRES + d, 0.2, 'triangle', 0.06) })
   tone(N(88), T_PRES + 0.5, 0.6, 'square', 0.035); tone(N(76), T_PRES + 0.5, 0.6, 'triangle', 0.05)
   tone(N(84), T_BLINK, 0.06, 'square', 0.03); tone(N(84), T_BLINK + 0.25, 0.06, 'square', 0.03)
-  // The logo itself has an HD sound: a smash as the wordmark lands, the ball bouncing onto the P, then the crowd.
+  // The logo has its own sound: a smash as the wordmark lands, a bounce each time the ball hits the P, and once it
+  // has landed the crowd chants PadelPop! ¡Vamos!
   sfx.logo(T_POP)
 }
 const hush = () => { if (jingle) { jingle.disconnect(); jingle = null } }
@@ -84,6 +85,8 @@ const hush = () => { if (jingle) { jingle.disconnect(); jingle = null } }
  * PRESS START, like an old console. The tap turns the sound on and the studio card plays with its jingle. */
 export function Intro(p: { done: () => void }) {
   const [locked, setLocked] = useState(() => music.locked())
+  // Fetch the logo sound right away, so it is ready when the logo lands.
+  useEffect(() => { void sfx.loadLogo() }, [])
   if (!locked) return <IntroRun done={p.done} />
   const go = () => { music.unlock(); music.blip(); setLocked(false) }
   return (
@@ -117,7 +120,6 @@ function IntroRun(p: { done: () => void }) {
     return () => { alive = false; cancelAnimationFrame(raf) }
   }, [skipped])
   useEffect(() => () => hush(), [])
-  useEffect(() => { void sfx.loadLogo() }, [])
 
   const tap = () => {
     const t = (performance.now() - start.current) / 1000
