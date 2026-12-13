@@ -506,8 +506,9 @@
 @media (prefers-reduced-motion: reduce) { .cs-fig, .cs-breathe, .cs-f.on .cs-glow, .cs-f.on .cs-pos, .cs-beam1, .cs-beam2 { animation: none; } }
 .cs-roster { display: flex; flex-direction: column; gap: 8px; }
 .cs-rt { font-size: 15px; color: #E6FF1A; letter-spacing: 1px; text-align: center; }
-.cs-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 8px 4px; justify-items: center; }
-.cs-arena.tall .cs-grid { grid-template-columns: repeat(auto-fill, minmax(68px, 1fr)); }
+.cs-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; }
+.cs-arena.tall .cs-grid { gap: 6px 2px; }
+.cs-arena.tall .cs-tile { width: 74px; }
 .cs-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 4px 0; background: none; border: 0;
   color: #fff; -webkit-touch-callout: none; user-select: none; }
 .cs-tile > [role=img] { transition: transform .12s, box-shadow .12s; }

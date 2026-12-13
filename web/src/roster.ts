@@ -3,19 +3,35 @@
 // not part of the Google Drive backup.
 import { type Look, lookForName } from './kit'
 
-export type Player = { id: string; name: string; photo?: string; added: number }
+export type Sex = 'm' | 'f'
+export type Player = { id: string; name: string; photo?: string; added: number; sex?: Sex }
+
+/** The starting roster: placeholders, edited or deleted like any other player. Added once per browser. */
+const DEFAULTS: [string, Sex][] = [['KIM', 'm'], ['LILY', 'f'], ['PERE', 'm'], ['IRINA', 'f'], ['PAULA', 'f'], ['VICENTE', 'm']]
+const SEEDED = 'pp.rosterSeeded'
 
 const KEY = 'pp.roster'
 const listeners = new Set<() => void>()
 
 export const roster = {
   list(): Player[] {
-    try { return JSON.parse(localStorage.getItem(KEY) ?? '[]') } catch { return [] }
+    let all: Player[] = []
+    try { all = JSON.parse(localStorage.getItem(KEY) ?? '[]') } catch { /* start again */ }
+    if (!localStorage.getItem(SEEDED)) {
+      localStorage.setItem(SEEDED, '1')
+      const have = new Set(all.map(p => p.name))
+      all = [...DEFAULTS.filter(([n]) => !have.has(n)).map(([name, sex]) => ({ id: 'd-' + name.toLowerCase(), name, sex, added: 0 })), ...all]
+      try { localStorage.setItem(KEY, JSON.stringify(all)) } catch { /* full: show them anyway */ }
+    }
+    return all
   },
   /** Saves a player (new or edited). Throws if the phone has no room left. */
   save(p: Player) {
-    const all = roster.list().filter(x => x.id !== p.id && x.name !== p.name)
-    all.unshift(p)
+    // An edited player keeps their place; a new one goes at the end.
+    const list = roster.list()
+    const at = list.findIndex(x => x.id === p.id)
+    const all = list.filter(x => x.name !== p.name || x.id === p.id).map(x => x.id === p.id ? p : x)
+    if (at < 0) all.push(p)
     localStorage.setItem(KEY, JSON.stringify(all))
     listeners.forEach(f => f())
   },
@@ -34,9 +50,18 @@ export const newId = () => Date.now().toString(36) + Math.random().toString(36).
 
 /** The look for a player by name: their cartoon photo if the roster has one, else the drawn character for that name. */
 export function rosterLook(name: string, kit: string, fallback: string, base?: Look): Look {
-  const look = base ?? lookForName(name || fallback, kit)
   const p = roster.byName(name)
+  const look = base ?? withSex(lookForName(name || fallback, kit), p?.sex)
   return p?.photo ? { ...look, photo: p.photo } : look
+}
+
+/** The drawn character's hair for a man or a woman: short hair or a cap, or a bun, curls or long hair. */
+export function withSex(look: Look, sex?: Sex): Look {
+  if (!sex) return look
+  const map: Record<Look['style'], Look['style']> = sex === 'm'
+    ? { short: 'short', cap: 'cap', bun: 'short', curly: 'cap', long: 'short' }
+    : { short: 'long', cap: 'long', bun: 'bun', curly: 'curly', long: 'long' }
+  return { ...look, style: map[look.style] }
 }
 
 // ---------- Cartoon filter ----------

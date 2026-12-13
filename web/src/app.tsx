@@ -6,7 +6,7 @@ import { files } from './idb'
 import { music } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
-import { cartoonify, newId, roster, rosterLook, type Player } from './roster'
+import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
@@ -380,8 +380,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       if (!n || seen.has(n)) return
       seen.add(n); out.push({ name: n, player: player ?? roster.byName(n) })
     }
-    add(me.name)
     for (const pl of roster.list()) add(pl.name, pl)
+    add(me.name)
     for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
       const l = r.lineup ?? {}
       for (const n of [l.usLeft, l.usRight, l.themLeft, l.themRight]) add(n)
@@ -503,11 +503,11 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
           </div>
           <div class="cs-roster" style={{ marginTop: -overlap, paddingTop: v.portrait ? 6 : 10 }}>
             <div class="cs-grid" role="list">
+              {entries.map(tile)}
               <button class="cs-tile add" role="listitem" onClick={() => setSheet({})}>
                 <span class="cs-plus it" aria-hidden="true">+</span>
                 <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
               </button>
-              {entries.map(tile)}
             </div>
             <p class="cs-hint">{tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
           </div>
@@ -533,6 +533,7 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   const pl = p.entry?.player
   const [name, setName] = useState(p.entry?.name ?? '')
   const [photo, setPhoto] = useState<string | undefined>(pl?.photo)
+  const [sex, setSex] = useState<Sex | undefined>(pl?.sex)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
@@ -548,11 +549,11 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
     const n = name.trim().toUpperCase().slice(0, 16)
     if (!n) { setErr(tr(s, 'Give the player a name.', 'Ponle un nombre.')); return }
     try {
-      roster.save({ id: pl?.id ?? newId(), name: n, photo, added: pl?.added ?? Date.now() })
+      roster.save({ id: pl?.id ?? newId(), name: n, photo, sex, added: pl?.added ?? Date.now() })
       p.saved(n, p.entry?.name)
     } catch { setErr(tr(s, 'No room left on this phone for more photos. Remove a photo first.', 'No queda espacio en el móvil para más fotos. Quita una foto antes.')) }
   }
-  const look: Look = { ...lookForName(name || 'NEW', C.violet), photo }
+  const look: Look = { ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
   return (
     <div class="cs-sheet-bg" onClick={p.close}>
       <div class="cs-sheet" role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
@@ -564,6 +565,10 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
         </div>
         <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
           onInput={e => setName((e.target as HTMLInputElement).value.toUpperCase())} />
+        {!photo && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
+          <Chip label={tr(s, 'MAN', 'HOMBRE')} on={sex === 'm'} onClick={() => setSex(sex === 'm' ? undefined : 'm')} />
+          <Chip label={tr(s, 'WOMAN', 'MUJER')} on={sex === 'f'} onClick={() => setSex(sex === 'f' ? undefined : 'f')} />
+        </div>}
         <div class="cs-sh-row">
           <button class="cs-sh-b it" onClick={() => cam.current?.click()}>{tr(s, 'TAKE PHOTO', 'HACER FOTO')}</button>
           <button class="cs-sh-b it" onClick={() => gal.current?.click()}>{tr(s, 'FROM GALLERY', 'DE LA GALERÍA')}</button>

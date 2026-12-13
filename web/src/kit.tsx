@@ -12,7 +12,7 @@ export const C = {
 
 // ---------- Characters (AvatarFlat.dc.html) ----------
 
-export type Look = { skin: string; hair: string; shirt: string; style: 'short' | 'bun' | 'curly' | 'cap'; photo?: string }
+export type Look = { skin: string; hair: string; shirt: string; style: 'short' | 'bun' | 'curly' | 'cap' | 'long'; photo?: string }
 export const SKINS = ['#F8DCC6', '#F4C7A5', '#CF9670', '#8E5E40']
 export const HAIRS = ['#2F2445', '#5A3A2A', '#D98545', '#F2CF6A']
 export const KITS = [C.blue, C.red, '#9B5CFF', C.volt]
@@ -80,6 +80,7 @@ export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?:
               <g fill={hair}><circle cx="32" cy="40" r="9" /><circle cx="39" cy="28" r="10" /><circle cx="52" cy="24" r="11" /><circle cx="64" cy="30" r="10" /><circle cx="69" cy="42" r="8.5" /></g>
               <circle cx="45" cy="23" r="3.5" fill={hairLight} />
             </>}
+            {style === 'long' && <path d="M27.5 46 C26 30 37 22.5 50 22.5 C63 22.5 74 30 72.5 46 L75 67 C70 71.5 64 70 61.5 65 L38.5 65 C36 70 30 71.5 25 67 Z" fill={hair} />}
             {turn > 0.2 && <ellipse cx="30.5" cy="48" rx="4" ry="5.5" fill={skinDark} />}
             <circle cx="50" cy="46" r="21" fill={skinDark} />
             <circle cx="48.4" cy="45.4" r="19.6" fill={skin} />
