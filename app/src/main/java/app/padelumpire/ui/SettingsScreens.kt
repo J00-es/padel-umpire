@@ -177,14 +177,14 @@ fun SettingsScreen(act: MainActivity, go: (Screen) -> Unit) {
     @Composable fun LangPick(title: String, current: Lang?, pick: (Lang?) -> Unit) {
         Text(title, color = C.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
         Choice(tr("Same as the screen", "Igual que la pantalla"), current == null) { pick(null) }
-        Lang.entries.forEach { l -> Choice(l.label, current == l) { pick(l) } }
+        Lang.entries.filter { !it.webOnly }.forEach { l -> Choice(l.label, current == l) { pick(l) } }
     }
     Scroll {
         BackBar(tr("Settings", "Ajustes")) { go(Screen.Score) }
         Section(tr("Umpire volume", "Volumen del árbitro")) { VolumeControls(act) }
         Section(tr("Bluetooth clicker", "Mando Bluetooth")) { ClickerSettings(act) }
         Section("Language · Idioma") {
-            app.padelumpire.engine.Lang.entries.forEach { l ->
+            app.padelumpire.engine.Lang.entries.filter { !it.webOnly }.forEach { l ->
                 Choice(l.label, st.language == l) {
                     set.update { it.copy(language = l) }
                     act.app.controller.settingsChanged()

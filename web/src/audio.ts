@@ -5,15 +5,21 @@ export type Seg = { clip: string | null; text: string }
 
 import { files } from './idb'
 import { playbackSession } from './music'
+import type { Lg } from './i18n'
 
 const BASE = import.meta.env.BASE_URL
 
 /** Where one of the person's own recorded clips is kept. */
-export const myClipKey = (lang: 'EN' | 'ES', id: string) => `myvoice/${lang}/${id}`
+export const myClipKey = (lang: Lg, id: string) => `myvoice/${lang}/${id}`
 
 /** Which clip folder a voice uses in each language. */
-export function voiceFolder(voice: string, lang: 'EN' | 'ES'): string | null {
+export function voiceFolder(voice: string, lang: Lg): string | null {
   const es = lang === 'ES'
+  // Català and 한국어: each announcer speaks them in its own voice, from folders like george_ko.
+  if (lang === 'CA' || lang === 'KO') {
+    const base = voice === 'mine' ? 'george' : voice
+    return ['george', 'emma', 'arena'].includes(base) ? `${base}_${lang.toLowerCase()}` : null
+  }
   switch (voice) {
     case 'george': return es ? 'alex' : 'george'
     case 'emma': return es ? 'dora' : 'emma'
@@ -65,7 +71,7 @@ class Announcer {
   /** Forget a cached own clip after it is re-recorded or deleted. */
   forget(key: string) { this.buffers.delete(key) }
 
-  private loadMine(lang: 'EN' | 'ES', folder: string, id: string): Promise<AudioBuffer | null> {
+  private loadMine(lang: Lg, folder: string, id: string): Promise<AudioBuffer | null> {
     const key = myClipKey(lang, id)
     let p = this.buffers.get(key)
     if (!p) {
@@ -129,7 +135,7 @@ class Announcer {
     }
   }
 
-  async say(segs: Seg[], voice: string, lang: 'EN' | 'ES') {
+  async say(segs: Seg[], voice: string, lang: Lg) {
     this.stop()
     const gen = this.generation
     if (!segs.length) return
