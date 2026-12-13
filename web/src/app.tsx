@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { WebMatch, WebHistory } from '@engine'
 import { announcer, myClipKey, voiceFolder, type Seg } from './audio'
+import { T, LANGS, langName, speechCode, type Lg } from './i18n'
 import { files } from './idb'
 import { music } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
 import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
-import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
+import { Avatar, type AvatarCue, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
 import { EditScore, ServeFirst, step, type Start } from './edit'
@@ -36,9 +37,13 @@ function useNow(ms: number) {
   useEffect(() => { const t = setInterval(() => set(x => x + 1), ms); return () => clearInterval(t) }, [ms])
 }
 
-const tr = (s: S, en: string, es: string) => (s.language === 'ES' ? es : en)
-const voiceLang = (s: S): 'EN' | 'ES' => s.voiceLanguage ?? s.language ?? 'EN'
-const listenLang = (s: S): 'EN' | 'ES' => s.listenLanguage ?? s.language ?? 'EN'
+const tr = (s: S, en: string, es: string) => T(s.language, en, es)
+const voiceLang = (s: S): Lg => s.voiceLanguage ?? s.language ?? 'EN'
+const listenLang = (s: S): Lg => s.listenLanguage ?? s.language ?? 'EN'
+/** Català and 한국어 are recorded for short calls only. */
+const shortOnly = (l: Lg) => l === 'CA' || l === 'KO'
+/** The engine's language code ('en', 'es', 'ca', 'ko'). */
+const code = (l: Lg | null | undefined) => (l ?? 'EN').toLowerCase()
 
 /** Small things the web app keeps for itself (not part of the shared match settings). */
 const local = {
@@ -171,7 +176,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     document.addEventListener('pointerdown', tapAny)
     return () => document.removeEventListener('pointerdown', tapAny)
   }, [])
-  useEffect(() => { listener.setLang(listenLang(settings) === 'ES' ? 'es-ES' : 'en-GB') }, [settings.language, settings.listenLanguage])
+  useEffect(() => { listener.setLang(speechCode(listenLang(settings))) }, [settings.language, settings.listenLanguage])
   useEffect(() => { announcer.loudness = settings.umpireLoudness ?? 150 }, [settings.umpireLoudness])
 
   // Keep the screen awake while scoring.
@@ -337,7 +342,8 @@ function InstallButton(p: { s: S }) {
           <div class="dlg ok" role="dialog" aria-modal="true">
             <h2 class="it">{tr(s, `INSTALL ON ${device.toUpperCase()}`, `INSTALAR EN ${device.toUpperCase()}`)}</h2>
             {ios ? (
-              <p>{tr(s, `In Safari, tap Share (the square with the arrow up)${ipad ? ' at the top' : ' at the bottom'}, then “Add to Home Screen”, then Add. PadelPop opens full screen from your home screen and works offline.`,
+              <p>{tr(s, ipad ? 'In Safari, tap Share (the square with the arrow up) at the top, then “Add to Home Screen”, then Add. PadelPop opens full screen from your home screen and works offline.'
+                : 'In Safari, tap Share (the square with the arrow up) at the bottom, then “Add to Home Screen”, then Add. PadelPop opens full screen from your home screen and works offline.',
                 `En Safari, toca Compartir (el cuadrado con la flecha)${ipad ? ' arriba' : ' abajo'}, luego “Añadir a pantalla de inicio” y Añadir. PadelPop se abre a pantalla completa y funciona sin conexión.`)}</p>
             ) : (
               <p>{tr(s, 'Open the browser menu (⋮ at the top right) and tap “Install app” or “Add to Home screen”. PadelPop then opens full screen and works offline.',
@@ -379,7 +385,15 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
   const [ver, setVer] = useState(0)
   const [soundtrack, setSoundtrack] = useState(false)
-  const [emotes, setEmotes] = useState([0, 0, 0, 0])
+  const [poses, setPoses] = useState<({ cue: AvatarCue; revision: number } | null)[]>([null, null, null, null])
+  const lastPicked = useRef(-1)
+  const cuePlayer = (slot: number, cue?: AvatarCue) => {
+    setPoses(previous => previous.map((pose, index) => {
+      if (index !== slot) return pose
+      const next = cue ?? (pose?.cue === 'ready' ? 'salute' : pose?.cue === 'salute' ? 'celebrate' : 'ready')
+      return { cue: next, revision: (pose?.revision ?? 0) + 1 }
+    }))
+  }
   useEffect(() => roster.onChange(() => setVer(x => x + 1)), [])
   const me = profileOf()
   // Everyone you can pick: you, the roster, then everyone you have played with in PadelPop before.
@@ -408,40 +422,40 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     if (prev >= 0 && prev !== at) a[prev] = a[at]
     a[at] = name
     setNames(a)
-    setEmotes(previous => previous.map((count, i) => i === at ? count + 1 : count))
+    lastPicked.current = at
+    cuePlayer(at, 'ready')
     for (let k = 1; k <= 4; k++) { const j = (at + k) % 4; if (!a[j]) { setAt(j); return } }
   }
   const tapSlot = (i: number) => {
     if (i === at && names[i]) { const a = names.slice(); a[i] = ''; setNames(a) }
+    if (i !== at && names[i]) {
+      lastPicked.current = i
+      cuePlayer(i, 'ready')
+    }
     setAt(i)
   }
   // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
   const soundtrackWidth = soundtrack && v.w >= 760 ? Math.min(340, Math.max(220, v.w * 0.3)) + 12 : 0
   const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - soundtrackWidth - 32) * 0.23))
-  const emoteAt = names[at] ? at : names.findIndex(Boolean)
+  const emoteAt = names[at] ? at : names[lastPicked.current] ? lastPicked.current : names.findIndex(Boolean)
   const fsz = Math.round(v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
   const overlap = Math.round(fsz * 0.16)
   const fighter = (i: number) => {
     const [kit] = kitOf(i)
     const n = names[i], red = i >= 2
     const avatar = look(n, kit, `P${i}`)
-    const count = emotes[i]
-    const emote = count ? (['wave', 'hop', 'spin'] as const)[(count - 1) % 3] : undefined
+    const pose = poses[i]
     return (
       <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'}`} style={{ '--c': kit, left: `${[0, 23, 54, 77][i]}%`, '--ov': `${overlap}px` } as any}
         data-sfx="move" onClick={() => tapSlot(i)} aria-pressed={at === i}
         aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
         <span class="cs-glow" aria-hidden="true" />
         <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
-          <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
-            <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
-              {n
-                ? <div class={avatar.photo ? `cs-photo-emote ${emote ?? ''}` : 'cs-player'} key={count}>
-                    <Avatar look={avatar} size={avatar.photo ? Math.round(fsz * .74) : fsz} full={!avatar.photo} emote={emote}
-                      bg={null} turn={avatar.photo ? 0 : .35} label={n} />
-                  </div>
-                : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
-            </div>
+          <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
+            {n
+              ? <Avatar key={pose?.revision} look={avatar} size={avatar.photo ? Math.round(fsz * .74) : fsz}
+                  motion={{ cue: pose?.cue }} bg={null} turn={1} label={n} />
+              : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
           </div>
         </div>
         <span class="cs-cap">
@@ -514,7 +528,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       <div class="pop-scroll">
         <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow>
           <button class="soundtrack-btn it" type="button" data-sfx="select" disabled={emoteAt < 0}
-            onClick={() => setEmotes(previous => previous.map((count, i) => i === emoteAt ? count + 1 : count))}>
+            onClick={() => cuePlayer(emoteAt)}>
             {tr(s, 'EMOTE', 'ANIMAR')}
           </button>
           {inApp
@@ -728,7 +742,7 @@ function Board(p: BoardProps) {
         <span class="set">{tr(s, 'SET', 'SET')} {v.setNumber}</span>
         <span class="label">{tr(s, 'GAMES', 'JUEGOS')}</span>
         <span class="games"><b class="ua" data-num="games-US"><Roll value={v.gamesUs} /></b><b class="ub" data-num="games-THEM"><Roll value={v.gamesThem} /></b></span>
-        <span class="label">SETS</span>
+        <span class="label">{tr(s, 'SETS', 'SETS')}</span>
         <span class="sets"><b data-num="sets-US"><Roll value={v.setsUs} /></b><b data-num="sets-THEM"><Roll value={v.setsThem} /></b></span>
         {badge && <span class="badge">{badge}</span>}
         {p.tools}
@@ -775,11 +789,11 @@ function CourtBoard(p: BoardProps) {
     <div class={`cboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
       {half('US')}
       <div class="cmid">
-        <span class="cset">Set {v.setNumber}</span>
+        <span class="cset">{tr(s, 'Set', 'Set')} {v.setNumber}</span>
         {badge && <span class="cbadge">{badge}</span>}
         <span class="clab cg">{tr(s, 'GAMES', 'JUEGOS')}</span>
         {pair('games', v.gamesUs, v.gamesThem)}
-        <span class="clab cs">SETS</span>
+        <span class="clab cs">{tr(s, 'SETS', 'SETS')}</span>
         {pair('sets', v.setsUs, v.setsThem)}
         {hist && <span class="chist">{hist}</span>}
       </div>
@@ -1043,9 +1057,9 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
     <>
       <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
         switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }} />
-      {v.askServe && !editing && <ServeFirst es={s.language === 'ES'} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
+      {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
-      {editing && <EditScore es={s.language === 'ES'} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
+      {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
         save={json => act.setScore(json)} close={() => setEditing(null)} />}
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { act.quit(); setAskQuit(false); setPanel(false); p.go('home') }} />}
     </>
@@ -1146,19 +1160,28 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
 
 // ---------- Announcer (AnnouncerPop.dc.html) ----------
 
-type VoiceCard = { id: string; lang: 'EN' | 'ES' | null; name: string; tag: string; line: string; full: string }
+type VoiceCard = { id: string; lang: Lg | null; name: string; tag: string; line: string; full: string }
 
 function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => void }) {
   const { s, act } = p
   const v = useViewport()
   const lang = voiceLang(s)
   const es = lang === 'ES'
+  // Català, 한국어: George, Emma and Arena in their own voices, short calls only.
+  const other = ({
+    CA: { en: 'CATALAN', es: 'CATALÁN', arena: 'Quaranta, zero. TRIPLET!', george: 'Trenta, quinze.', emma: 'Iguals.' },
+    KO: { en: 'KOREAN', es: 'COREANO', arena: '포티, 러브. 해트트릭!', george: '서티, 피프틴.', emma: '듀스.' },
+  } as Record<string, { en: string; es: string; arena: string; george: string; emma: string }>)[lang]
+  const short = !!s.shortCalls || !!other
   const voices: VoiceCard[] = [
-    { id: 'arena', lang, name: 'ARENA', tag: es ? tr(s, 'HYPE ANNOUNCER · SPANISH', 'LOCUTOR ÉPICO · ESPAÑOL') : tr(s, 'HYPE ANNOUNCER · ENGLISH', 'LOCUTOR ÉPICO · INGLÉS'),
+    other ? { id: 'arena', lang, name: 'ARENA', tag: tr(s, `HYPE ANNOUNCER · ${other.en}`, `LOCUTOR ÉPICO · ${other.es}`), line: other.arena, full: other.arena }
+    : { id: 'arena', lang, name: 'ARENA', tag: es ? tr(s, 'HYPE ANNOUNCER · SPANISH', 'LOCUTOR ÉPICO · ESPAÑOL') : tr(s, 'HYPE ANNOUNCER · ENGLISH', 'LOCUTOR ÉPICO · INGLÉS'),
       line: es ? 'Cuarenta, nada. ¡TRIPLETE!' : 'Forty, love. HAT TRICK!', full: es ? 'Cuarenta, nada. ¡Los azules van a por el triplete!' : 'Forty, love. Blue team on a hat trick!' },
-    es ? { id: 'george', lang, name: 'ÁLEX', tag: 'ÁRBITRO · ESPAÑOL', line: 'Treinta, quince.', full: 'Treinta, quince. Saca azul desde la izquierda.' }
+    other ? { id: 'george', lang, name: 'GEORGE', tag: tr(s, `CALM UMPIRE · ${other.en}`, `ÁRBITRO · ${other.es}`), line: other.george, full: other.george }
+    : es ? { id: 'george', lang, name: 'ÁLEX', tag: 'ÁRBITRO · ESPAÑOL', line: 'Treinta, quince.', full: 'Treinta, quince. Saca azul desde la izquierda.' }
       : { id: 'george', lang, name: 'GEORGE', tag: tr(s, 'CALM UMPIRE · ENGLISH', 'ÁRBITRO · INGLÉS'), line: 'Thirty, fifteen.', full: 'Thirty, fifteen. Blue serves from the left.' },
-    es ? { id: 'emma', lang, name: 'DORA', tag: 'ÁRBITRA · ESPAÑOL', line: 'Iguales.', full: 'Iguales. Punto de oro.' }
+    other ? { id: 'emma', lang, name: 'EMMA', tag: tr(s, `CALM UMPIRE · ${other.en}`, `ÁRBITRA · ${other.es}`), line: other.emma, full: other.emma }
+    : es ? { id: 'emma', lang, name: 'DORA', tag: 'ÁRBITRA · ESPAÑOL', line: 'Iguales.', full: 'Iguales. Punto de oro.' }
       : { id: 'emma', lang, name: 'EMMA', tag: tr(s, 'CALM UMPIRE · ENGLISH', 'ÁRBITRA · INGLÉS'), line: 'Deuce.', full: 'Deuce. Golden point coming up.' },
     { id: 'mine', lang: null, name: tr(s, 'MY VOICE', 'MI VOZ'), tag: tr(s, 'RECORD YOUR OWN CLIPS', 'GRABA TUS PROPIOS CLIPS'), line: tr(s, 'Record about 40 short calls once.', 'Graba unas 40 frases cortas una vez.'), full: tr(s, 'Record the calls once; lines you skip use George.', 'Graba las frases una vez; las que no grabes las dice Álex.') },
     { id: 'off', lang: null, name: tr(s, 'SILENT UMPIRE', 'ÁRBITRO EN SILENCIO'), tag: tr(s, 'NO VOICE · JUST THE SCOREBOARD', 'SIN VOZ · SOLO EL MARCADOR'), line: tr(s, 'The board keeps score without a word.', 'El marcador lleva la cuenta sin decir nada.'), full: tr(s, 'The board keeps score without a word.', 'El marcador lleva la cuenta sin decir nada.') },
@@ -1175,15 +1198,14 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'ANNOUNCER', 'LOCUTOR')} back={p.back}>
-          <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'CALLS', 'FRASES')}</span>
-          <div class="seg">
+          {!other && <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'CALLS', 'FRASES')}</span>}
+          {!other && <div class="seg">
             <button class={`it ${s.shortCalls ? 'on' : ''}`} onClick={() => act.settings({ shortCalls: true })}>{tr(s, 'SHORT', 'CORTAS')}</button>
             <button class={`it ${!s.shortCalls ? 'on' : ''}`} onClick={() => act.settings({ shortCalls: false })}>{tr(s, 'FULL', 'LARGAS')}</button>
-          </div>
+          </div>}
           <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'VOICE', 'VOZ')}</span>
-          <div class="seg">
-            <button class={`it ${!es ? 'on' : ''}`} onClick={() => act.settings({ voiceLanguage: 'EN' })}>EN</button>
-            <button class={`it ${es ? 'on' : ''}`} onClick={() => act.settings({ voiceLanguage: 'ES' })}>ES</button>
+          <div class="seg" data-test="voiceLang">
+            {LANGS.map(l => <button class={`it ${lang === l.id ? 'on' : ''}`} onClick={() => act.settings({ voiceLanguage: l.id })}>{l.short}</button>)}
           </div>
         </Header>
         <div class={`voices ${v.portrait ? 'tall' : ''}`}>
@@ -1192,7 +1214,7 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
               <button class="pick" aria-label={`Use ${x.name}`} onClick={() => pick(x)} />
               <div class="hd"><span class="nm it">{x.name}</span><span class="sel it">{isOn(x) ? tr(s, 'SELECTED', 'ELEGIDO') : ''}</span></div>
               <span class="tag it">{x.tag}</span>
-              <span class="line">“{s.shortCalls ? x.line : x.full}”</span>
+              <span class="line">“{short ? x.line : x.full}”</span>
               {x.id === 'mine'
                 ? <button class="sample it rec" onClick={() => p.go('myvoice')} aria-label={tr(s, 'Record my voice', 'Grabar mi voz')}><i class="dot" />{tr(s, 'RECORD', 'GRABAR')}</button>
                 : x.id === 'off' ? <button class="sample it" onClick={() => pick(x)}>{isOn(x) ? tr(s, 'ON', 'ACTIVO') : tr(s, 'USE IT', 'USAR')}</button>
@@ -1201,7 +1223,8 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
           ))}
         </div>
         <p class="it" style={{ fontSize: 12, color: '#E9E3FF', margin: '10px 0 0' }}>
-          {s.shortCalls ? tr(s, 'Short calls: just the score, plus one hype line on big moments with Arena.', 'Frases cortas: solo el marcador y una frase épica en los grandes momentos con Arena.')
+          {other ? tr(s, 'Català and 한국어 use short calls.', 'El catalán y el coreano usan frases cortas.') + ' ' : ''}
+          {short ? tr(s, 'Short calls: just the score, plus one hype line on big moments with Arena.', 'Frases cortas: solo el marcador y una frase épica en los grandes momentos con Arena.')
             : tr(s, 'Full calls: score plus who serves and from which side.', 'Frases largas: marcador, quién saca y desde qué lado.')}
         </p>
       </div>
@@ -1279,8 +1302,7 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
             <div class="row"><p style={{ flex: 1 }}>{tr(s, 'Only after “umpire” (fewer mistakes in a noisy club)', 'Solo tras “árbitro” (menos errores con ruido)')}</p>
               <Switch on={!!s.needWakeWord} label="Wake word" set={x => act.settings({ needWakeWord: x })} /></div>
             <div class="chips">
-              <Chip label="English" on={listenLang(s) === 'EN'} onClick={() => act.settings({ listenLanguage: 'EN' })} />
-              <Chip label="Español" on={listenLang(s) === 'ES'} onClick={() => act.settings({ listenLanguage: 'ES' })} />
+              {LANGS.map(l => <Chip label={l.label} on={listenLang(s) === l.id} onClick={() => act.settings({ listenLanguage: l.id })} />)}
               <Chip label={tr(s, 'All commands ›', 'Todos los comandos ›')} on={false} onClick={() => p.go('help')} />
             </div>
           </div>
@@ -1409,8 +1431,7 @@ function Rules(p: { s: S; go: (s: Screen) => void; v: View; act: any; back: () =
           <input type="range" min={50} max={300} step={10} value={s.umpireLoudness} onChange={e => act.settings({ umpireLoudness: Number((e.target as HTMLInputElement).value) })} />
           <div class="row"><p style={{ flex: 1 }}>{tr(s, 'Call every point (off: games only)', 'Cantar cada punto (si no, solo juegos)')}</p><Switch on={!!s.announceEveryPoint} label="Every point" set={x => act.settings({ announceEveryPoint: x })} /></div>
           <div class="chips">
-            <Chip label="English" on={s.language === 'EN'} onClick={() => act.settings({ language: 'EN', voiceLanguage: null, listenLanguage: null })} />
-            <Chip label="Español" on={s.language === 'ES'} onClick={() => act.settings({ language: 'ES', voiceLanguage: null, listenLanguage: null })} />
+            {LANGS.map(l => <Chip label={l.label} on={(s.language ?? 'EN') === l.id} onClick={() => act.settings({ language: l.id, voiceLanguage: null, listenLanguage: null })} />)}
           </div>
         </div>
         <div class="section it">{tr(s, 'MORE', 'MÁS')}</div>
@@ -1474,7 +1495,7 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
   const { s } = p
   const [rev, setRev] = useState(0)
   const items = useMemo(() => Object.values(store.history())
-    .map((r: any) => { try { return JSON.parse(history.summary(JSON.stringify(r), s.language === 'ES' ? 'es' : 'en')) } catch { return null } })
+    .map((r: any) => { try { return JSON.parse(history.summary(JSON.stringify(r), code(s.language))) } catch { return null } })
     .filter(Boolean).sort((a: any, b: any) => b.startedAt - a.startedAt), [rev])
   return (
     <div class="pop">
@@ -1500,7 +1521,7 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
 
 function Report(p: { s: S; id: string; back: () => void }) {
   const r = store.history()[p.id]
-  const text = r ? history.report(JSON.stringify(r), p.s.language === 'ES' ? 'es' : 'en') : ''
+  const text = r ? history.report(JSON.stringify(r), code(p.s.language)) : ''
   return (
     <div class="pop">
       <Bg still />
@@ -1586,7 +1607,7 @@ const GoogleG = () => (
 // ---------- Help ----------
 
 function Help(p: { s: S; back: () => void }) {
-  const guide: [string, string[]][] = JSON.parse(history.commandGuide(p.s.language === 'ES' ? 'es' : 'en'))
+  const guide: [string, string[]][] = JSON.parse(history.commandGuide(code(p.s.language)))
   return (
     <div class="pop">
       <Bg still />
@@ -1610,7 +1631,7 @@ const recMime = () => ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find
 function MyVoice(p: { s: S; act: any; back: () => void; say: (m: string) => void; stopMic: () => void }) {
   const { s } = p
   const lang = voiceLang(s)
-  const lines: [string, string][] = useMemo(() => JSON.parse(history.recordList(lang === 'ES' ? 'es' : 'en', !!s.shortCalls)), [lang, s.shortCalls])
+  const lines: [string, string][] = useMemo(() => JSON.parse(history.recordList(code(lang), !!s.shortCalls || shortOnly(lang))), [lang, s.shortCalls])
   const [have, setHave] = useState<Set<string>>(new Set())
   const [rec, setRec] = useState<string | null>(null)
   const recorder = useRef<MediaRecorder | null>(null)
@@ -1657,8 +1678,8 @@ function MyVoice(p: { s: S; act: any; back: () => void; say: (m: string) => void
             <span class="it" style={{ fontSize: 13, color: C.yellow }}>{done} / {lines.length}</span>
           </Header>
           <p class="hint">{tr(s,
-            `Record the umpire calls in your own voice (${lang === 'ES' ? 'Spanish' : 'English'}). Tap REC, say the line, tap STOP. Any line you skip uses George. The most used lines are first, so a few minutes covers most of a match. Your clips stay on this phone. (This records your clips; it is not AI voice cloning.)`,
-            `Graba las frases del árbitro con tu propia voz (${lang === 'ES' ? 'español' : 'inglés'}). Toca GRABAR, di la frase y toca PARAR. Las que no grabes las dice Álex. Las más usadas van primero, así que en pocos minutos cubres casi todo un partido. Tus clips se quedan en este móvil. (Esto graba tus clips; no es clonación de voz con IA.)`)}</p>
+            `Record the umpire calls in your own voice (${langName(lang, s.language)}). Tap REC, say the line, tap STOP. Any line you skip uses George. The most used lines are first, so a few minutes covers most of a match. Your clips stay on this phone. (This records your clips; it is not AI voice cloning.)`,
+            `Graba las frases del árbitro con tu propia voz (${langName(lang, s.language)}). Toca GRABAR, di la frase y toca PARAR. Las que no grabes las dice Álex. Las más usadas van primero, así que en pocos minutos cubres casi todo un partido. Tus clips se quedan en este móvil. (Esto graba tus clips; no es clonación de voz con IA.)`)}</p>
           {!supported && <p class="hint">{tr(s, 'This browser cannot record. Try Chrome or Safari.', 'Este navegador no puede grabar. Prueba Chrome o Safari.')}</p>}
           <div class="chips">
             <Chip label={tr(s, 'USE MY VOICE', 'USAR MI VOZ')} on={s.voice === 'mine'} onClick={() => p.act.settings({ voice: 'mine' })} />

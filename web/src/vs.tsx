@@ -1,6 +1,7 @@
 // VS clash (VsClash.dc.html): the team slabs smash together, VS stamps, the four players pop up; then the camera cuts
 // to a 2 vs 2 head-to-head close-up with the format in the middle. Tap to play starts the match.
 import { Avatar, Frame, type Look, useViewport } from './kit'
+import { VS_CUT } from './music'
 
 export type Duo = { lead: string; partner: string; leadLook: Look; partnerLook: Look }
 
@@ -104,7 +105,8 @@ function Head(p: { look: Look; size: number; x: number; y: number; red: boolean;
     <div class={`head ${p.red ? 'r' : 'l'} ${p.later ? 'later' : ''}`} style={{ left: p.x, top: p.y, filter: p.dim ? 'brightness(.82)' : undefined }}>
       <div class={p.red ? 'driftR' : 'driftL'}>
         <div style={{ transform: p.red ? 'scaleX(-1)' : undefined }}>
-          <Avatar look={p.look} size={p.size} bg={null} turn={1} label={p.label} />
+          <Avatar look={p.look} size={p.size} bg={null} turn={1} label={p.label}
+            motion={p.later ? {} : { cue: p.red ? 'celebrate' : 'salute', delay: VS_CUT + (p.red ? .4 : .22) }} />
         </div>
       </div>
     </div>

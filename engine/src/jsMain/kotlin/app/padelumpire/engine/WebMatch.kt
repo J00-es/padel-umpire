@@ -47,8 +47,10 @@ data class WebSettings(
     val listenLang: Lang get() = listenLanguage ?: language
     // The umpire says Blue and Red (or Team A and B), never the typed names: only those words are recorded in every
     // voice, and anything without a recording would have to fall back to the phone's own, different voice.
+    // Català and 한국어 are recorded for the short script only.
+    val short get() = shortCalls || voiceLang.webOnly
     val calls get() = CallSettings(
-        TeamNames(), scoreOrder, announceChangeEnds, if (shortCalls) shortServeCall else announceServer, voiceLang, short = shortCalls,
+        TeamNames(), scoreOrder, announceChangeEnds, if (short) shortServeCall else announceServer, voiceLang, short = short,
     )
     val wakeWords get() = extraWakeWords.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     fun matchConfig() = MatchConfig(
@@ -56,7 +58,7 @@ data class WebSettings(
     )
 }
 
-private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
 
 /**
  * One match in the web app: the same flow as the Android MatchController (taps, voice, the announcer, storage),
@@ -94,7 +96,7 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
 
     private val lang get() = settings.voiceLang
     private val calls get() = settings.calls
-    private val short get() = settings.shortCalls
+    private val short get() = settings.short
 
     private fun freshRecord() = MatchRecord(
         startedAt = now, config = settings.matchConfig(), names = settings.names, lineup = settings.lineup,
@@ -556,7 +558,7 @@ object WebHistory {
     /** One line per match: {"id","startedAt","names","result","winner","sets","quit","rallies","minutes"}. */
     fun summary(recordJson: String, langCode: String): String {
         val r = json.decodeFromString(MatchRecord.serializer(), recordJson)
-        val lang = if (langCode == "es") Lang.ES else Lang.EN
+        val lang = Lang.of(langCode)
         val s = PadelScoring.replay(r.config, r.rallies)
         return buildJsonObject {
             put("id", r.id)
@@ -574,19 +576,19 @@ object WebHistory {
     /** The full plain-text match report (stats, insights, set by set, transcript). */
     fun report(recordJson: String, langCode: String): String {
         val r = json.decodeFromString(MatchRecord.serializer(), recordJson)
-        val lang = if (langCode == "es") Lang.ES else Lang.EN
+        val lang = Lang.of(langCode)
         return MatchAnalyzer.report(r, MatchAnalyzer.analyze(r, lang), lang)
     }
 
     /** The voice-command guide for the help screen: [[heading, [lines]]]. */
-    fun commandGuide(langCode: String): String = JsonArray(CommandGuide.sections(langCode == "es").map { (h, lines) ->
+    fun commandGuide(langCode: String): String = JsonArray(CommandGuide.sections(Lang.of(langCode)).map { (h, lines) ->
         JsonArray(listOf(JsonPrimitive(h), JsonArray(lines.map { JsonPrimitive(it) })))
     }).toString()
 
     /** Every umpire line a person can record in their own voice, most used first: [[clip, text]]. Short calls first when [short]. */
     fun recordList(langCode: String, short: Boolean): String {
-        val lang = if (langCode == "es") Lang.ES else Lang.EN
-        val full = Calls.clipCatalog(lang)
+        val lang = Lang.of(langCode)
+        val full = if (lang.webOnly) ShortCalls.voiceCatalog(lang) else Calls.clipCatalog(lang)
         val brief = ShortCalls.clipCatalog(lang)
         val prio = listOf("s_", "pts_", "deuce", "golden", "adv_", "game_", "games_all", "games_lead", "tiebreak", "set_", "sets_", "match_",
             "change_ends", "correction", "new_match", "tb_all", "tb_")

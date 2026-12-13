@@ -2,6 +2,29 @@ package app.padelumpire.engine
 
 /** The voice-command script shown on the Help screen and written to COMMANDS.md. */
 object CommandGuide {
+    /** The guide in one language. Català and 한국어 get the short PadelPop version. */
+    fun sections(lang: Lang): List<Pair<String, List<String>>> = when (lang) {
+        Lang.CA -> listOf(
+            "Paraula d'activació" to listOf("Comença amb cucu, gamja o guma. També pots dir només la paraula, esperar la resposta i dir l'ordre."),
+            "Punt per als blaus (nosaltres)" to listOf("«Cucu, punt nostre»  ·  «Cucu, punt blau»  ·  «Cucu, guanyem»  ·  «Cucu, hem guanyat»"),
+            "Punt per als vermells (ells)" to listOf("«Cucu, punt seu»  ·  «Cucu, punt vermell»  ·  «Cucu, perdem»  ·  «Cucu, hem perdut»"),
+            "O digues el marcador nou" to listOf("«Cucu, quinze zero»  ·  «Cucu, trenta iguals»  ·  «Cucu, iguals»  ·  «Cucu, avantatge blaus»  ·  «Cucu, joc»"),
+            "Preguntar (no canvia res)" to listOf("«Cucu, marcador»  ·  «Cucu, com anem?»  ·  «Cucu, quin set?»  ·  «Cucu, qui treu?»  ·  «Cucu, ajuda»"),
+            "Corregir" to listOf("«Cucu, desfer»  ·  «Cucu, esborra»  ·  «Cucu, es repeteix» (let)"),
+            "Partit" to listOf("«Cucu, partit nou» i després «Cucu, confirmar»  ·  «Cucu, un set més»  ·  «Cucu, silenci»  ·  «Cucu, més fort»  ·  «Cucu, parla en català»"),
+        )
+        Lang.KO -> listOf(
+            "호출어" to listOf("쿠쿠, 감자, 구마로 시작하세요. 호출어만 말하고 대답을 기다린 뒤 명령을 말해도 돼요."),
+            "블루(우리) 포인트" to listOf("«쿠쿠, 우리 포인트»  ·  «쿠쿠, 블루 포인트»  ·  «쿠쿠, 우리 득점»"),
+            "레드(상대) 포인트" to listOf("«쿠쿠, 상대 포인트»  ·  «쿠쿠, 레드 포인트»  ·  «쿠쿠, 상대 득점»"),
+            "또는 새 스코어를 말하세요" to listOf("«쿠쿠, 피프틴 러브»  ·  «쿠쿠, 서티 올»  ·  «쿠쿠, 듀스»  ·  «쿠쿠, 어드밴티지 블루»  ·  «쿠쿠, 게임»"),
+            "묻기 (바뀌는 건 없어요)" to listOf("«쿠쿠, 스코어»  ·  «쿠쿠, 몇 대 몇»  ·  «쿠쿠, 몇 세트»  ·  «쿠쿠, 누가 서브»  ·  «쿠쿠, 도움말»"),
+            "고치기" to listOf("«쿠쿠, 취소»  ·  «쿠쿠, 되돌리기»  ·  «쿠쿠, 렛» (스코어 그대로)"),
+            "경기" to listOf("«쿠쿠, 새 경기» 다음 «쿠쿠, 확인»  ·  «쿠쿠, 한 세트 더»  ·  «쿠쿠, 조용히»  ·  «쿠쿠, 크게»  ·  «쿠쿠, 한국어로»"),
+        )
+        else -> sections(lang == Lang.ES)
+    }
+
     fun sections(es: Boolean): List<Pair<String, List<String>>> = if (es) listOf(
         "Palabra de activación" to listOf(
             "Empieza con cucu, gamja o guma (también 쿠쿠, 꾸꾸, 감자, 구마). Si tu teléfono la escribe distinto, usa Ajustes › Enseñar la palabra.",

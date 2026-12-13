@@ -545,22 +545,6 @@
 .select-soundtrack iframe { display: block; width: 100%; min-width: 200px; min-height: 200px; aspect-ratio: 16 / 9; border: 0; }
 .select-soundtrack a { display: inline-block; padding-block: 8px; color: #e9ebff; font-size: 13px; }
 
-.roster-figure { transform-box: view-box; transform-origin: 50% 91%; animation: roster-idle 2.8s ease-in-out infinite; }
-.roster-figure.wave { animation: roster-lean .65s ease both, roster-idle 2.8s .65s ease-in-out infinite; }
-.roster-figure.wave .roster-arm { transform-origin: 30px 80px; animation: roster-wave .65s ease both; }
-.roster-figure.hop { animation: roster-hop .55s ease both, roster-idle 2.8s .55s ease-in-out infinite; }
-.roster-figure.spin { animation: roster-spin .55s ease both, roster-idle 2.8s .55s ease-in-out infinite; }
-@keyframes roster-idle { 50% { transform: translateY(-2px) rotate(-2deg); } }
-@keyframes roster-wave { 30%, 64% { transform: rotate(130deg); } 46%, 79% { transform: rotate(158deg); } }
-@keyframes roster-lean { 42%, 67% { transform: rotate(5deg); } }
-@keyframes roster-hop { 18% { transform: scale(1.05, .91); } 50% { transform: translateY(-10px) scale(.97, 1.03); } 79% { transform: scale(1.04, .94); } }
-@keyframes roster-spin { 30% { transform: scaleX(.1) translateY(-3px); } 60% { transform: scaleX(-.82); } 80% { transform: scaleX(.22); } }
-@media (prefers-reduced-motion: reduce) {
-  .roster-figure, .roster-figure.wave .roster-arm { animation: none !important; }
-  .roster-figure.wave .roster-arm { transform: rotate(130deg); }
-  .roster-figure.hop { transform: translateY(-5px); }
-  .roster-figure.spin { transform: scaleX(-1); }
-}
 @media (min-width: 760px) {
   .select-layout:has(.select-soundtrack) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 30vw, 340px); gap: 12px; align-items: start; }
   .select-layout .select-lineup { grid-column: 1; grid-row: 1; min-width: 0; }
@@ -569,14 +553,138 @@
 }
 
 .cs-f:not(.empty) .cs-fig { margin-bottom: calc(var(--ov) + 27px); }
-.cs-player .roster-figure { transform-box: view-box; }
-.cs-photo-emote { transform-origin: 50% 70%; }
-.cs-photo-emote.wave { animation: roster-lean .65s ease both; }
-.cs-photo-emote.hop { animation: roster-hop .55s ease both; }
-.cs-photo-emote.spin { animation: roster-spin .55s ease both; }
-.cs-floor::after { content: ''; pointer-events: none; position: absolute; z-index: -1; inset: 62% -15% -16%;
-  background: repeating-linear-gradient(90deg, #ffffff1a 0 1px, transparent 1px 42px),
-              repeating-linear-gradient(0deg, #ffffff15 0 1px, transparent 1px 16px);
-  transform: perspective(130px) rotateX(38deg); mask-image: linear-gradient(transparent, black 68%); }
 .soundtrack-btn:disabled { opacity: .48; cursor: default; }
-@media (prefers-reduced-motion: reduce) { .cs-photo-emote { animation: none !important; } }
+
+/* Each gesture shares a wind-up, pose hold and settle. The head and racket lead or lag the torso. */
+.avatar-motion {
+  --cue-duration: 1.18s;
+  --body-windup: translateY(3%) rotate(-5deg) scale(1.025, .96);
+  --body-hit: translateY(-4%) rotate(5deg) scale(.99, 1.03);
+  --body-hold: translateY(-2%) rotate(3deg);
+  --body-settle: translateY(.6%) rotate(-1deg);
+  --head-windup: translateX(-1%) rotate(-8deg);
+  --head-hit: translateY(-2%) rotate(9deg);
+  --head-hold: rotate(5deg);
+  --racket-windup: rotate(18deg);
+  --racket-hit: translate(-8%, -10%) rotate(-30deg);
+  --racket-hold: translate(-5%, -8%) rotate(-22deg);
+  --forearm-windup: path("M66 81 Q71 91 76 90");
+  --forearm-hit: path("M66 81 Q70 87 68 80");
+  --forearm-hold: path("M66 81 Q71 88 71 82");
+}
+.avatar-motion.salute {
+  --cue-duration: 1.52s;
+  --body-windup: translateX(1%) rotate(-7deg) scale(1.015, .98);
+  --body-hit: translate(-2%, -3%) rotate(8deg);
+  --body-hold: translate(-1%, -2%) rotate(5deg);
+  --head-windup: translateX(-1%) rotate(-5deg);
+  --head-hit: translateY(-2%) rotate(14deg);
+  --head-hold: rotate(9deg);
+  --racket-windup: translateY(1%) rotate(-15deg);
+  --racket-hit: translate(3%, -26%) rotate(29deg);
+  --racket-hold: translate(1%, -23%) rotate(18deg);
+  --forearm-windup: path("M66 81 Q71 91 76 91");
+  --forearm-hit: path("M66 81 Q82 85 79 64");
+  --forearm-hold: path("M66 81 Q81 87 77 67");
+}
+.avatar-motion.celebrate {
+  --cue-duration: 1.42s;
+  --body-windup: translateY(5%) rotate(-7deg) scale(1.07, .9);
+  --body-hit: translateY(-9%) rotate(7deg) scale(.94, 1.09);
+  --body-hold: translateY(-5%) rotate(3deg) scale(.99, 1.03);
+  --body-settle: translateY(2%) rotate(-2deg) scale(1.025, .97);
+  --head-windup: translateY(2%) rotate(-8deg);
+  --head-hit: translateY(-3%) rotate(15deg);
+  --head-hold: translateY(-1%) rotate(8deg);
+  --racket-windup: translate(2%, 3%) rotate(24deg);
+  --racket-hit: translate(6%, -29%) rotate(48deg);
+  --racket-hold: translate(4%, -25%) rotate(34deg);
+  --forearm-windup: path("M66 81 Q72 94 78 93");
+  --forearm-hit: path("M66 81 Q86 76 82 61");
+  --forearm-hold: path("M66 81 Q84 81 80 65");
+}
+.avatar-motion .avatar-body, .avatar-motion .avatar-head, .avatar-motion .avatar-racket { transform-box: view-box; }
+.avatar-motion .avatar-body, .avatar-motion .avatar-portrait { transform-origin: 50% 88%; animation: avatar-idle 4.8s var(--idle-phase) ease-in-out infinite; }
+.avatar-motion .avatar-head { transform-origin: 50% 63%; animation: avatar-head-idle 5.3s var(--idle-phase) ease-in-out infinite; }
+.avatar-motion .avatar-eye { transform-box: fill-box; transform-origin: center; animation: avatar-blink 5.1s var(--idle-phase) linear infinite; }
+.avatar-motion .avatar-smile { transform-box: fill-box; transform-origin: center; }
+.avatar-motion .avatar-racket { transform-origin: 76% 90%; }
+.avatar-motion .avatar-gaze { transform-box: view-box; }
+.avatar-motion:is(.ready, .salute, .celebrate) {
+  --cue-ease: cubic-bezier(.27, .7, .34, 1);
+  --idle-resume: calc(var(--cue-delay) + var(--cue-duration));
+}
+.avatar-motion:is(.ready, .salute, .celebrate) :is(.avatar-body, .avatar-portrait) {
+  animation: avatar-gesture var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards,
+    avatar-idle 4.8s var(--idle-resume) ease-in-out infinite;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-head {
+  animation: avatar-head-gesture var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards,
+    avatar-head-idle 5.3s var(--idle-resume) ease-in-out infinite;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-racket {
+  animation: avatar-racket-gesture var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-gaze {
+  animation: avatar-look var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-eye {
+  animation: avatar-express var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards,
+    avatar-blink 5.1s var(--idle-resume) linear infinite;
+}
+.avatar-motion:is(.salute, .celebrate) .avatar-smile {
+  animation: avatar-grin var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards;
+}
+@supports (d: path("M0 0 L1 1")) {
+  .avatar-forearm { animation: avatar-reach var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards; }
+}
+@keyframes avatar-reach {
+  0%, 100% { d: path("M66 81 Q70 88 76 90"); opacity: 0; }
+  26% { d: var(--forearm-windup); opacity: .8; }
+  47% { d: var(--forearm-hit); opacity: 1; }
+  61%, 73% { d: var(--forearm-hold); opacity: 1; }
+}
+@keyframes avatar-gesture {
+  0%, 100% { transform: none; }
+  21% { transform: var(--body-windup); }
+  41% { transform: var(--body-hit); }
+  55%, 71% { transform: var(--body-hold); }
+  91% { transform: var(--body-settle); }
+}
+@keyframes avatar-head-gesture {
+  0%, 100% { transform: none; }
+  18% { transform: var(--head-windup); }
+  43% { transform: var(--head-hit); }
+  56%, 74% { transform: var(--head-hold); }
+  93% { transform: rotate(-2deg); }
+}
+@keyframes avatar-racket-gesture {
+  0%, 100% { transform: none; }
+  26% { transform: var(--racket-windup); }
+  47% { transform: var(--racket-hit); }
+  61%, 73% { transform: var(--racket-hold); }
+  95% { transform: rotate(-4deg); }
+}
+@keyframes avatar-look {
+  0%, 100% { transform: none; }
+  16% { transform: translateX(-2%); }
+  37%, 74% { transform: translateX(2.4%); }
+}
+@keyframes avatar-express {
+  0%, 100% { transform: scaleY(1); }
+  17% { transform: scaleY(.1); }
+  34% { transform: scaleY(1.13); }
+  51%, 72% { transform: scaleY(.62); }
+}
+@keyframes avatar-grin {
+  0%, 100% { transform: none; }
+  50%, 73% { transform: scale(1.5, 1.45) translateY(-.1px); }
+}
+@keyframes avatar-idle { 34%, 57% { transform: translateY(-1.6%) rotate(.9deg); } 81% { transform: rotate(-.6deg); } }
+@keyframes avatar-head-idle { 38%, 58% { transform: rotate(-2.2deg); } 83% { transform: rotate(1.4deg); } }
+@keyframes avatar-blink { 0%, 88%, 94%, 100% { transform: scaleY(1); } 91% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .avatar-motion :is(.avatar-body, .avatar-head, .avatar-eye, .avatar-racket, .avatar-gaze, .avatar-smile, .avatar-portrait, .avatar-forearm) { animation: none !important; }
+  .avatar-motion:is(.ready, .salute, .celebrate) .avatar-head { transform: var(--head-hold); }
+  .avatar-motion:is(.ready, .salute, .celebrate) .avatar-racket { transform: var(--racket-hold); }
+}
