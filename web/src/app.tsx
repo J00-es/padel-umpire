@@ -6,6 +6,7 @@ import { files } from './idb'
 import { music } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
+import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
@@ -360,45 +361,96 @@ function SoundToggle(p: { s: S }) {
   )
 }
 
-// ---------- Add players (AddPlayers.dc.html) ----------
+// ---------- Character select (replaces Add players) ----------
+
+type Entry = { name: string; player?: Player }
 
 function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
   const { s, act } = p
   const v = useViewport()
   const L = s.lineup ?? {}
   const [names, setNames] = useState<string[]>([L.usLeft ?? '', L.usRight ?? '', L.themLeft ?? '', L.themRight ?? ''].map(n => n.toUpperCase()))
+  const [at, setAt] = useState(() => { const i = names.indexOf(''); return i < 0 ? 0 : i })
+  const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
+  const [ver, setVer] = useState(0)
+  useEffect(() => roster.onChange(() => setVer(x => x + 1)), [])
   const me = profileOf()
-  const recent = useMemo(() => {
-    const seen = new Set<string>(), out: string[] = []
-    if (me.name) { seen.add(me.name.toUpperCase()); out.push(me.name.toUpperCase()) }
+  // Everyone you can pick: you, the roster, then everyone you have played with in PadelPop before.
+  const entries = useMemo(() => {
+    const seen = new Set<string>(), out: Entry[] = []
+    const add = (raw: string | undefined, player?: Player) => {
+      const n = (raw ?? '').trim().toUpperCase()
+      if (!n || seen.has(n)) return
+      seen.add(n); out.push({ name: n, player: player ?? roster.byName(n) })
+    }
+    for (const pl of roster.list()) add(pl.name, pl)
+    add(me.name)
     for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
       const l = r.lineup ?? {}
-      for (const n of [l.usLeft, l.usRight, l.themLeft, l.themRight]) if (n && !seen.has(n.toUpperCase())) { seen.add(n.toUpperCase()); out.push(n.toUpperCase()) }
+      for (const n of [l.usLeft, l.usRight, l.themLeft, l.themRight]) add(n)
     }
-    return out.filter(n => !names.includes(n)).slice(0, 4)
-  }, [names])
-  const setName = (i: number, n: string) => { const a = names.slice(); a[i] = n.toUpperCase().slice(0, 16); setNames(a) }
-  const look = (n: string, i: number, kit: string) => me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : lookForName(n || (i < 2 ? `US${i + 1}` : `THEM${i - 1}`), kit)
-  const team = (t: Team) => {
-    const color = t === 'US' ? C.blue : C.red
-    const deep = t === 'US' ? C.blueDeep : C.redDeep
-    const base = t === 'US' ? 0 : 2
+    for (const n of names) add(n)
+    return out
+  }, [ver, names])
+  const look = (n: string, kit: string, fb: string) =>
+    rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
+  const kitOf = (i: number) => i < 2 ? [C.blue, C.blueDeep] : [C.red, C.redDeep]
+  const pick = (name: string) => {
+    const a = names.slice()
+    const prev = a.indexOf(name)
+    if (prev >= 0 && prev !== at) a[prev] = a[at]
+    a[at] = name
+    setNames(a)
+    for (let k = 1; k <= 4; k++) { const j = (at + k) % 4; if (!a[j]) { setAt(j); return } }
+  }
+  const tapSlot = (i: number) => {
+    if (i === at && names[i]) { const a = names.slice(); a[i] = ''; setNames(a) }
+    setAt(i)
+  }
+  // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
+  const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - 32) * 0.23))
+  const fsz = Math.round(v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
+  const overlap = Math.round(fsz * 0.26)
+  const fighter = (i: number) => {
+    const [kit] = kitOf(i)
+    const n = names[i], red = i >= 2
     return (
-      <div class="team-card" style={{ '--c': color } as any}>
-        <div class="hd">
-          <span class="tn it">{t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
-        </div>
-        {[0, 1].map(k => (
-          <div class="player-row">
-            <Avatar look={look(names[base + k], base + k, color)} size={64} bg={deep} label={names[base + k] || 'Player'} />
-            <div class="f">
-              <label class="it" for={`p${base + k}`}>{k === 0 ? tr(s, 'LEFT · REVÉS', 'IZQUIERDA · REVÉS') : tr(s, 'RIGHT · DRIVE', 'DERECHA · DRIVE')}</label>
-              <input id={`p${base + k}`} class="name-in it" value={names[base + k]} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off"
-                onInput={e => setName(base + k, (e.target as HTMLInputElement).value)} />
+      <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'}`} style={{ '--c': kit, left: `${[0, 23, 54, 77][i]}%`, '--ov': `${overlap}px` } as any}
+        onClick={() => tapSlot(i)} aria-pressed={at === i}
+        aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
+        <span class="cs-glow" aria-hidden="true" />
+        <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
+          <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
+            <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
+              {n ? <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n} />
+                : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
             </div>
           </div>
-        ))}
-      </div>
+        </div>
+        <span class="cs-cap">
+          <span class="cs-pos it">P{i + 1} · {i % 2 === 0 ? tr(s, 'LEFT', 'IZQ') : tr(s, 'RIGHT', 'DER')}</span>
+          <span class="cs-name it">{n || '?'}</span>
+        </span>
+      </button>
+    )
+  }
+  // Hold a player (or right-click) to edit them.
+  const held = useRef<{ t: number; fired: boolean }>({ t: 0, fired: false })
+  const tile = (e: Entry) => {
+    const i = names.indexOf(e.name)
+    const [kit, deep] = i >= 0 ? kitOf(i) : [C.violet, '#1A1440']
+    const edit = () => { held.current.fired = true; setSheet({ entry: e }) }
+    return (
+      <button class={`cs-tile ${i >= 0 ? 'in' : ''}`} style={{ '--c': kit } as any} role="listitem"
+        onPointerDown={() => { held.current.fired = false; clearTimeout(held.current.t); held.current.t = window.setTimeout(edit, 550) }}
+        onPointerUp={() => clearTimeout(held.current.t)} onPointerLeave={() => clearTimeout(held.current.t)}
+        onContextMenu={ev => { ev.preventDefault(); clearTimeout(held.current.t); edit() }}
+        onClick={() => { if (!held.current.fired) pick(e.name) }}
+        aria-label={`${e.name}${i >= 0 ? `, P${i + 1}` : ''}`}>
+        <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />
+        {i >= 0 && <span class="cs-badge it">P{i + 1}</span>}
+        <span class="cs-tn it">{e.name}</span>
+      </button>
     )
   }
   const start = () => {
@@ -443,15 +495,97 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     <div class="pop">
       <Bg still />
       <div class="pop-scroll">
-        <Header title={tr(s, 'ADD PLAYERS', 'JUGADORES')} back={p.back} glow />
-        <div class={`teams ${v.portrait ? 'tall' : ''}`}>{team('US')}{team('THEM')}</div>
+        <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
+        <div class={`cs-arena ${v.portrait ? 'tall' : ''}`}>
+          <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
+          <div class="cs-floor" style={{ height: Math.round(fsz * 1.12) }}>
+            <span class="cs-team l it" style={{ '--c': C.blue } as any}>{tr(s, 'TEAM BLUE', 'EQUIPO AZUL')}</span>
+            <span class="cs-team r it" style={{ '--c': C.red } as any}>{tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
+            {fighter(0)}{fighter(1)}{fighter(2)}{fighter(3)}
+            <span class="cs-plaque it" style={v.portrait ? { top: 4 } : { bottom: overlap + 4 }}>{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
+          </div>
+          <div class="cs-roster" style={{ marginTop: -overlap, paddingTop: v.portrait ? 6 : 10 }}>
+            <div class="cs-grid" role="list">
+              {entries.map(tile)}
+              <button class="cs-tile add" role="listitem" onClick={() => setSheet({})}>
+                <span class="cs-plus it" aria-hidden="true">+</span>
+                <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
+              </button>
+            </div>
+            <p class="cs-hint">{tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
+          </div>
+        </div>
         {rules}
         <div class="add-foot">
-          {recent.length > 0 && <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'RECENT', 'RECIENTES')}</span>}
-          {recent.map(n => (
-            <Chip label={`+ ${n}`} on={false} onClick={() => { const a = names.slice(); const i = a.indexOf(''); a[i < 0 ? 3 : i] = n; setNames(a) }} />
-          ))}
           <button class="start-btn it" onClick={start}>{tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
+        </div>
+      </div>
+      {sheet && <PlayerSheet s={s} entry={sheet.entry} close={() => setSheet(null)}
+        saved={(n, old) => {
+          setSheet(null)
+          if (old && old !== n) setNames(names.map(x => x === old ? n : x))
+          else if (!sheet.entry) pick(n)
+        }} />}
+    </div>
+  )
+}
+
+/** Add or edit one roster player: a name, and a photo from the camera or gallery turned into a cartoon on the phone. */
+function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: string, old?: string) => void }) {
+  const { s } = p
+  const pl = p.entry?.player
+  const [name, setName] = useState(p.entry?.name ?? '')
+  const [photo, setPhoto] = useState<string | undefined>(pl?.photo)
+  const [sex, setSex] = useState<Sex | undefined>(pl?.sex)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
+  const onFile = async (e: Event) => {
+    const f = (e.target as HTMLInputElement).files?.[0]
+    ;(e.target as HTMLInputElement).value = ''
+    if (!f) return
+    setBusy(true); setErr('')
+    try { setPhoto(await cartoonify(f)) } catch { setErr(tr(s, 'That photo could not be opened.', 'No se pudo abrir esa foto.')) }
+    setBusy(false)
+  }
+  const save = () => {
+    const n = name.trim().toUpperCase().slice(0, 16)
+    if (!n) { setErr(tr(s, 'Give the player a name.', 'Ponle un nombre.')); return }
+    try {
+      roster.save({ id: pl?.id ?? newId(), name: n, photo, sex, added: pl?.added ?? Date.now() })
+      p.saved(n, p.entry?.name)
+    } catch { setErr(tr(s, 'No room left on this phone for more photos. Remove a photo first.', 'No queda espacio en el móvil para más fotos. Quita una foto antes.')) }
+  }
+  const look: Look = { ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
+  return (
+    <div class="cs-sheet-bg" onClick={p.close}>
+      <div class="cs-sheet" role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
+        onClick={e => e.stopPropagation()}>
+        <span class="cs-sh-t it">{p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
+        <div class="cs-sh-av">
+          <Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />
+          {busy && <span class="cs-busy it">{tr(s, 'DRAWING…', 'DIBUJANDO…')}</span>}
+        </div>
+        <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
+          onInput={e => setName((e.target as HTMLInputElement).value.toUpperCase())} />
+        {!photo && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
+          <Chip label={tr(s, 'MAN', 'HOMBRE')} on={sex === 'm'} onClick={() => setSex(sex === 'm' ? undefined : 'm')} />
+          <Chip label={tr(s, 'WOMAN', 'MUJER')} on={sex === 'f'} onClick={() => setSex(sex === 'f' ? undefined : 'f')} />
+        </div>}
+        <div class="cs-sh-row">
+          <button class="cs-sh-b it" onClick={() => cam.current?.click()}>{tr(s, 'TAKE PHOTO', 'HACER FOTO')}</button>
+          <button class="cs-sh-b it" onClick={() => gal.current?.click()}>{tr(s, 'FROM GALLERY', 'DE LA GALERÍA')}</button>
+          {photo && <button class="cs-sh-b ghost it" onClick={() => setPhoto(undefined)}>{tr(s, 'NO PHOTO', 'SIN FOTO')}</button>}
+        </div>
+        <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={onFile} />
+        <input ref={gal} type="file" accept="image/*" hidden onChange={onFile} />
+        <p class="cs-hint">{tr(s, 'The photo becomes a cartoon right here and stays on this phone. Ask before adding someone else’s photo.',
+          'La foto se convierte en dibujo aquí mismo y se queda en este móvil. Pide permiso antes de añadir la foto de otra persona.')}</p>
+        {err && <p class="cs-err" role="alert">{err}</p>}
+        <div class="cs-sh-row">
+          {pl && <button class="cs-sh-b ghost it" onClick={() => { roster.remove(pl.id); p.close() }}>{tr(s, 'DELETE', 'BORRAR')}</button>}
+          <button class="cs-sh-b ghost it" onClick={p.close}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
+          <button class="start-btn it" disabled={busy} onClick={save}>{tr(s, 'SAVE', 'GUARDAR')}</button>
         </div>
       </div>
     </div>
@@ -469,7 +603,7 @@ function Vs(p: { s: S; play: () => void }) {
     const firstSide = (t === 'US' ? L.firstServerUs : L.firstServerThem) ?? 'RIGHT'
     const name = (side: string): string => (t === 'US' ? (side === 'LEFT' ? L.usLeft : L.usRight) : (side === 'LEFT' ? L.themLeft : L.themRight)) ?? ''
     const a = name(firstSide), b = name(firstSide === 'LEFT' ? 'RIGHT' : 'LEFT')
-    const look = (n: string, fb: string) => me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : lookForName(n || fb, kit)
+    const look = (n: string, fb: string) => rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
     return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`) }
   }
   const names = (t: Team) => {
