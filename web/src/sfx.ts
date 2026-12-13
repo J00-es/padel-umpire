@@ -80,21 +80,40 @@ function loadLogo() {
   }
   return logoLoading
 }
-let logoSrc: AudioBufferSourceNode | null = null
-/** Plays the logo sound so that the smash lands [inSec] from now. */
+let logoSrc: { s: AudioBufferSourceNode; g: GainNode } | null = null
+/** Bumped by stopLogo, so a sound still loading never starts after it was cancelled. */
+let logoGen = 0
+/**
+ * Plays the logo sound so that the smash lands [inSec] from now: the smash, the ball bouncing onto the P,
+ * then the crowd once the ball has landed. If the file arrives more than a second late it stays silent, so the
+ * chant can never turn up on a later screen.
+ */
 function logo(inSec: number) {
+  const gen = ++logoGen
+  const due = performance.now() / 1000 + inSec
   void loadLogo().then(() => play((c, out) => {
-    if (!logoBuf) return
+    if (!logoBuf || gen !== logoGen) return
+    const late = performance.now() / 1000 - due
+    if (late > 1) return
     const s = c.createBufferSource(), g = c.createGain()
     g.gain.value = 1.1
     s.buffer = logoBuf; s.connect(g); g.connect(out)
-    const when = c.currentTime + inSec - LOGO_HIT
-    if (when >= c.currentTime) s.start(when)
-    else s.start(c.currentTime, Math.min(logoBuf.duration, c.currentTime - when))
-    logoSrc = s
+    if (late <= -LOGO_HIT) s.start(c.currentTime - late - LOGO_HIT)
+    else s.start(c.currentTime, late + LOGO_HIT)
+    logoSrc = { s, g }
   }))
 }
-function stopLogo() { try { logoSrc?.stop() } catch { /* already stopped */ } logoSrc = null }
+/** Stops the logo sound, with a short fade when [fade] is given, and cancels one still loading. */
+function stopLogo(fade = 0) {
+  logoGen++
+  const p = logoSrc; logoSrc = null
+  if (!p) return
+  try {
+    const t = p.g.context.currentTime
+    p.g.gain.cancelScheduledValues(t); p.g.gain.setValueAtTime(p.g.gain.value, t); p.g.gain.linearRampToValueAtTime(0, t + fade + 0.02)
+    p.s.stop(t + fade + 0.05)
+  } catch { /* already stopped */ }
+}
 
 // ---------- The VS screen: one sound for each move of the animation (see pop.css .vs) ----------
 

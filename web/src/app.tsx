@@ -174,6 +174,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     return () => { document.removeEventListener('visibilitychange', get); lock?.release?.() }
   }, [screen])
 
+  // The logo sound belongs to the intro: it may finish over the home screen, never later.
+  useEffect(() => { if (screen !== 'intro' && screen !== 'home') sfx.stopLogo(0.5) }, [screen])
   // The VS screen has a sound for each move of the animation, and no music.
   useEffect(() => {
     if (screen === 'vs') { sfx.vs(); return () => sfx.stopVs() }
