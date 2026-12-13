@@ -182,8 +182,11 @@
 .dlg p { margin: 0 0 18px; color: #D8D3F0; font: 400 15px/1.45 'DM Sans', system-ui, sans-serif; }
 .dlg .btns { display: flex; gap: 10px; }
 .dlg .btns button { flex: 1; height: 48px; border-radius: 24px; font-size: 16px; }
+.dlg .btns a { flex: 1; height: 48px; border-radius: 24px; font-size: 16px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .dlg .keep { background: #7BE33D; color: #0E2A05; }
 .dlg .quit { border: 2px solid #FF3550; color: #fff; }
+.dlg .btns .later { flex: 0 0 auto; padding: 0 18px; border: 2px solid #ffffff55; color: #fff; }
+.dlg .btns a.keep { flex: 1.6; padding: 0 12px; white-space: nowrap; }
 @keyframes fadein { from { opacity: 0; } }
 @keyframes popdlg { from { opacity: 0; transform: scale(.85); } }
 

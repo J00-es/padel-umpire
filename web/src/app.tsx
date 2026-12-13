@@ -295,8 +295,10 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
           <div class="chips center">
             <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
             {!v.portrait && <InstallButton s={s} />}
+            {!v.portrait && <AndroidAppButton s={s} />}
           </div>
           {v.portrait && <InstallButton s={s} />}
+          {v.portrait && <AndroidAppButton s={s} />}
         </div>
       </div>
     </div>
@@ -317,7 +319,7 @@ function InstallButton(p: { s: S }) {
     return () => { window.removeEventListener('beforeinstallprompt', h); window.removeEventListener('appinstalled', ok) }
   }, [])
   const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone
-  if (standalone || done) return null
+  if (standalone || done || inAndroidApp()) return null
   const ua = navigator.userAgent
   const ipad = /ipad/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
   const ios = ipad || /iphone|ipod/i.test(ua)
@@ -345,6 +347,43 @@ function InstallButton(p: { s: S }) {
                 'Abre el menú del navegador (⋮ arriba a la derecha) y toca “Instalar aplicación” o “Añadir a pantalla de inicio”. PadelPop se abre a pantalla completa y funciona sin conexión.')}</p>
             )}
             <div class="btns"><button class="keep it" onClick={() => setHelp(false)}>{tr(s, 'GOT IT', 'ENTENDIDO')}</button></div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+declare const __APK_MB__: number
+/** True inside PadelPop 4, the Android app that wraps this page. */
+const inAndroidApp = () => /PadelPopApp\//.test(navigator.userAgent)
+
+/** "Get the Android app": downloads the latest PadelPop 4 APK. Hidden on iPhone/iPad and inside the app itself. */
+function AndroidAppButton(p: { s: S }) {
+  const { s } = p
+  const [open, setOpen] = useState(false)
+  const ua = navigator.userAgent
+  const apple = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
+  if (!__APK_MB__ || apple || inAndroidApp()) return null
+  const android = /android/i.test(ua)
+  const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 9h12v8a1.5 1.5 0 0 1-1.5 1.5H15V21a1.2 1.2 0 0 1-2.4 0v-2.5h-1.2V21A1.2 1.2 0 0 1 9 21v-2.5H7.5A1.5 1.5 0 0 1 6 17zm-2.2 0a1.2 1.2 0 0 1 1.2 1.2v5a1.2 1.2 0 0 1-2.4 0v-5A1.2 1.2 0 0 1 3.8 9m16.4 0a1.2 1.2 0 0 1 1.2 1.2v5a1.2 1.2 0 0 1-2.4 0v-5A1.2 1.2 0 0 1 20.2 9M8.2 3.1l1.1 1.8A6.4 6.4 0 0 1 12 4.3c1 0 1.9.2 2.7.6l1.1-1.8a.4.4 0 0 1 .7.4l-1.1 1.8A5.9 5.9 0 0 1 18 8H6a5.9 5.9 0 0 1 2.6-2.7L7.5 3.5a.4.4 0 0 1 .7-.4M9.5 6a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4m5 0a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4" /></svg>
+  return (
+    <>
+      <button class="install-btn it" onClick={() => setOpen(true)}>{icon}{tr(s, 'GET THE ANDROID APP', 'DESCARGAR APP ANDROID')}</button>
+      {open && (
+        <div class="dim" onClick={e => e.target === e.currentTarget && setOpen(false)}>
+          <div class="dlg ok" role="dialog" aria-modal="true">
+            <h2 class="it">{tr(s, 'PADELPOP FOR ANDROID', 'PADELPOP PARA ANDROID')}</h2>
+            <p>{tr(s, 'The same PadelPop as here, as an Android app. It also reads a clicker that only sends volume up or down.',
+              'El mismo PadelPop que aquí, como app de Android. Además lee los mandos que solo suben o bajan el volumen.')}</p>
+            <p>{android ? tr(s, 'Tap Download, open the file, and allow your browser to install apps if Android asks. Install it again later to update.',
+              'Toca Descargar, abre el archivo y deja que el navegador instale apps si Android lo pide. Para actualizar, vuelve a instalarla.')
+              : tr(s, 'Open this page on your Android phone to install it there, or download the file and copy it to the phone.',
+              'Abre esta página en tu móvil Android para instalarla allí, o descarga el archivo y cópialo al móvil.')}</p>
+            <div class="btns">
+              <button class="later it" onClick={() => setOpen(false)}>{tr(s, 'NOT NOW', 'AHORA NO')}</button>
+              <a class="keep it" href={`${import.meta.env.BASE_URL}PadelPop.apk`} download="PadelPop.apk" onClick={() => setOpen(false)}>{tr(s, `DOWNLOAD · ${__APK_MB__} MB`, `DESCARGAR · ${__APK_MB__} MB`)}</a>
+            </div>
           </div>
         </div>
       )}

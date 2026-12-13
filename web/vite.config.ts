@@ -2,6 +2,20 @@ import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath } from 'node:url'
+import { copyFileSync, existsSync, statSync } from 'node:fs'
+
+// The Android app (PadelPop 4) is offered on the home page: the latest committed APK is served as /PadelPop.apk.
+const apk = fileURLToPath(new URL('../dist/PadelPop4-debug.apk', import.meta.url))
+const hasApk = existsSync(apk)
+const androidApk = {
+  name: 'android-apk',
+  apply: 'build' as const,
+  closeBundle() {
+    if (!hasApk) { console.log('android-apk: no APK found, the Android button stays hidden'); return }
+    copyFileSync(apk, fileURLToPath(new URL('./dist/PadelPop.apk', import.meta.url)))
+    console.log(`android-apk: served as PadelPop.apk (${Math.round(statSync(apk).size / 1048576)} MB)`)
+  },
+}
 
 // Served by Vercel at the site root.
 const base = process.env.BASE ?? '/'
@@ -11,9 +25,11 @@ export default defineConfig({
   resolve: {
     alias: { '@engine': fileURLToPath(new URL('./engine/padel-engine.mjs', import.meta.url)) },
   },
+  define: { __APK_MB__: JSON.stringify(hasApk ? Math.round(statSync(apk).size / 1048576) : 0) },
   build: { target: 'es2020', chunkSizeWarningLimit: 1500 },
   plugins: [
     preact(),
+    androidApk,
     VitePWA({
       // The page decides when to switch to a new version (straight away unless a match is being scored).
       registerType: 'prompt',
