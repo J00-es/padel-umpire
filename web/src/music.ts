@@ -1,9 +1,5 @@
-// Music: one original battle track for the VS screen, played live with Web Audio (nothing to download). The menus
-// and the scoreboard are quiet: no music while the microphone listens, and it ducks under the umpire.
-// The VS track follows the VS animation: a riser into the slabs' clash (0.7 s), then an orchestral battle loop from
-// the close-up cut (2.55 s) until the match starts.
-
-export type Cue = 'vs' | null
+// The sound engine: one Web Audio context with a master volume, the mute and ducking under the umpire.
+// There is no background music: the menus, the VS screen and the scoreboard only have sound effects.
 
 // ---------- Notes ----------
 
@@ -198,53 +194,8 @@ class Kit {
   }
 }
 
-// ---------- The VS battle track ----------
-
-const BPM = 150
-const ST = 60 / BPM / 4, BAR = ST * 16
-/** Seconds from the start of the VS screen: the slabs clash, and the camera cuts to the close-up. */
+/** Seconds from the start of the VS screen: the slabs clash, and the camera cuts to the close-up (for its sound effects). */
 export const VS_CLASH = 0.7, VS_CUT = 2.55
-const B_CHORDS = ['D3 F3 A3', 'Bb2 D3 F3', 'C3 E3 G3', 'A2 C#3 E3'].map(chord)
-const B_ROOTS = ['D2', 'Bb1', 'C2', 'A1'].map(n => hz(midi(n)))
-const B_HORN = [
-  'D4 - - - A4 - - - F4 - E4 - D4 - - -',
-  'Bb4 - - - A4 - - - G4 - F4 - G4 - - -',
-  'C5 - - - G4 - - - E5 - D5 - C5 - - -',
-  'C#5 - - - - - - - E5 - - - A4 - - -',
-].map(line)
-
-/** The intro under the slabs and the VS stamp, until the close-up cut. */
-function battleIntro(k: Kit, t: number) {
-  k.swell(t, VS_CLASH, 0.22)
-  k.riser(t, VS_CLASH, 0.14)
-  for (let i = 0; i < 7; i++) k.snare(t + i * 0.1, 0.06 + i * 0.05)
-  const hit = t + VS_CLASH
-  k.impact(hit, 0.95); k.crash(hit, 0.38); k.taiko(hit, 0.9)
-  k.stab(chord('D3 A3 D4 F4'), hit, 0.9, 0.13)
-  k.choir(chord('D4 F4 A4'), hit, 1.6, 0.05)
-  // Pulse under the players popping up, then a build to the cut.
-  for (let i = 0; i < 12; i++) k.taiko(hit + 0.2 + i * 0.137, 0.3 + i * 0.03, i % 2 ? 0.3 : -0.3)
-  k.swell(t + VS_CUT - 0.5, 0.5, 0.2)
-}
-
-/** One bar of the loop: taikos, staccato strings, brass, choir and a horn line every other phrase. */
-function battleBar(k: Kit, bar: number, t: number) {
-  const c = bar % 4, at = (s: number) => t + s * ST
-  if (bar % 8 === 0) { k.crash(t, 0.26); k.impact(t, 0.55) }
-  for (const s of [0, 3, 6, 10, 12]) k.taiko(at(s), s === 0 ? 0.85 : 0.55, s % 2 ? 0.35 : -0.35)
-  for (const s of [0, 8]) k.kick(at(s), 0.7)
-  for (const s of [4, 12]) { k.snare(at(s), 0.42); k.clap(at(s), 0.18) }
-  if (bar % 4 === 3) for (const s of [13, 14, 15]) k.snare(at(s), 0.28)
-  for (let s = 0; s < 16; s += 2) k.hat(at(s), s % 4 ? 0.06 : 0.1)
-  const r = B_ROOTS[c], tones = [r * 2, r * 3, r * 4, r * 3]
-  for (let s = 0; s < 16; s++) k.strings(tones[s % 4] * (s >= 8 && bar % 2 ? 1.5 : 1), at(s), ST * 0.8, 0.032, s % 2 ? 0.4 : -0.4)
-  for (let s = 0; s < 16; s += 2) k.bass(r, at(s), ST * 1.8, 0.26, 600)
-  k.stab(B_CHORDS[c].map(f => f * 2), at(0), ST * 3, 0.085)
-  k.stab(B_CHORDS[c].map(f => f * 2), at(6), ST * 2, 0.07)
-  k.stab(B_CHORDS[c].map(f => f * 2), at(10), ST * 2, 0.07)
-  k.choir(B_CHORDS[c].map(f => f * 2), t, BAR, 0.03)
-  if (Math.floor(bar / 4) % 2 === 1) for (const [s, f, len] of B_HORN[c]) k.lead(f, at(s), ST * len * 0.95, 0.06)
-}
 
 // ---------- The player ----------
 
@@ -254,29 +205,11 @@ function limiter(c: BaseAudioContext) {
   l.threshold.value = -4; l.knee.value = 0; l.ratio.value = 20; l.attack.value = 0.001; l.release.value = 0.1
   return l
 }
-/** A generated hall: a stereo noise tail, for the big sound. */
-function hall(c: BaseAudioContext, dur = 2.4, decay = 0.6) {
-  const n = Math.floor(c.sampleRate * dur), b = c.createBuffer(2, n, c.sampleRate)
-  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / c.sampleRate / decay) }
-  const cv = c.createConvolver(); cv.buffer = b
-  return cv
-}
-/** A dry and a reverb path into [to]; returns the input. */
-function withHall(c: BaseAudioContext, to: AudioNode, wet = 0.22) {
-  const inp = c.createGain(), w = c.createGain(), rv = hall(c)
-  w.gain.value = wet
-  inp.connect(to); inp.connect(rv); rv.connect(w); w.connect(to)
-  return inp
-}
-
-type Playing = { gain: GainNode; stop: () => void }
 
 class Music {
   private c: AudioContext | null = null
   private master: GainNode | null = null
   private duckGain: GainNode | null = null
-  private now: Playing | null = null
-  private wanted: Cue = null
   private hidden = false
   muted = false
   volume = 0.6
@@ -320,7 +253,7 @@ class Music {
 
   private save() { localStorage.setItem('pp.music', JSON.stringify({ volume: this.volume, muted: this.muted })) }
   /** The sound on/off button: music and sound effects. The umpire is not affected. */
-  setMuted(m: boolean) { this.muted = m; this.save(); if (this.master) this.master.gain.value = m ? 0 : this.volume * 0.7; if (m) this.halt() }
+  setMuted(m: boolean) { this.muted = m; this.save(); if (this.master) this.master.gain.value = m ? 0 : this.volume * 0.7; }
 
   /** Quieter while the umpire speaks. */
   duck(on: boolean) {
@@ -329,57 +262,11 @@ class Music {
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0.18 : 1, t + (on ? 0.08 : 0.6))
   }
 
-  /** Which music the current screen wants: the battle track starts from the top each time VS opens. */
-  cue(c: Cue) {
-    if (c === this.wanted && this.now) return
-    this.wanted = c
-    this.halt()
-    if (this.muted || !c || this.locked()) return
-    this.start()
-  }
-
   /** A short start blip for the studio gate. */
   blip() { const c = this.ctx(); new Kit(c, this.out()).blip(c.currentTime + 0.02, ['E6', 'B6', 'E7'], 0.06, 0.08) }
 
-  halt() {
-    const p = this.now
-    this.now = null
-    if (!p || !this.c) return
-    const t = this.c.currentTime
-    p.gain.gain.cancelScheduledValues(t); p.gain.gain.setValueAtTime(p.gain.gain.value, t); p.gain.gain.linearRampToValueAtTime(0, t + 0.45)
-    window.setTimeout(p.stop, 500)
-  }
-
-  private start() {
-    const c = this.ctx()
-    const gain = c.createGain()
-    gain.connect(this.master!)
-    const kit = new Kit(c, withHall(c, gain))
-    const t0 = c.currentTime + 0.05
-    battleIntro(kit, t0)
-    let bar = 0, next = t0 + VS_CUT, alive = true
-    const tick = () => {
-      if (!alive) return
-      while (next < c.currentTime + 0.4) { battleBar(kit, bar, next); bar++; next += BAR }
-    }
-    const timer = window.setInterval(tick, 80)
-    this.now = { gain, stop: () => { alive = false; clearInterval(timer); gain.disconnect() } }
-  }
 }
 
 export const music = new Music()
 // For automated checks of the running app.
 ;(window as any).__music = music
-;(window as any).__renderBattle = (bars: number) => renderBattle(bars)
-
-/** Renders the VS track (intro and [bars] of the loop) to a buffer without playing it, for checks. */
-export async function renderBattle(bars = 8): Promise<AudioBuffer> {
-  const c = new OfflineAudioContext(2, Math.ceil((VS_CUT + bars * BAR + 2.5) * 44100), 44100)
-  const comp = c.createDynamicsCompressor(); comp.threshold.value = -10; comp.ratio.value = 4
-  const g = c.createGain(); g.gain.value = 0.6 * 0.7
-  g.connect(comp).connect(limiter(c)).connect(c.destination)
-  const kit = new Kit(c as unknown as AudioContext, withHall(c, g))
-  battleIntro(kit, 0.05)
-  for (let b = 0; b < bars; b++) battleBar(kit, b, 0.05 + VS_CUT + b * BAR)
-  return c.startRendering()
-}
