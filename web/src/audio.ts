@@ -4,6 +4,7 @@
 export type Seg = { clip: string | null; text: string }
 
 import { files } from './idb'
+import { playbackSession } from './music'
 
 const BASE = import.meta.env.BASE_URL
 
@@ -37,6 +38,7 @@ class Announcer {
 
   /** Must run inside a tap the first time (browsers only allow sound after the user touches the page). */
   unlock() {
+    playbackSession()
     if (!this.ctx) {
       this.ctx = new AudioContext({ latencyHint: 'interactive' })
       this.gain = this.ctx.createGain()
@@ -49,7 +51,7 @@ class Announcer {
       this.limiter.release.value = 0.08
       this.gain.connect(this.limiter).connect(this.ctx.destination)
     }
-    if (this.ctx.state === 'suspended') void this.ctx.resume()
+    if (this.ctx.state !== 'running' && this.ctx.state !== 'closed') void this.ctx.resume().catch(() => {})
     // iOS needs one utterance from a tap before speechSynthesis works later.
     if (!this.ttsPrimed && 'speechSynthesis' in window) {
       this.ttsPrimed = true

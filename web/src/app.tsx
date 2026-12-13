@@ -658,8 +658,15 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
 
   const onDown = (e: PointerEvent) => {
     announcer.unlock()
-    if (drag.current) return
-    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: e.clientY, num: numOf(e), edge: e.clientY > window.innerHeight - 48, steps: 0 }
+    // A new touch always starts afresh: if the end of the last one was lost, it must not block the board.
+    if (drag.current && drag.current.id === e.pointerId) return
+    const num = numOf(e)
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: e.clientY, num, edge: e.clientY > window.innerHeight - 48, steps: 0 }
+    // Keep the rest of a swipe on the board: the rolling number under the finger is replaced as it changes, and
+    // Safari on iPad then stops sending the swipe's moves and its end. Buttons keep their own clicks.
+    if (num && !(e.target as HTMLElement).closest('button')) {
+      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
+    }
   }
   const onMove = (e: PointerEvent) => {
     const d = drag.current
