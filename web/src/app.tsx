@@ -13,6 +13,7 @@ import { Versus, type Duo } from './vs'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
+import { inApp, nativeClicker } from './native'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court'
@@ -759,14 +760,16 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       downAt = Date.now()
       press()
     }
-    const arm = () => startRemote(media)
+    // In the Android app the buttons come from the app itself (volume and media buttons as key presses).
+    const arm = () => { if (!inApp) startRemote(media) }
     arm()
+    nativeClicker(true)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('pointerdown', arm)
     return () => {
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('pointerdown', arm)
-      clearTimeout(timer); clearTimeout(holdTimer); stopRemote()
+      clearTimeout(timer); clearTimeout(holdTimer); stopRemote(); nativeClicker(false)
     }
   }, [])
 
@@ -981,22 +984,25 @@ function ClickerTest(p: { s: S }) {
   const [state, setState] = useState<'idle' | 'wait' | 'none' | string>('idle')
   useEffect(() => {
     if (state !== 'wait') return
-    const name = (k: string) => ({ ' ': 'SPACE', MediaPlayPause: 'PLAY/PAUSE', MediaTrackNext: 'NEXT', MediaTrackPrevious: 'PREVIOUS' } as Record<string, string>)[k] ?? k.toUpperCase()
+    const name = (k: string) => ({ ' ': 'SPACE', AudioVolumeUp: 'VOLUME UP', AudioVolumeDown: 'VOLUME DOWN', MediaPlayPause: 'PLAY/PAUSE', MediaTrackNext: 'NEXT', MediaTrackPrevious: 'PREVIOUS' } as Record<string, string>)[k] ?? k.toUpperCase()
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'AudioVolumeUp' || e.key === 'AudioVolumeDown') { setState('volume'); return }
+      if (!inApp && (e.key === 'AudioVolumeUp' || e.key === 'AudioVolumeDown')) { setState('volume'); return }
       e.preventDefault(); setState('ok:' + name(e.key))
     }
-    startRemote(src => setState('ok:' + src.replace('media:', '').toUpperCase()))
+    if (inApp) nativeClicker(true); else startRemote(src => setState('ok:' + src.replace('media:', '').toUpperCase()))
     window.addEventListener('keydown', key)
     const t = window.setTimeout(() => setState(x => x === 'wait' ? 'none' : x), 10_000)
-    return () => { window.removeEventListener('keydown', key); clearTimeout(t); stopRemote() }
+    return () => { window.removeEventListener('keydown', key); clearTimeout(t); if (inApp) nativeClicker(false); else stopRemote() }
   }, [state === 'wait'])
   const ok = state.startsWith('ok:')
   return (
     <div class="ctest">
       <button class="pchip it" data-test="clickerTest" onClick={() => setState('wait')}>{state === 'wait' ? tr(s, 'PRESS YOUR CLICKER…', 'PULSA TU MANDO…') : tr(s, 'TEST MY CLICKER', 'PROBAR MI MANDO')}</button>
       {ok && <p class="ok">✓ {tr(s, 'Works', 'Funciona')}: {state.slice(3)}</p>}
-      {(state === 'none' || state === 'volume') && <p class="warn">{tr(s,
+      {inApp && state === 'none' && <p class="warn">{tr(s,
+        'Nothing reached the app. Check the clicker is connected to this phone in Bluetooth settings, then try again.',
+        'No llegó nada a la app. Comprueba que el mando está conectado a este teléfono en los ajustes de Bluetooth y vuelve a probar.')}</p>}
+      {!inApp && (state === 'none' || state === 'volume') && <p class="warn">{tr(s,
         'Nothing reached the app. If your clicker only turns the phone volume up or down, a web page can’t read it: phones keep the volume buttons to themselves. Switch the clicker to its keyboard or media mode (many have an Android or “key” button that sends Enter), use a presenter remote, or use the PadelPop Android app, which reads volume buttons.',
         'No llegó nada a la app. Si tu mando solo sube o baja el volumen, una página web no puede leerlo: el teléfono se queda los botones de volumen. Cambia el mando a modo teclado o multimedia (muchos tienen un botón Android que envía Enter), usa un mando de presentaciones o la app PadelPop de Android, que sí lee el volumen.')}</p>}
     </div>
