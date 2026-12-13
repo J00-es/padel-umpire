@@ -24,6 +24,9 @@ object ShortCalls {
         val newMatch: String
         fun readGames(hi: Int, lo: Int): String
         fun readSets(hi: Int, lo: Int): String
+        /** Compact languages: "Games." / "Sets." said before a bare score clip. */
+        val gamesLabel: String get() = ""
+        val setsLabel: String get() = ""
         fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>): String
         val backTo: String
         val notPossible: String
@@ -113,7 +116,7 @@ object ShortCalls {
 
     private object Ca : Words {
         override fun team(t: Team) = if (t == Team.US) "blaus" else "vermells"
-        override val num = listOf("zero", "u", "dos", "tres", "quatre", "cinc", "sis", "set")
+        override val num = listOf("zero", "u", "dos", "tres", "quatre", "cinc", "sis", "set", "vuit", "nou")
         override val love = "zero"
         override fun all(n: String) = "${cap(n)} iguals."
         override fun bare(hi: Int, lo: Int) = if (hi == lo) all(num[hi]) else "${cap(num[hi])} ${num[lo]}."
@@ -130,6 +133,8 @@ object ShortCalls {
         override fun readGames(hi: Int, lo: Int) = "Jocs " + (if (hi == lo) "${num[hi]} iguals." else "${num[hi]} ${num[lo]}.")
         override fun readSets(hi: Int, lo: Int) = if (hi == lo) "${cap(if (hi == 1) "un" else num[hi])} ${if (hi == 1) "set" else "sets"} iguals."
             else "Sets ${num[hi]} ${num[lo]}."
+        override val gamesLabel = "Jocs."
+        override val setsLabel = "Sets."
         override fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>) =
             "Guanyen $w, ${num[ws]} ${num[ls]}. " + sets.joinToString(", ") { r ->
                 if (r.matchTiebreak) "súper tie-break ${r.tiebreakUs} ${r.tiebreakThem}" else "${Catalan.num(r.us)} ${Catalan.num(r.them)}"
@@ -150,7 +155,7 @@ object ShortCalls {
 
     private object Ko : Words {
         override fun team(t: Team) = if (t == Team.US) "블루" else "레드"
-        override val num = listOf("영", "일", "이", "삼", "사", "오", "육", "칠")
+        override val num = listOf("영", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구")
         override val love = "영"
         override fun all(n: String) = "$n 대 $n."
         override fun bare(hi: Int, lo: Int) = if (hi == lo) all(num[hi]) else "${num[hi]} 대 ${num[lo]}."
@@ -165,6 +170,8 @@ object ShortCalls {
         override val newMatch = "새 경기."
         override fun readGames(hi: Int, lo: Int) = "게임 스코어 ${num[hi]} 대 ${num[lo]}."
         override fun readSets(hi: Int, lo: Int) = "세트 스코어 ${num[hi]} 대 ${num[lo]}."
+        override val gamesLabel = "게임 스코어."
+        override val setsLabel = "세트 스코어."
         override fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>) =
             "$w 승리, ${num[ws]} 대 ${num[ls]}. " + sets.joinToString(", ") { r ->
                 if (r.matchTiebreak) "슈퍼 타이브레이크 ${r.tiebreakUs} 대 ${r.tiebreakThem}" else "${Korean.num(r.us)} 대 ${Korean.num(r.them)}"
@@ -185,7 +192,7 @@ object ShortCalls {
 
     private object Ceb : Words {
         override fun team(t: Team) = if (t == Team.US) "Asul" else "Pula"
-        override val num = listOf("sero", "usa", "duha", "tulo", "upat", "lima", "unom", "pito")
+        override val num = listOf("sero", "usa", "duha", "tulo", "upat", "lima", "unom", "pito", "walo", "siyam")
         override val love = "sero"
         override fun all(n: String) = "${cap(n)} tabla."
         override fun bare(hi: Int, lo: Int) = if (hi == lo) all(num[hi]) else "${cap(num[hi])} ${num[lo]}."
@@ -200,6 +207,8 @@ object ShortCalls {
         override val newMatch = "Bag-ong duwa."
         override fun readGames(hi: Int, lo: Int) = "Games " + (if (hi == lo) "${num[hi]} tabla." else "${num[hi]} ${num[lo]}.")
         override fun readSets(hi: Int, lo: Int) = "Sets " + (if (hi == lo) "${num[hi]} tabla." else "${num[hi]} ${num[lo]}.")
+        override val gamesLabel = "Games."
+        override val setsLabel = "Sets."
         override fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>) =
             "Midaog ang $w, ${num[ws]} ${num[ls]}. " + sets.joinToString(", ") { r ->
                 if (r.matchTiebreak) "super tiebreak ${r.tiebreakUs} ${r.tiebreakThem}" else "${Cebuano.num(r.us)} ${Cebuano.num(r.them)}"
@@ -225,8 +234,9 @@ object ShortCalls {
     private fun teamWord(t: Team, s: CallSettings) = custom(t, s) ?: w(s.lang).team(t)
 
     /** "Four three.", "Three all.", "One love." with the leader first. */
+    private fun bareMax(lang: Lang) = if (lang.webOnly) 9 else 7
     private fun bare(hi: Int, lo: Int, lang: Lang): Seg =
-        if (hi <= 7) Seg(if (hi == lo) "s_all_$hi" else "s_n_${hi}_$lo", w(lang).bare(hi, lo))
+        if (hi <= bareMax(lang)) Seg(if (hi == lo) "s_all_$hi" else "s_n_${hi}_$lo", w(lang).bare(hi, lo))
         else Seg(null, "$hi $lo.")
 
     private fun gamesBare(st: MatchState, lang: Lang): Seg = bare(maxOf(st.gamesUs, st.gamesThem), minOf(st.gamesUs, st.gamesThem), lang)
@@ -246,7 +256,21 @@ object ShortCalls {
             val c = custom(adv, s)
             return Seg(if (c == null) "s_adv_${key(adv)}" else null, w(s.lang).adv(teamWord(adv, s)))
         }
+        if (s.lang.webOnly && state.inTiebreak) {
+            // Compact languages: "Blue. Four three." from the leader's colour and a bare score, no per-score tiebreak lines.
+            val pu = state.points(Team.US); val pt = state.points(Team.THEM)
+            return bare(maxOf(pu, pt), minOf(pu, pt), s.lang)
+        }
         return Calls.pointCall(state, s)
+    }
+
+    /** Tiebreak leader in compact languages ("Blue."), said before the bare score. */
+    private fun tbLeader(state: MatchState, s: CallSettings): Seg? {
+        if (!s.lang.webOnly || !state.inTiebreak) return null
+        val pu = state.points(Team.US); val pt = state.points(Team.THEM)
+        if (pu == pt) return null
+        val t = if (pu > pt) Team.US else Team.THEM
+        return Seg(if (custom(t, s) == null) "s_lead_${key(t)}" else null, cap(teamWord(t, s)) + ".")
     }
 
     fun afterRally(t: Transition, s: CallSettings): Announcement {
@@ -264,7 +288,7 @@ object ShortCalls {
                 val wn = t.setWinner
                 out += Seg(if (custom(wn, s) == null) "s_set_${key(wn)}" else null, words.set(teamWord(wn, s)))
                 if (!r.matchTiebreak) out += bare(maxOf(r.us, r.them), minOf(r.us, r.them), s.lang)
-                if (st.setsUs == st.setsThem && st.config.setsToWin > 1) out += Seg("s_rd_sets_all_${st.setsUs}", words.readSets(st.setsUs, st.setsThem))
+                if (st.setsUs == st.setsThem && st.config.setsToWin > 1) out += setsSegs(st.setsUs, st.setsThem, s.lang)
                 if (t.matchTiebreakStarted) out += Seg("s_super_tb", words.superTb)
                 changeEnds()
                 if (s.announceServer) out += serveSeg(st, s)
@@ -282,6 +306,7 @@ object ShortCalls {
                 if (s.announceServer) out += serveSeg(st, s)
             }
             else -> {
+                tbLeader(st, s)?.let { out += it }
                 out += pointCall(st, s)
                 changeEnds()
             }
@@ -298,44 +323,51 @@ object ShortCalls {
             // Default teams: "Game, set and match, Blue! Sets two one." from recorded clips, in the chosen voice.
             if (custom(wn, s) == null && ws <= 4) return Announcement(listOf(
                 Seg("s_match_${key(wn)}", words.match(teamWord(wn, s))),
-                Seg("s_rd_sets_${ws}_$ls", words.readSets(ws, ls)),
-            ))
+            ) + setsSegs(ws, ls, s.lang))
             return Announcement(listOf(Seg(null, words.won(cap(teamWord(wn, s)), ws, ls, state.completedSets))))
         }
         val out = ArrayList<Seg>()
         if (state.inMatchTiebreak) out += Seg("s_super_tb", words.superTb)
         else if (state.inTiebreak) out += Seg("tiebreak", Calls.book(s.lang).tiebreak)
+        tbLeader(state, s)?.let { out += it }
         out += pointCall(state, s)
         if (!state.inMatchTiebreak) out += readGames(state, s.lang)
-        readSets(state, s.lang)?.let { out += it }
+        out += readSets(state, s.lang)
         return Announcement(out)
     }
 
-    private fun readGames(state: MatchState, lang: Lang): Seg {
+    private fun readGames(state: MatchState, lang: Lang): List<Seg> {
         val hi = maxOf(state.gamesUs, state.gamesThem); val lo = minOf(state.gamesUs, state.gamesThem)
-        return Seg(if (hi <= 7) (if (hi == lo) "s_rd_games_all_$hi" else "s_rd_games_${hi}_$lo") else null, w(lang).readGames(hi, lo))
+        if (lang.webOnly) return listOf(Seg("s_rd_games", w(lang).gamesLabel), bare(hi, lo, lang))
+        return listOf(Seg(if (hi <= 7) (if (hi == lo) "s_rd_games_all_$hi" else "s_rd_games_${hi}_$lo") else null, w(lang).readGames(hi, lo)))
     }
 
-    private fun readSets(state: MatchState, lang: Lang): Seg? {
-        if (state.config.setsToWin == 1 || (state.setsUs == 0 && state.setsThem == 0)) return null
-        val hi = maxOf(state.setsUs, state.setsThem); val lo = minOf(state.setsUs, state.setsThem)
-        return Seg(if (hi <= 4) (if (hi == lo) "s_rd_sets_all_$hi" else "s_rd_sets_${hi}_$lo") else null, w(lang).readSets(hi, lo))
+    /** "Sets two one." In compact languages a "Sets." clip and a bare score clip. */
+    private fun setsSegs(a: Int, b: Int, lang: Lang): List<Seg> {
+        val hi = maxOf(a, b); val lo = minOf(a, b)
+        if (lang.webOnly) return listOf(Seg("s_rd_sets", w(lang).setsLabel), bare(hi, lo, lang))
+        return listOf(Seg(if (hi <= 4) (if (hi == lo) "s_rd_sets_all_$hi" else "s_rd_sets_${hi}_$lo") else null, w(lang).readSets(hi, lo)))
+    }
+
+    private fun readSets(state: MatchState, lang: Lang): List<Seg> {
+        if (state.config.setsToWin == 1 || (state.setsUs == 0 && state.setsThem == 0)) return emptyList()
+        return setsSegs(state.setsUs, state.setsThem, lang)
     }
 
     /** "What set?": "Second set. Sets one love." */
     fun whatSet(state: MatchState, s: CallSettings): Announcement {
         val n = state.setNumber
         val out = mutableListOf(Seg(if (n == 1) "sets_first" else if (n <= 7) "set_no_$n" else null, Calls.book(s.lang).setNumber(n)))
-        readSets(state, s.lang)?.let { out += it }
+        out += readSets(state, s.lang)
         return Announcement(out)
     }
 
     /** "How many games?": "Games four three. Sets one all." */
-    fun whatGames(state: MatchState, s: CallSettings): Announcement = Announcement(listOfNotNull(readGames(state, s.lang), readSets(state, s.lang)))
+    fun whatGames(state: MatchState, s: CallSettings): Announcement = Announcement(readGames(state, s.lang) + readSets(state, s.lang))
 
     /** Everything the short script can say in one language, including the lines it shares with [Calls]. */
     fun voiceCatalog(lang: Lang): Map<String, String> {
-        val shared = Regex("^(pts_|deuce|tb_|tiebreak|change_ends|sets_first|set_no_|rules_|mic_off|louder|softer|one_more_set)")
+        val shared = Regex("^(pts_|deuce|${if (lang.webOnly) "" else "tb_|"}tiebreak|change_ends|sets_first|set_no_|rules_|mic_off|louder|softer|one_more_set)")
         val m = LinkedHashMap<String, String>()
         m.putAll(clipCatalog(lang))
         Calls.clipCatalog(lang).forEach { (k, v) -> if (shared.containsMatchIn(k)) m[k] = v }
@@ -348,11 +380,11 @@ object ShortCalls {
     /** Undo: "Back to thirty, fifteen." */
     fun undo(state: MatchState, s: CallSettings): Announcement =
         if (state.isOver) fullScore(state, s)
-        else Announcement(listOf(Seg("s_back_to", w(s.lang).backTo), lower(pointCall(state, s))))
+        else Announcement(listOfNotNull(Seg("s_back_to", w(s.lang).backTo), tbLeader(state, s), lower(pointCall(state, s))))
 
     /** A spoken score that cannot be right: "Not possible. It's thirty, fifteen." */
     fun noMatch(state: MatchState, s: CallSettings): Announcement =
-        Announcement(listOf(Seg("s_not_possible", w(s.lang).notPossible), lower(pointCall(state, s))))
+        Announcement(listOfNotNull(Seg("s_not_possible", w(s.lang).notPossible), tbLeader(state, s), lower(pointCall(state, s))))
 
     fun newMatch(config: MatchConfig, s: CallSettings) =
         Announcement(listOf(Seg("s_new_match", w(s.lang).newMatch), serveSeg(PadelScoring.initial(config), s)))
@@ -385,11 +417,17 @@ object ShortCalls {
             m["s_serve_${k}_left"] = words.servesFrom(n, Side.LEFT, true)
             m["s_serve_${k}_right"] = words.servesFrom(n, Side.RIGHT, true)
         }
-        for (hi in 0..7) for (lo in 0..hi) {
+        val compact = lang.webOnly
+        for (hi in 0..bareMax(lang)) for (lo in 0..hi) {
             if (hi == lo) m["s_all_$hi"] = words.bare(hi, lo) else m["s_n_${hi}_$lo"] = words.bare(hi, lo)
+            if (compact || hi > 7) continue
             if (hi == lo) m["s_rd_games_all_$hi"] = words.readGames(hi, lo) else m["s_rd_games_${hi}_$lo"] = words.readGames(hi, lo)
         }
-        for (hi in 1..4) for (lo in 0..hi) {
+        if (compact) {
+            m["s_rd_games"] = words.gamesLabel
+            m["s_rd_sets"] = words.setsLabel
+            for (t in Team.entries) m["s_lead_${key(t)}"] = cap(words.team(t)) + "."
+        } else for (hi in 1..4) for (lo in 0..hi) {
             if (hi == lo) m["s_rd_sets_all_$hi"] = words.readSets(hi, lo) else m["s_rd_sets_${hi}_$lo"] = words.readSets(hi, lo)
         }
         m["s_golden"] = words.golden

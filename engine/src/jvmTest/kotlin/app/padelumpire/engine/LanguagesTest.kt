@@ -52,7 +52,9 @@ class LanguagesTest {
         val en = ShortCalls.voiceCatalog(Lang.EN)
         for (lang in newLangs) {
             val m = ShortCalls.voiceCatalog(lang)
-            assertEquals(en.keys, m.keys)
+            // The compact languages share one smaller set of lines (no per-score tiebreak or readout lines).
+            assertEquals(ShortCalls.voiceCatalog(Lang.CA).keys, m.keys)
+            assertTrue(m.keys.none { it.startsWith("tb_") || it.startsWith("s_rd_games_") || it.startsWith("s_rd_sets_") })
             // Lines that are the same word in both languages (tennis English used in Bisaya, "ACE!").
             val same = m.filter { (k, v) -> v == en[k] }.keys
             val allowed = Regex("^(hype_(ace|match_point|set_point|bagel|comeback|break|hat_trick)|tiebreak|pts_|deuce|s_super_tb|s_golden|s_set_|s_adv_|s_game_)")
