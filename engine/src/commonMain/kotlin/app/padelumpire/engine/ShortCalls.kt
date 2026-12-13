@@ -187,7 +187,13 @@ object ShortCalls {
         val words = w(s.lang)
         if (state.isOver) {
             val wn = state.winner!!
-            return Announcement(listOf(Seg(null, words.won(cap(teamWord(wn, s)), state.sets(wn), state.sets(wn.other()), state.completedSets))))
+            val ws = state.sets(wn); val ls = state.sets(wn.other())
+            // Default teams: "Game, set and match, Blue! Sets two one." from recorded clips, in the chosen voice.
+            if (custom(wn, s) == null && ws <= 4) return Announcement(listOf(
+                Seg("s_match_${key(wn)}", words.match(teamWord(wn, s))),
+                Seg("s_rd_sets_${ws}_$ls", words.readSets(ws, ls)),
+            ))
+            return Announcement(listOf(Seg(null, words.won(cap(teamWord(wn, s)), ws, ls, state.completedSets))))
         }
         val out = ArrayList<Seg>()
         if (state.inMatchTiebreak) out += Seg("s_super_tb", words.superTb)

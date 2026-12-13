@@ -348,3 +348,16 @@ details > * + * { margin-top: 8px; }
 .cboard .tools { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: 2cqh; }
 .cboard.wide .tools { left: auto; right: 1.2%; top: auto; bottom: 2.5cqh; transform: none; }
 .cboard.tall .tools { top: auto; bottom: 20px; }
+
+/* Who serves, and from which side, readable from across the court: each team panel has a faint centre line, and the
+   half the serve goes from glows and fades on the serving team's panel. */
+.half, .chalf { isolation: isolate; }
+.sdiv { position: absolute; top: 4%; bottom: 4%; left: 50%; width: 0; border-left: 3px dashed var(--name, currentColor); opacity: .3; pointer-events: none; z-index: -1;
+  -webkit-mask: linear-gradient(#000 0 16%, transparent 16% 84%, #000 84%); mask: linear-gradient(#000 0 16%, transparent 16% 84%, #000 84%); }
+.chalf .sdiv { border-left-color: currentColor; }
+.szone { position: absolute; top: 0; bottom: 0; width: 50%; pointer-events: none; z-index: -1; background: var(--box-on); animation: szone 1.6s ease-in-out infinite; }
+.chalf .szone { background: currentColor; }
+.szone.l { left: 0; }
+.szone.r { right: 0; }
+@keyframes szone { 0%, 100% { opacity: .1; } 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .szone { animation: none; opacity: .3; } }

@@ -45,8 +45,10 @@ data class WebSettings(
     val names get() = TeamNames(usName.ifBlank { "Team A" }, themName.ifBlank { "Team B" })
     val voiceLang: Lang get() = voiceLanguage ?: language
     val listenLang: Lang get() = listenLanguage ?: language
+    // The umpire says Blue and Red (or Team A and B), never the typed names: only those words are recorded in every
+    // voice, and anything without a recording would have to fall back to the phone's own, different voice.
     val calls get() = CallSettings(
-        names, scoreOrder, announceChangeEnds, if (shortCalls) shortServeCall else announceServer, voiceLang, short = shortCalls,
+        TeamNames(), scoreOrder, announceChangeEnds, if (shortCalls) shortServeCall else announceServer, voiceLang, short = shortCalls,
     )
     val wakeWords get() = extraWakeWords.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     fun matchConfig() = MatchConfig(
