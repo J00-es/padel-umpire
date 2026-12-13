@@ -533,6 +533,8 @@ function Board(p: BoardProps) {
     return (
       <div class={`half ${t === 'US' ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t)}, ${pts}${serving ? ', serving' : ''}. Tap to score, double tap or swipe down to take one off.`}>
+        {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
+        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
         <i class="stripe" />
         <span class="name">{namesOf(s, v, t)}</span>
         <span class="pts"><Roll value={pts} /></span>
@@ -566,7 +568,7 @@ function Board(p: BoardProps) {
 /**
  * The Court theme: the first app's scoreboard, kept exactly: court green, Team A in ball yellow and Team B in sky blue,
  * giant points, and in the middle the set, games, sets and the finished sets. The serving side also shows a padel ball
- * and L or R for the side the serve goes from.
+ * and L or R for the side the serve goes from, and that half of the serving team's panel pulses (see .szone).
  */
 function CourtBoard(p: BoardProps) {
   const { s, v } = p
@@ -577,6 +579,8 @@ function CourtBoard(p: BoardProps) {
     return (
       <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
+        {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
+        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
         <span class="cname"><span>{defaultName(s, t, true)}</span></span>
         <span class="cpts"><Roll value={pts} /></span>
         {serving && v.box && <button class="cserve" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}

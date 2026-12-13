@@ -5819,7 +5819,11 @@ class ShortCalls {
     var words = w(this, s.q1r_1);
     if (state.k1w()) {
       var wn = ensureNotNull(state.n1m_1);
-      return new Announcement(listOf(new Seg(null, words.k24(cap_0(this, teamWord(this, wn, s)), state.i1w(wn), state.i1w(wn.w1p()), state.i1m_1))));
+      var ws = state.i1w(wn);
+      var ls = state.i1w(wn.w1p());
+      if (custom_0(this, wn, s) == null && ws <= 4)
+        return new Announcement(listOf_0([new Seg('s_match_' + key_0(this, wn), words.e24(teamWord(this, wn, s))), new Seg('s_rd_sets_' + ws + '_' + ls, words.j24(ws, ls))]));
+      return new Announcement(listOf(new Seg(null, words.k24(cap_0(this, teamWord(this, wn, s)), ws, ls, state.i1m_1))));
     }
     var out = ArrayList.h();
     if (state.k1m_1) {
@@ -7389,7 +7393,7 @@ class WebSettings {
     return tmp0_elvis_lhs == null ? this.g26_1 : tmp0_elvis_lhs;
   }
   e27() {
-    return new CallSettings(this.g27(), this.p26_1, this.q26_1, this.a27_1 ? this.b27_1 : this.r26_1, this.d27(), this.a27_1);
+    return new CallSettings(new TeamNames(), this.p26_1, this.q26_1, this.a27_1 ? this.b27_1 : this.r26_1, this.d27(), this.a27_1);
   }
   h27() {
     // Inline function 'kotlin.collections.map' call

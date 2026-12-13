@@ -1,5 +1,5 @@
-// The umpire's voice: pre-rendered studio clips played gap-free through Web Audio, with the phone's own voice
-// for anything that has no clip (custom team names, rare lines).
+// The umpire's voice: pre-rendered studio clips played gap-free through Web Audio. Every word comes from the chosen
+// voice's own recordings; a line with no recording is skipped, never read by the phone's own (different) voice.
 
 export type Seg = { clip: string | null; text: string }
 
@@ -147,7 +147,8 @@ class Announcer {
         while (i < segs.length && bufs[i]) run.push(bufs[i++]!)
         await this.playRun(run, gen)
       } else {
-        await this.speakText(segs[i++].text, lang)
+        // No recording of this line in the chosen voice: skip it rather than switch to the phone's own voice.
+        i++
       }
     }
     if (gen === this.generation) this.setSpeaking(false)
@@ -171,23 +172,6 @@ class Announcer {
       // Safety net if onended never fires (tab hidden, context interrupted).
       window.setTimeout(res, (t - ctx.currentTime) * 1000 + 800)
     }).then(() => { if (gen === this.generation) this.sources = [] })
-  }
-
-  private speakText(text: string, lang: 'EN' | 'ES'): Promise<void> {
-    if (!('speechSynthesis' in window) || !text.trim()) return Promise.resolve()
-    return new Promise<void>(res => {
-      const u = new SpeechSynthesisUtterance(text)
-      u.lang = lang === 'ES' ? 'es-ES' : 'en-GB'
-      const v = speechSynthesis.getVoices().find(v => v.lang.replace('_', '-') === u.lang && v.localService)
-        ?? speechSynthesis.getVoices().find(v => v.lang.replace('_', '-').startsWith(u.lang.slice(0, 2)))
-      if (v) u.voice = v
-      u.rate = 0.95
-      u.volume = Math.min(1, this.loudness / 100)
-      u.onend = () => res()
-      u.onerror = () => res()
-      speechSynthesis.speak(u)
-      window.setTimeout(res, 8000 + text.length * 80)
-    })
   }
 }
 
