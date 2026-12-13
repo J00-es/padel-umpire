@@ -12,6 +12,7 @@ import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
+import { startRemote, stopRemote } from './remote'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court'
@@ -657,8 +658,15 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
 
   const onDown = (e: PointerEvent) => {
     announcer.unlock()
-    if (drag.current) return
-    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: e.clientY, num: numOf(e), edge: e.clientY > window.innerHeight - 48, steps: 0 }
+    // A new touch always starts afresh: if the end of the last one was lost, it must not block the board.
+    if (drag.current && drag.current.id === e.pointerId) return
+    const num = numOf(e)
+    drag.current = { id: e.pointerId, x0: e.clientX, y0: e.clientY, at: e.clientY, num, edge: e.clientY > window.innerHeight - 48, steps: 0 }
+    // Keep the rest of a swipe on the board: the rolling number under the finger is replaced as it changes, and
+    // Safari on iPad then stops sending the swipe's moves and its end. Buttons keep their own clicks.
+    if (num && !(e.target as HTMLElement).closest('button')) {
+      try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId) } catch { /* pointer already gone */ }
+    }
   }
   const onMove = (e: PointerEvent) => {
     const d = drag.current
@@ -729,19 +737,37 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       clearTimeout(timer)
       holdTimer = window.setTimeout(() => { held = true; count = 0; joined = 0; lastN = 0; act.read() }, 800)
     }
+    /** One finished press, from a key or a media button. */
+    const press = () => {
+      if (count === 0 && lastN > 0 && downAt - lastAt < LATE) joined = lastN
+      lastN = 0
+      count++
+      clearTimeout(timer)
+      timer = window.setTimeout(fire, GAP)
+    }
     const up = (e: KeyboardEvent) => {
       if (!mine(e)) return
       e.preventDefault()
       clearTimeout(holdTimer)
       if (held || Date.now() - downAt > 800) return
-      if (count === 0 && lastN > 0 && downAt - lastAt < LATE) joined = lastN
-      lastN = 0
-      count++
-      timer = window.setTimeout(fire, GAP)
+      press()
     }
+    // Media buttons (play/pause, next, previous) reach the page only while it plays media: see remote.ts.
+    const media = () => {
+      if (blocked.current && !vRef.current.askServe) return
+      announcer.unlock()
+      downAt = Date.now()
+      press()
+    }
+    const arm = () => startRemote(media)
+    arm()
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); clearTimeout(timer); clearTimeout(holdTimer) }
+    window.addEventListener('pointerdown', arm)
+    return () => {
+      window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('pointerdown', arm)
+      clearTimeout(timer); clearTimeout(holdTimer); stopRemote()
+    }
   }, [])
 
   const tools = <span class="tools"><button class={`chip mic ${p.mic}`} onPointerDown={stop} onPointerUp={stop} onClick={p.toggleMic} aria-label="Microphone">● MIC</button></span>
@@ -946,6 +972,37 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
 
 // ---------- Controls (Controls.dc.html) ----------
 
+/**
+ * Press your clicker and see what the page receives. Volume buttons never reach a web page (the phone changes
+ * the volume first), so a clicker that only sends volume needs its keyboard or media mode, or the Android app.
+ */
+function ClickerTest(p: { s: S }) {
+  const { s } = p
+  const [state, setState] = useState<'idle' | 'wait' | 'none' | string>('idle')
+  useEffect(() => {
+    if (state !== 'wait') return
+    const name = (k: string) => ({ ' ': 'SPACE', MediaPlayPause: 'PLAY/PAUSE', MediaTrackNext: 'NEXT', MediaTrackPrevious: 'PREVIOUS' } as Record<string, string>)[k] ?? k.toUpperCase()
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'AudioVolumeUp' || e.key === 'AudioVolumeDown') { setState('volume'); return }
+      e.preventDefault(); setState('ok:' + name(e.key))
+    }
+    startRemote(src => setState('ok:' + src.replace('media:', '').toUpperCase()))
+    window.addEventListener('keydown', key)
+    const t = window.setTimeout(() => setState(x => x === 'wait' ? 'none' : x), 10_000)
+    return () => { window.removeEventListener('keydown', key); clearTimeout(t); stopRemote() }
+  }, [state === 'wait'])
+  const ok = state.startsWith('ok:')
+  return (
+    <div class="ctest">
+      <button class="pchip it" data-test="clickerTest" onClick={() => setState('wait')}>{state === 'wait' ? tr(s, 'PRESS YOUR CLICKER…', 'PULSA TU MANDO…') : tr(s, 'TEST MY CLICKER', 'PROBAR MI MANDO')}</button>
+      {ok && <p class="ok">✓ {tr(s, 'Works', 'Funciona')}: {state.slice(3)}</p>}
+      {(state === 'none' || state === 'volume') && <p class="warn">{tr(s,
+        'Nothing reached the app. If your clicker only turns the phone volume up or down, a web page can’t read it: phones keep the volume buttons to themselves. Switch the clicker to its keyboard or media mode (many have an Android or “key” button that sends Enter), use a presenter remote, or use the PadelPop Android app, which reads volume buttons.',
+        'No llegó nada a la app. Si tu mando solo sube o baja el volumen, una página web no puede leerlo: el teléfono se queda los botones de volumen. Cambia el mando a modo teclado o multimedia (muchos tienen un botón Android que envía Enter), usa un mando de presentaciones o la app PadelPop de Android, que sí lee el volumen.')}</p>}
+    </div>
+  )
+}
+
 function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mic: string; toggleMic: () => void; back: () => void }) {
   const { s, act } = p
   const voiceOk = speechSupported()
@@ -968,7 +1025,8 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
           <div class="pcard">
             <div class="row"><h2 class="it">{tr(s, 'CLICKER', 'MANDO')}</h2><span class="it" style={{ color: C.yellow, fontSize: 13 }}>{tr(s, 'ALWAYS ON', 'SIEMPRE ACTIVO')}</span></div>
             <p><span class="key it">1×</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">2×</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">3×</span>{tr(s, 'Undo', 'Deshacer')} <span class="key it">{tr(s, 'Hold', 'Mantener')}</span>{tr(s, 'Read score', 'Leer marcador')}</p>
-            <p>{tr(s, 'A Bluetooth presenter remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones Bluetooth o un teclado, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
+            <p>{tr(s, 'A Bluetooth presenter remote, media remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones, de música o un teclado Bluetooth, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
+            <ClickerTest s={s} />
           </div>
           <div class="pcard">
             <div class="row"><h2 class="it">{tr(s, 'VOICE', 'VOZ')}</h2><Switch on={p.mic !== 'off'} label="Voice" set={() => p.toggleMic()} /></div>

@@ -206,6 +206,14 @@ function limiter(c: BaseAudioContext) {
   return l
 }
 
+/** On iPhone and iPad, Web Audio counts as 'ambient' sound, so the silent switch or Silent Mode mutes every sound
+ * effect, the intro and the umpire. Asking for 'playback' makes them play like a video does (Safari 17 and later).
+ * Left alone while the microphone is listening, which needs its own session. */
+export function playbackSession() {
+  const a = (navigator as any).audioSession
+  if (a && (a.type === 'auto' || a.type === 'ambient')) { try { a.type = 'playback' } catch { /* not allowed */ } }
+}
+
 class Music {
   private c: AudioContext | null = null
   private master: GainNode | null = null
@@ -223,7 +231,7 @@ class Music {
     document.addEventListener('visibilitychange', () => {
       this.hidden = document.visibilityState === 'hidden'
       if (this.hidden) void this.c?.suspend().catch(() => {})
-      else if (this.c) void this.c.resume().catch(() => {})
+      else if (this.c && this.c.state !== 'closed') void this.c.resume().catch(() => {})
     })
   }
 
@@ -243,10 +251,11 @@ class Music {
   }
   /** True when the browser still needs a tap before any sound can play. */
   locked() { return this.ctx().state !== 'running' }
-  /** Call from inside a tap. */
+  /** Call from inside a tap. iOS can also leave the context 'interrupted' (a call, Siri, another app). */
   unlock() {
+    playbackSession()
     const c = this.ctx()
-    if (c.state === 'suspended' && !this.hidden) void c.resume().catch(() => {})
+    if (c.state !== 'running' && c.state !== 'closed' && !this.hidden) void c.resume().catch(() => {})
   }
   /** Where one-off sounds go, so they follow the volume and the mute. */
   out(): AudioNode { this.ctx(); return this.master! }

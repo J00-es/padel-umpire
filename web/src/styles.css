@@ -252,6 +252,8 @@ details > * + * { margin-top: 8px; }
 /* ---------- Numbers you can change in place: they roll like a slot machine ---------- */
 .roll { position: relative; display: inline-grid; vertical-align: top; line-height: inherit; }
 .roll > span { grid-area: 1 / 1; display: block; text-align: center; }
+/* The finger always lands on the number box itself, never on the digit that is about to be swapped out. */
+.roll, .roll > span { pointer-events: none; }
 .roll .ri.up { animation: rollInUp .26s cubic-bezier(.2, .9, .3, 1.15) both; }
 .roll .ri.down { animation: rollInDown .26s cubic-bezier(.2, .9, .3, 1.15) both; }
 .roll .ro.up { animation: rollOutUp .22s ease-in both; }
