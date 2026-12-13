@@ -509,6 +509,8 @@ function Roll(p: { value: string | number }) {
 type BoardProps = {
   s: S; v: View; portrait: boolean; embed?: boolean; tools?: ComponentChildren; overlay?: ComponentChildren; actions?: ComponentChildren; court?: boolean
   handlers?: Record<string, (e: any) => void>
+  /** The Aerial test theme: the court seen from above. */
+  aerial?: boolean
   /** Tapping the serve ball gives the serve to the other team. */
   switchServer?: () => void
 }
@@ -525,6 +527,7 @@ function badgeOf(s: S, v: View, court?: boolean) {
 
 /** The scoreboard itself, also drawn small in the theme picker. Every number has data-num, so it can be changed in place. */
 function Board(p: BoardProps) {
+  if (p.aerial) return <AerialBoard {...p} />
   if (p.court) return <CourtBoard {...p} />
   const { s, v } = p
   const team = (t: Team) => v.defaultNames ? defaultName(s, t) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
@@ -611,6 +614,62 @@ function CourtBoard(p: BoardProps) {
         {hist && <span class="chist">{hist}</span>}
       </div>
       {half('THEM')}
+      {p.tools}
+      {p.actions}
+      {p.overlay}
+    </div>
+  )
+}
+
+/**
+ * The Aerial theme (a test): the court seen from above in the Court colours. The net runs down the middle with the set,
+ * games and sets on a card over it; each half has its back wall, service line and centre line. The box the server
+ * serves from (behind the service line, on their left or right) is lit and pulses, with a SERVE LEFT or RIGHT pill.
+ * In landscape Team A faces right, so its left is the top; Team B faces left, so its left is the bottom. In portrait
+ * Team A is on top facing down (its left is screen right) and Team B faces up (its left is screen left).
+ */
+function AerialBoard(p: BoardProps) {
+  const { s, v } = p
+  const badge = badgeOf(s, v, true)
+  const half = (t: Team) => {
+    const serving = !v.winner && v.server === t && !!v.box
+    const pts = t === 'US' ? v.pointsUs : v.pointsThem
+    const left = v.box === 'LEFT'
+    // Which way the lit box sits across the half: top or bottom in landscape, right or left in portrait.
+    const first = t === 'US' ? left : !left
+    return (
+      <div class={`ahalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+        aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? `, ${tr(s, 'serving from the', 'saca desde la')} ${left ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}` : ''}`}>
+        <i class="asvc" aria-hidden="true" /><i class="actr" aria-hidden="true" />
+        {serving && <div class={`abox ${first ? 'k1' : 'k2'}`} data-test="serveZone" data-box={v.box}>
+          <button class="apill" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
+            onClick={() => p.switchServer?.()} aria-label={tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}>
+            <Ball /><span>{left ? tr(s, 'SERVE LEFT', 'SAQUE IZQ.') : tr(s, 'SERVE RIGHT', 'SAQUE DER.')}</span>
+          </button>
+        </div>}
+        <span class="aname"><span>{defaultName(s, t, true)}</span></span>
+        <span class="apts"><Roll value={pts} /></span>
+      </div>
+    )
+  }
+  const pair = (kind: 'games' | 'sets', a: number, b: number) => (
+    <span class={`apair p-${kind}`}>
+      <b class="ca" data-num={`${kind}-US`}><Roll value={a} /></b><i>–</i><b class="cb" data-num={`${kind}-THEM`}><Roll value={b} /></b>
+    </span>
+  )
+  const hist = (v.completedSets ?? []).map((x: any) => x.label).join('  ')
+  return (
+    <div class={`aboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
+      <div class="acourt">
+        {half('US')}
+        {half('THEM')}
+        <i class="anet" aria-hidden="true" /><i class="apost p1" aria-hidden="true" /><i class="apost p2" aria-hidden="true" />
+        <div class="acard">
+          <div class="ac-set"><span class="aset">SET {v.setNumber}</span>{badge && <span class="abadge">{badge}</span>}</div>
+          <div class="ac-g"><span class="alab">{tr(s, 'GAMES', 'JUEGOS')}</span>{pair('games', v.gamesUs, v.gamesThem)}</div>
+          <div class="ac-s"><span class="alab">SETS</span>{pair('sets', v.setsUs, v.setsThem)}{hist && <span class="ahist">{hist}</span>}</div>
+        </div>
+      </div>
       {p.tools}
       {p.actions}
       {p.overlay}
@@ -812,7 +871,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   )
   return (
     <>
-      <Board s={s} v={v} portrait={vp.portrait} court={court} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
+      <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
         switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }} />
       {v.askServe && !editing && <ServeFirst es={s.language === 'ES'} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
@@ -1084,7 +1143,7 @@ function Mini(p: { s: S; theme: Theme; v: View }) {
   }, [])
   return (
     <div ref={ref} class={`mini ${themeClass(p.theme)}`}>
-      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={isCourt(p.theme)} /></div>
+      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={isCourt(p.theme)} aerial={p.theme === 'aerial'} /></div>
     </div>
   )
 }
@@ -1098,7 +1157,7 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
     sunlight: tr(s, 'Black on white. Dark screens wash out in direct sun, so this is the one for outdoor courts at midday.', 'Negro sobre blanco. Las pantallas oscuras no se ven al sol, así que este es para pistas exteriores a mediodía.'),
     clash: tr(s, 'Solid blue and orange halves, so you know whose side is whose at a glance.', 'Mitades azul y naranja sólidas, para saber de un vistazo de quién es cada lado.'),
     arcade: tr(s, 'Neon digits on black: cyan for Blue, amber for Red. For fun nights.', 'Cifras neón sobre negro: cian para azules, ámbar para rojos. Para noches divertidas.'),
-    aerial: tr(s, 'Test: the Court board, but the serve side is shown as if you looked down on the court. Team A faces right, so its left is the top half; Team B faces left, so its left is the bottom half.', 'Prueba: el marcador Court, pero el lado del saque se ve como desde arriba de la pista. El Equipo A mira a la derecha, así que su izquierda es la mitad de arriba; el Equipo B mira a la izquierda, así que su izquierda es la mitad de abajo.'),
+    aerial: tr(s, 'Test: the court seen from above, in the Court colours. The score card sits on the net, and the box the server serves from lights up with SERVE LEFT or SERVE RIGHT. Team A faces right, so its left is the top; Team B faces left, so its left is the bottom.', 'Prueba: la pista vista desde arriba, con los colores de Court. El marcador está sobre la red y se ilumina la zona desde donde se saca, con SAQUE IZQ. o SAQUE DER. El Equipo A mira a la derecha, así que su izquierda es arriba; el Equipo B mira a la izquierda, así que su izquierda es abajo.'),
     court: tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle. The default.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro. El predeterminado.'),
   }
   const t = p.theme
