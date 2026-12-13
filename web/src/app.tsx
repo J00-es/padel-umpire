@@ -413,9 +413,9 @@ type Entry = { name: string; player?: Player }
 function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
   const { s, act } = p
   const v = useViewport()
-  const L = s.lineup ?? {}
-  const [names, setNames] = useState<string[]>([L.usLeft ?? '', L.usRight ?? '', L.themLeft ?? '', L.themRight ?? ''].map(n => n.toUpperCase()))
-  const [at, setAt] = useState(() => { const i = names.indexOf(''); return i < 0 ? 0 : i })
+  // Every new match starts with four empty slots; the saved players wait in the roster below.
+  const [names, setNames] = useState<string[]>(['', '', '', ''])
+  const [at, setAt] = useState(0)
   const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
   const [ver, setVer] = useState(0)
   useEffect(() => roster.onChange(() => setVer(x => x + 1)), [])
