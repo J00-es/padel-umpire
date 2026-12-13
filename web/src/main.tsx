@@ -2,14 +2,17 @@ import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { registerSW } from 'virtual:pwa-register'
 import { App } from './app'
+import { inApp, installNative } from './native'
 import './styles.css'
 import './pop.css'
 
 // Auto-update: a new version downloads in the background. It switches over at once on the home screen, and waits
 // (with a banner) while the intro or a match is on screen so the scoreboard never reloads mid-rally.
+// Inside the Android app the files ship with the app, so there is no service worker and nothing to update.
+installNative()
 let applyUpdate: () => void = () => {}
 let notify: (ready: boolean) => void = () => {}
-const update = registerSW({
+const update = inApp ? async () => {} : registerSW({
   onNeedRefresh() {
     // The reload that switches versions skips the intro, so it never plays twice.
     applyUpdate = () => { sessionStorage.setItem('pp.skipIntro', '1'); void update(true) }

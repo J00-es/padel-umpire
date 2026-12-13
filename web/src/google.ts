@@ -3,6 +3,7 @@
 // There is no server: the browser talks to Google directly, and nothing is sent anywhere else.
 
 import { store } from './store'
+import { inApp } from './native'
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email profile'
 const FILE = 'padelpop-backup.json'
@@ -31,6 +32,8 @@ let token: { value: string; until: number } | null = null
 /** Asks Google for a short-lived access token (a popup the first time, silent afterwards). */
 async function getToken(interactive: boolean): Promise<string> {
   if (token && Date.now() < token.until - 60_000) return token.value
+  // Google does not allow its sign-in inside an app's web view.
+  if (inApp) throw new Error('Google Drive backup works on the web version (gopadelpop.vercel.app) for now, not in the Android app.')
   const id = clientId()
   if (!id) throw new Error('No Google client ID set yet. Add one in Settings → Google Drive backup.')
   await loadGis()
