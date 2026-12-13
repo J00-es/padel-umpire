@@ -404,18 +404,30 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     if (i === at && names[i]) { const a = names.slice(); a[i] = ''; setNames(a) }
     setAt(i)
   }
-  const big = v.portrait ? Math.min(76, Math.floor((v.w - 96) / 4) - 8) : 104
-  const slot = (i: number) => {
-    const [kit, deep] = kitOf(i)
-    const n = names[i]
+  // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
+  const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - 32) * 0.23))
+  const fsz = Math.round(v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
+  const overlap = Math.round(fsz * 0.26)
+  const fighter = (i: number) => {
+    const [kit] = kitOf(i)
+    const n = names[i], red = i >= 2
     return (
-      <button class={`cs-slot ${at === i ? 'on' : ''}`} style={{ '--c': kit } as any} onClick={() => tapSlot(i)}
-        aria-pressed={at === i} aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
-        <span class="cs-tag it">P{i + 1}</span>
-        {n ? <Avatar look={look(n, kit, `P${i}`)} size={big} bg={deep} label={n} />
-          : <span class="cs-empty it" style={{ width: big, height: big, fontSize: big * 0.5 }}>?</span>}
-        <span class="cs-name it">{n || '—'}</span>
-        <span class="cs-pos">{i % 2 === 0 ? tr(s, 'LEFT · REVÉS', 'IZQ · REVÉS') : tr(s, 'RIGHT · DRIVE', 'DER · DRIVE')}</span>
+      <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'}`} style={{ '--c': kit, left: `${[0, 23, 54, 77][i]}%`, '--ov': `${overlap}px` } as any}
+        onClick={() => tapSlot(i)} aria-pressed={at === i}
+        aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
+        <span class="cs-glow" aria-hidden="true" />
+        <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
+          <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
+            <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
+              {n ? <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n} />
+                : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
+            </div>
+          </div>
+        </div>
+        <span class="cs-cap">
+          <span class="cs-pos it">P{i + 1} · {i % 2 === 0 ? tr(s, 'LEFT', 'IZQ') : tr(s, 'RIGHT', 'DER')}</span>
+          <span class="cs-name it">{n || '?'}</span>
+        </span>
       </button>
     )
   }
@@ -432,7 +444,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         onContextMenu={ev => { ev.preventDefault(); clearTimeout(held.current.t); edit() }}
         onClick={() => { if (!held.current.fired) pick(e.name) }}
         aria-label={`${e.name}${i >= 0 ? `, P${i + 1}` : ''}`}>
-        <Avatar look={look(e.name, kit, e.name)} size={60} bg={deep} label={e.name} />
+        <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />
         {i >= 0 && <span class="cs-badge it">P{i + 1}</span>}
         <span class="cs-tn it">{e.name}</span>
       </button>
@@ -481,27 +493,24 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
-        <div class={`cs-stage ${v.portrait ? 'tall' : ''}`}>
-          <div class="cs-side" style={{ '--c': C.blue } as any}>
-            <span class="cs-team it">{tr(s, 'TEAM BLUE', 'EQUIPO AZUL')}</span>
-            <div class="cs-pair">{slot(0)}{slot(1)}</div>
+        <div class={`cs-arena ${v.portrait ? 'tall' : ''}`}>
+          <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
+          <div class="cs-floor" style={{ height: Math.round(fsz * 1.12) }}>
+            <span class="cs-team l it" style={{ '--c': C.blue } as any}>{tr(s, 'TEAM BLUE', 'EQUIPO AZUL')}</span>
+            <span class="cs-team r it" style={{ '--c': C.red } as any}>{tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
+            {fighter(0)}{fighter(1)}{fighter(2)}{fighter(3)}
+            <span class="cs-plaque it" style={v.portrait ? { top: 4 } : { bottom: overlap + 4 }}>{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
           </div>
-          <span class="cs-vs it" aria-hidden="true">VS</span>
-          <div class="cs-side" style={{ '--c': C.red } as any}>
-            <span class="cs-team it">{tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
-            <div class="cs-pair">{slot(2)}{slot(3)}</div>
+          <div class="cs-roster" style={{ marginTop: -overlap, paddingTop: v.portrait ? 6 : 10 }}>
+            <div class="cs-grid" role="list">
+              <button class="cs-tile add" role="listitem" onClick={() => setSheet({})}>
+                <span class="cs-plus it" aria-hidden="true">+</span>
+                <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
+              </button>
+              {entries.map(tile)}
+            </div>
+            <p class="cs-hint">{tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
           </div>
-        </div>
-        <div class="cs-roster">
-          <span class="cs-rt it">{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
-          <div class="cs-grid" role="list">
-            <button class="cs-tile add" role="listitem" onClick={() => setSheet({})}>
-              <span class="cs-plus it" aria-hidden="true">+</span>
-              <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
-            </button>
-            {entries.map(tile)}
-          </div>
-          <p class="cs-hint">{tr(s, 'Tap a slot, then a player. Hold a player to edit or add a photo.', 'Toca un hueco y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
         </div>
         {rules}
         <div class="add-foot">
