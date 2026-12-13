@@ -461,32 +461,81 @@
 .ctest .ok { color: #7CF07C; font-weight: 700; }
 .ctest .warn { color: #FFD36B; }
 
-/* Character select */
-.player-select { max-width: 1080px; margin-inline: auto; }
-.player-select .team-card {
-  background: linear-gradient(155deg, color-mix(in srgb, var(--c) 16%, #101327), #0c0d19 65%);
-  border: 1px solid color-mix(in srgb, var(--c) 68%, #15172b);
-  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--c) 80%, #15172b), 0 12px 30px #04041355;
-}
-.player-select .tn { color: color-mix(in srgb, var(--c) 66%, white); text-shadow: none; }
-.player-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.player-select .player-row { flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
-.player-stage {
-  display: grid; place-items: center; position: relative; height: clamp(95px, 23vh, 174px); min-width: 0;
-  isolation: isolate; overflow: hidden; border-radius: 12px; color: white;
-  border: 1px solid color-mix(in srgb, var(--c) 40%, #252139);
-  background: radial-gradient(ellipse at 50% 80%, color-mix(in srgb, var(--c) 44%, #171a36), #13162b 72%);
-}
-.player-stage::before {
-  content: ''; position: absolute; z-index: -1; inset: 64% -35% -45%;
-  background: repeating-linear-gradient(90deg, #ffffff19 0 1px, transparent 1px 28px),
-              repeating-linear-gradient(0deg, #ffffff18 0 1px, transparent 1px 17px);
-  transform: perspective(95px) rotateX(40deg); mask-image: linear-gradient(transparent, black 44%);
-}
-.stage-shadow { position: absolute; width: 61px; height: 12px; bottom: 3%; background: #070a1980; filter: blur(4px); border-radius: 50%; }
-.player-stage:hover, .player-stage:focus-visible { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); outline: none; }
-.player-stage > div { pointer-events: none; }
-.player-select .name-in:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
+/* ---------- Character select ---------- */
+/* The close-up stage: full width, the four fighters swoop in from their side when picked and breathe while they wait,
+   the roster of round portraits sits over their feet, and a plaque in the middle says whose turn it is. */
+.cs-arena { position: relative; margin: 2px -16px 0; overflow: hidden; isolation: isolate; }
+.cs-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden;
+  background: linear-gradient(90deg, #1F6BFF55 0%, transparent 36%, transparent 64%, #FF355055 100%), radial-gradient(ellipse at 50% 30%, #3A1C8A 0%, #160B33 55%, #0B0A16 100%); }
+.cs-beam1, .cs-beam2 { position: absolute; top: -40%; height: 180%; width: 9%; background: linear-gradient(90deg, transparent, #8C5BFF77, transparent); animation: sweep 2.4s ease-in-out infinite; }
+.cs-beam1 { left: 38%; transform: rotate(24deg); }
+.cs-beam2 { left: 54%; width: 6%; transform: rotate(-22deg); animation-delay: -1.2s; }
+.cs-floor { position: relative; }
+.cs-team { position: absolute; top: 10px; z-index: 3; font-size: 15px; letter-spacing: 2px; color: var(--c); text-shadow: 0 0 12px var(--c), 0 2px 0 #0B0A16; }
+.cs-team.l { left: 18px; } .cs-team.r { right: 18px; }
+.cs-f { position: absolute; bottom: 0; width: 23%; height: 100%; padding: 0; border: 0; background: none; color: #fff; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; }
+.cs-fig { position: relative; z-index: 1; animation: inL .55s cubic-bezier(.2, .9, .3, 1) both; }
+.cs-fig.inR { animation-name: inR; }
+.cs-breathe { animation: cs-breathe 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+.cs-f.empty .cs-fig { align-self: center; margin-bottom: calc(var(--ov) + 34px); }
+.cs-ghost { display: flex; align-items: center; justify-content: center; border-radius: 50%; color: #FFFFFF44; border: 4px dashed #FFFFFF33; background: radial-gradient(circle at 50% 40%, #FFFFFF14, #0B0A1688); }
+.cs-f.on.empty .cs-ghost { border-color: var(--c); color: var(--c); box-shadow: 0 0 26px -4px var(--c); }
+.cs-glow { position: absolute; left: -10%; right: -10%; bottom: 0; height: 75%; z-index: 0; opacity: 0;
+  background: radial-gradient(ellipse at 50% 100%, var(--c) 0%, transparent 62%); transition: opacity .2s; }
+.cs-f.on .cs-glow { opacity: .55; animation: cs-glow 1.4s ease-in-out infinite; }
+.cs-cap { position: absolute; left: 0; right: 0; bottom: calc(var(--ov) + 6px); z-index: 2; display: flex; flex-direction: column; align-items: center; gap: 0; pointer-events: none; }
+.cs-pos { font-size: 12px; letter-spacing: 1.5px; color: #E9E3FF; text-shadow: 0 2px 4px #000; }
+.cs-name { max-width: 96%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: clamp(18px, 3.6vw, 40px); line-height: 1;
+  color: #fff; text-shadow: 0 0 14px var(--c), 0 3px 0 #0B0A16, 0 0 2px #000; }
+.cs-f.on .cs-pos { color: var(--c); animation: cs-blink 1s ease-in-out infinite; }
+.cs-f:not(.on):not(.empty) .cs-fig { filter: brightness(.88); }
+.cs-plaque { position: absolute; left: 50%; z-index: 3; transform: translateX(-50%) skewX(-8deg); padding: 6px 26px; white-space: nowrap;
+  font-size: clamp(14px, 2.2vw, 22px); letter-spacing: 1.5px; color: #E6FF1A; background: linear-gradient(90deg, transparent, #0B0A16EE 14%, #0B0A16EE 86%, transparent);
+  border-top: 1px solid #FFFFFF2A; border-bottom: 1px solid #FFFFFF2A; text-shadow: 0 0 10px #E6FF1A88; }
+.cs-arena .cs-roster { position: relative; z-index: 4; padding: 0 16px 12px; background: linear-gradient(180deg, transparent 0, #0B0A16D9 38px, #0B0A16F2 100%); }
+.cs-arena.tall .cs-pos { font-size: 9px; letter-spacing: 1px; }
+.cs-arena.tall .cs-team { top: 8px; }
+.cs-arena.tall .cs-plaque { padding: 3px 14px; font-size: 13px; }
+.cs-arena.tall .cs-name { font-size: 16px; }
+.cs-arena.tall .cs-team { font-size: 10px; letter-spacing: 1px; }
+.cs-arena.tall .cs-team.l { left: 10px; } .cs-arena.tall .cs-team.r { right: 10px; }
+@keyframes cs-breathe { 50% { transform: translateY(-1.5%) scale(1.012); } }
+@keyframes cs-glow { 50% { opacity: .85; } }
+@keyframes cs-blink { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .cs-fig, .cs-breathe, .cs-f.on .cs-glow, .cs-f.on .cs-pos, .cs-beam1, .cs-beam2 { animation: none; } }
+.cs-roster { display: flex; flex-direction: column; gap: 8px; }
+.cs-rt { font-size: 15px; color: #E6FF1A; letter-spacing: 1px; text-align: center; }
+.cs-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 6px; }
+.cs-arena.tall .cs-grid { gap: 6px 2px; }
+.cs-arena.tall .cs-tile { width: 74px; }
+.cs-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 4px 0; background: none; border: 0;
+  color: #fff; -webkit-touch-callout: none; user-select: none; }
+.cs-tile > [role=img] { transition: transform .12s, box-shadow .12s; }
+.cs-tile:active > [role=img] { transform: scale(.92); }
+.cs-tile > [role=img] { border-radius: 50%; box-shadow: 0 0 0 3px #FFFFFF22, 0 4px 14px #0008; }
+.cs-tile.in > [role=img] { box-shadow: 0 0 0 3px var(--c), 0 0 16px var(--c); border-radius: 50%; }
+.cs-badge { position: absolute; bottom: 20px; right: 2px; padding: 0 6px; border-radius: 7px; font-size: 12px; background: var(--c); color: #fff; }
+.cs-tn { font-size: 12px; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cs-plus { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px;
+  background: #7BE33D; color: #0E2A05; box-shadow: inset 0 -4px 0 #4FA81F, 0 0 16px #7BE33D66; }
+.cs-tile.add .cs-tn { color: #7BE33D; }
+.cs-hint { margin: 0; font-size: 12px; color: #8E8AA8; text-align: center; }
+.cs-err { margin: 0; font-size: 14px; color: #FF8FA3; text-align: center; }
+.cs-sheet-bg { position: fixed; inset: 0; z-index: 50; background: #05040CCC; display: flex; align-items: flex-end; justify-content: center; }
+.cs-sheet { width: min(480px, 100%); max-height: 92vh; overflow: auto; box-sizing: border-box; padding: 20px 18px calc(18px + env(safe-area-inset-bottom));
+  border-radius: 24px 24px 0 0; background: #14112B; border-top: 3px solid #7B5CFF; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.cs-sh-t { font-size: 22px; color: #fff; }
+.cs-sh-av { position: relative; }
+.cs-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: #0B0A16AA; font-size: 16px; color: #E6FF1A; }
+.cs-sh-row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; width: 100%; }
+.cs-sh-b { height: 44px; padding: 0 16px; border-radius: 12px; border: 0; background: #7B5CFF; color: #fff; font-size: 15px; }
+.cs-sh-b.ghost { background: transparent; border: 2px solid #3A2F66; color: #B9B2DA; }
+.cs-sheet .start-btn { margin-left: 0; height: 48px; font-size: 20px; }
+@keyframes cs-pulse { 50% { box-shadow: 0 0 0 4px #FFFFFF40, 0 2px 0 #0006; } }
+.cs-arena.tall .cs-plus { width: 58px; height: 58px; }
+
+/* Soundtrack and player emotes */
 .soundtrack-btn {
   display: inline-flex; align-items: center; min-height: 42px; padding: 0 12px; border-radius: 10px;
   color: #e6ff1a; background: #121428; border: 1px solid #e6ff1a60; font-size: 13px; text-decoration: none;
@@ -515,5 +564,19 @@
 @media (min-width: 760px) {
   .select-layout:has(.select-soundtrack) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 30vw, 340px); gap: 12px; align-items: start; }
   .select-layout .select-lineup { grid-column: 1; grid-row: 1; min-width: 0; }
+  .select-layout:has(.select-soundtrack) .cs-arena { margin-right: 0; }
   .select-layout .select-soundtrack { position: sticky; top: 0; grid-column: 2; grid-row: 1; margin: 0; width: 100%; }
 }
+
+.cs-f:not(.empty) .cs-fig { margin-bottom: calc(var(--ov) + 27px); }
+.cs-player .roster-figure { transform-box: view-box; }
+.cs-photo-emote { transform-origin: 50% 70%; }
+.cs-photo-emote.wave { animation: roster-lean .65s ease both; }
+.cs-photo-emote.hop { animation: roster-hop .55s ease both; }
+.cs-photo-emote.spin { animation: roster-spin .55s ease both; }
+.cs-floor::after { content: ''; pointer-events: none; position: absolute; z-index: -1; inset: 62% -15% -16%;
+  background: repeating-linear-gradient(90deg, #ffffff1a 0 1px, transparent 1px 42px),
+              repeating-linear-gradient(0deg, #ffffff15 0 1px, transparent 1px 16px);
+  transform: perspective(130px) rotateX(38deg); mask-image: linear-gradient(transparent, black 68%); }
+.soundtrack-btn:disabled { opacity: .48; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .cs-photo-emote { animation: none !important; } }

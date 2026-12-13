@@ -361,3 +361,103 @@ details > * + * { margin-top: 8px; }
 .szone.r { right: 0; }
 @keyframes szone { 0%, 100% { opacity: .1; } 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .szone { animation: none; opacity: .3; } }
+
+/* ---------- Aerial (test theme): the court seen from above, Court colours ---------- */
+.aboard {
+  --ca: #E4F44A; --cb: #8FD8FF; --line: #5F8C7A; --net: #8FA79B;
+  position: fixed; inset: 0; background: #0B2F25; color: #fff; container-type: size;
+  font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; font-weight: 900; font-variant-numeric: tabular-nums;
+  user-select: none; -webkit-user-select: none; touch-action: none; overscroll-behavior: none;
+}
+.aboard.embed { position: absolute; inset: auto; left: 0; top: 0; width: 844px; height: 390px; pointer-events: none; }
+.acourt { position: absolute; inset: max(3.6cqh, env(safe-area-inset-top)) max(2.3cqw, env(safe-area-inset-right)) max(3.6cqh, env(safe-area-inset-bottom)) max(2.3cqw, env(safe-area-inset-left));
+  background: #0F3B2D; border: 2px solid var(--line); container-type: size; }
+.ahalf { position: absolute; overflow: hidden; isolation: isolate; }
+.ahalf.a { color: var(--ca); } .ahalf.b { color: var(--cb); }
+.ahalf:active { filter: brightness(1.12); }
+.asvc, .actr { position: absolute; pointer-events: none; z-index: -1; }
+.abox { position: absolute; z-index: -1; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  border: 2px solid color-mix(in srgb, currentColor 70%, transparent); }
+.abox::before { content: ''; position: absolute; inset: 0; z-index: -1; background: currentColor; animation: abox 1.6s ease-in-out infinite; }
+@keyframes abox { 0%, 100% { opacity: .08; } 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { .abox::before { animation: none; opacity: .18; } }
+.apill { display: flex; align-items: center; gap: .4em; padding: .45em .8em; max-width: 92%; box-sizing: border-box; border-radius: 999px; border: 2px solid color-mix(in srgb, currentColor 75%, transparent);
+  background: #0B2F25AA; color: inherit; font: inherit; font-weight: 700; letter-spacing: .08em; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.apill .ball { width: 1.35em; height: 1.35em; fill: #E4F44A; stroke: #0B3D2E; stroke-width: 1.6; }
+.apill:active { background: #FFFFFF22; }
+.aname { position: absolute; display: flex; font-weight: 700; letter-spacing: .06em; white-space: nowrap; line-height: 1; }
+.aname > span { overflow: hidden; text-overflow: ellipsis; }
+.apts { position: absolute; display: flex; justify-content: center; align-items: center; line-height: 1; letter-spacing: -.02em; }
+.apts .roll { line-height: 1; }
+.anet { position: absolute; pointer-events: none; background: repeating-linear-gradient(45deg, #8FA79B66 0 2px, transparent 2px 6px); }
+.apost { position: absolute; width: 14px; height: 14px; margin: -7px; border-radius: 50%; background: var(--net); pointer-events: none; }
+.acard { position: absolute; z-index: 2; box-sizing: border-box; background: #0A2C22; border: 1.5px solid #FFFFFF26; border-radius: 16px; color: #B9CFC4; display: flex; }
+.acard > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .35em; }
+.alab { font-weight: 700; letter-spacing: .14em; white-space: nowrap; }
+.aset { color: #fff; font-weight: 700; letter-spacing: .14em; white-space: nowrap; }
+.apair { display: flex; align-items: center; }
+.apair i { font-style: normal; color: #8FA79B; font-size: .6em; padding: 0 .2em; }
+.apair .ca { color: var(--ca); } .apair .cb { color: var(--cb); }
+.ahist { color: #fff; font-weight: 700; word-spacing: .3em; }
+.abadge { padding: .2em .5em; border-radius: .3em; background: #E4F44A; color: #0B3D2E; font-weight: 900; letter-spacing: .04em; }
+
+/* Landscape: Team A left, Team B right, the net down the middle; the service line 15% in from each back wall. */
+.aboard.wide .ahalf { top: 0; bottom: 0; width: 50%; }
+.aboard.wide .ahalf.a { left: 0; } .aboard.wide .ahalf.b { right: 0; }
+.aboard.wide .asvc { top: 0; bottom: 0; width: 0; border-left: 1.5px solid var(--line); }
+.aboard.wide .ahalf.a .asvc { left: 30.4%; } .aboard.wide .ahalf.b .asvc { right: 30.4%; }
+.aboard.wide .actr { left: 0; right: 0; top: 50%; height: 0; border-top: 1.5px solid var(--line); }
+.aboard.wide .abox { width: 100%; height: 50%; font-size: min(2.6cqh, 1.15cqw); }
+.aboard.wide .ahalf.a .abox { left: 0; } .aboard.wide .ahalf.b .abox { right: 0; }
+.aboard.wide .abox.k1 { top: 0; } .aboard.wide .abox.k2 { bottom: 0; }
+.abox .apill { position: absolute; }
+.aboard.wide .ahalf.a .apill { left: 15.2%; transform: translateX(-50%); }
+.aboard.wide .ahalf.b .apill { right: 15.2%; transform: translateX(50%); }
+.aboard.wide .abox.k1 .apill { top: 26%; } .aboard.wide .abox.k2 .apill { bottom: 26%; }
+.aboard.wide .aname { top: 8cqh; font-size: 7.4cqh; }
+.aboard.wide .ahalf.a .aname { left: 33.8%; right: 4%; } .aboard.wide .ahalf.b .aname { right: 33.8%; left: 4%; justify-content: flex-end; }
+.aboard.wide .apts { left: 0; right: 0; top: 54%; transform: translateY(-50%); font-size: min(62cqh, 29cqw); }
+.aboard.wide .ahalf.a .apts { right: 14%; } .aboard.wide .ahalf.b .apts { left: 14%; }
+.aboard.wide .anet { left: 50%; top: 0; bottom: 0; width: 10px; margin-left: -5px; border-left: 1.5px solid var(--net); border-right: 1.5px solid var(--net); }
+.aboard.wide .apost.p1 { left: 50%; top: 0; } .aboard.wide .apost.p2 { left: 50%; top: 100%; }
+.aboard.wide .acard { left: 50%; transform: translateX(-50%); top: 8%; bottom: 8%; width: 17.5%; flex-direction: column; padding: 0 5%; }
+.aboard.wide .acard > div { flex: 1; }
+.aboard.wide .ac-set { flex: .55 !important; border-bottom: 1.5px solid #FFFFFF1F; }
+.aboard.wide .ac-g { border-bottom: 1.5px solid #FFFFFF1F; }
+.aboard.wide .alab { font-size: 3.2cqh; } .aboard.wide .aset { font-size: 4.4cqh; }
+.aboard.wide .p-games { font-size: min(13cqh, 5.4cqw); } .aboard.wide .p-sets { font-size: min(10cqh, 4.2cqw); }
+.aboard.wide .ahist { font-size: 4.2cqh; margin-top: .5em; } .aboard.wide .abadge { font-size: 2.6cqh; }
+
+/* Portrait: Team A on top, Team B below, the net across the middle; the card a strip over the net. */
+.aboard.tall .ahalf { left: 0; right: 0; height: 50%; }
+.aboard.tall .ahalf.a { top: 0; } .aboard.tall .ahalf.b { bottom: 0; }
+.aboard.tall .asvc { left: 0; right: 0; height: 0; border-top: 1.5px solid var(--line); }
+.aboard.tall .ahalf.a .asvc { top: 30.4%; } .aboard.tall .ahalf.b .asvc { bottom: 30.4%; }
+.aboard.tall .actr { top: 0; bottom: 0; left: 50%; width: 0; border-left: 1.5px solid var(--line); }
+.aboard.tall .abox { width: 50%; height: 100%; font-size: 3.4cqw; }
+.aboard.tall .ahalf.a .abox { top: 0; } .aboard.tall .ahalf.b .abox { bottom: 0; }
+.aboard.tall .abox.k1 { right: 0; }
+.aboard.tall .abox.k2 { left: 0; }
+.aboard.tall .aname { left: 0; right: 0; justify-content: center; font-size: 6.4cqw; }
+.aboard.tall .ahalf.a .aname { top: 36%; } .aboard.tall .ahalf.b .aname { bottom: 36%; }
+.aboard.tall .apts { left: 0; right: 0; font-size: min(21cqh, 58cqw); }
+.aboard.tall .apill { left: 50%; }
+.aboard.tall .ahalf.a .apill { top: 15.2%; transform: translate(-50%, -50%); }
+.aboard.tall .ahalf.b .apill { bottom: 15.2%; transform: translate(-50%, 50%); }
+.aboard.tall .ahalf.a .apts { top: 44%; bottom: 14%; } .aboard.tall .ahalf.b .apts { top: 14%; bottom: 44%; }
+.aboard.tall .anet { top: 50%; left: 0; right: 0; height: 10px; margin-top: -5px; border-top: 1.5px solid var(--net); border-bottom: 1.5px solid var(--net); }
+.aboard.tall .apost.p1 { top: 50%; left: 0; } .aboard.tall .apost.p2 { top: 50%; left: 100%; }
+.aboard.tall .acard { top: 50%; left: 6%; right: 6%; transform: translateY(-50%); height: 13cqh; flex-direction: row; padding: 0 3%; }
+.aboard.tall .acard > div { flex: 1; }
+.aboard.tall .ac-set { border-right: 1.5px solid #FFFFFF1F; } .aboard.tall .ac-g { border-right: 1.5px solid #FFFFFF1F; }
+.aboard.tall .alab { font-size: 3.2cqw; } .aboard.tall .aset { font-size: 4.6cqw; }
+.aboard.tall .p-games { font-size: 10cqw; } .aboard.tall .p-sets { font-size: 7.6cqw; }
+.aboard.tall .ahist { font-size: 3.6cqw; } .aboard.tall .abadge { font-size: 2.8cqw; }
+
+/* Undo, edit and the tools on the Aerial board: small, in the corners outside the court lines. */
+.aboard .acts-row { position: absolute; z-index: 3; left: 3cqw; bottom: 1cqh; gap: 6px; background: transparent; padding: 0; }
+.aboard.tall .acourt { bottom: max(64px, env(safe-area-inset-bottom)); }
+.aboard.tall .acts-row, .aboard.tall .tools { bottom: 12px; }
+.aboard .acts-row .b-undo { width: auto; height: 34px; padding: 0 12px; font-size: 12px; background: #E4F44A; color: #0B3D2E; }
+.aboard .acts-row .b-edit { width: auto; min-width: 34px; height: 34px; padding: 0 10px; font-size: 14px; font-style: normal; color: #fff; border-color: #8FA79B; }
+.aboard .tools { position: absolute; z-index: 3; right: 3cqw; bottom: 1cqh; }
