@@ -12,7 +12,7 @@ export const C = {
 
 // ---------- Characters (AvatarFlat.dc.html) ----------
 
-export type Look = { skin: string; hair: string; shirt: string; style: 'short' | 'bun' | 'curly' | 'cap' }
+export type Look = { skin: string; hair: string; shirt: string; style: 'short' | 'bun' | 'curly' | 'cap'; photo?: string }
 export const SKINS = ['#F8DCC6', '#F4C7A5', '#CF9670', '#8E5E40']
 export const HAIRS = ['#2F2445', '#5A3A2A', '#D98545', '#F2CF6A']
 export const KITS = [C.blue, C.red, '#9B5CFF', C.volt]
@@ -35,6 +35,18 @@ export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?:
   const phase = useMemo(() => (-Math.random() * 3).toFixed(2), [])
   const phase2 = useMemo(() => (-Math.random() * 3).toFixed(2), [])
   const { skin, hair, shirt, style } = p.look
+  if (p.look.photo) {
+    // A roster player's cartoon portrait, in a round frame in their team's colour.
+    const edge = Math.max(2, Math.round(p.size * 0.035))
+    return (
+      <div role="img" aria-label={p.label ?? 'Player'} class={`ph-av ${p.class ?? ''}`}
+        style={{ position: 'relative', width: p.size, height: p.size, flexShrink: 0, '--d': `${phase}s`, ...p.style } as any}>
+        <img src={p.look.photo} alt="" draggable={false}
+          style={{ width: '100%', height: '100%', display: 'block', borderRadius: '50%', objectFit: 'cover', background: p.bg ?? '#1A1440',
+            border: `${edge}px solid ${shirt}`, boxSizing: 'border-box', boxShadow: p.ring ? `0 0 0 2px ${p.ring}` : `0 6px 22px #0009` }} />
+      </div>
+    )
+  }
   const skinDark = shade(skin, -0.16), hairLight = shade(hair, 0.3), shirtDark = shade(shirt, -0.22)
   const turn = Math.max(0, Math.min(1, p.turn ?? 0))
   const framed = p.bg != null
