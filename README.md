@@ -39,6 +39,13 @@ To build it yourself (needs JDK 17+ and the Android SDK), there are two apps in 
 
 Both can be installed on the same phone at the same time. Tests: `./gradlew :engine:test :app:testClassicDebugUnitTest :app:testV3DebugUnitTest`. The shared UI tests in `app/src/test` are written against the classic screens and full calls, so the V3 test task runs only its own walk-through of the PadelPop screens (`V3ScreensTest`), which saves screenshots to `app/build/screens/pop_*.png`.
 
+## Padel Analyzer (match video analysis)
+
+`analyzer/` turns a video of a match, from one camera behind the court, into an analysed match: players and ball
+followed and drawn on the video beside a top-down mini court, with shots, rallies, distances, speeds and heatmaps.
+It runs on your own computer or on a free Google Colab GPU, with no paid service. It is separate from the apps:
+nothing in the phone, watch or web app depends on it. See [`analyzer/README.md`](analyzer/README.md).
+
 ## PadelPop (V3, esports look)
 
 PadelPop is the same umpire with a new face, built from the approved design in `design/padelpop/` (read `HANDOVER.md` there first). Voice commands, the clicker, screen-off listening, Fitbit alerts, the analysis, the Wi-Fi scoreboard, the AI helper and every settings screen work the same, because both apps share the engine and the controller. The app is labelled **PadelPop** on the phone. What it adds:

@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mark the padel court</title>
+<style>
+  body { margin: 0; padding: 16px; background: #14181c; color: #f2f2f2; font: 16px/1.45 system-ui, sans-serif; }
+  h1 { font-size: 1.3rem; margin: 0 0 8px; }
+  p { margin: 6px 0; max-width: 75ch; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-top: 12px; }
+  #stage { flex: 1 1 520px; min-width: 0; }
+  canvas { max-width: 100%; height: auto; display: block; cursor: crosshair; border-radius: 6px; background: #1e252b; }
+  #side { flex: 0 0 210px; }
+  #diagram { width: 200px; display: block; }
+  #diagram circle { cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+  button, .file { font: inherit; padding: 8px 14px; border-radius: 8px; border: 0; background: #3ce6ff; color: #10161b; cursor: pointer; }
+  button.plain { background: #2c353d; color: #f2f2f2; }
+  button:focus-visible, .file:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+  input[type=text] { font: 15px ui-monospace, monospace; padding: 8px; width: min(100%, 620px); border-radius: 8px; border: 1px solid #3a454e; background: #1e252b; color: #f2f2f2; }
+  input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  input[type=range] { width: 240px; }
+  #hint { color: #ffd84d; min-height: 1.5em; font-weight: 600; }
+  small { color: #9aa4ad; }
+  code { background: #1e252b; padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<h1>Mark the padel court</h1>
+<p>For when the analyzer cannot find the court by itself, or the camera looks at the court from a corner or from
+low down. Mark <b>four or more</b> court points; more points give a better fit. Nothing is uploaded: the file stays
+on this device.</p>
+<div class="row">
+  <label class="file">Choose video or picture<input id="file" type="file" accept="video/*,image/*"></label>
+  <span id="seekwrap" hidden>Moment: <input id="seek" type="range" min="0" max="1000" value="100" aria-label="moment in the video"></span>
+  <button class="plain" id="undo">Undo</button>
+  <button class="plain" id="clear">Clear</button>
+</div>
+<p id="hint" role="status">Choose a file to start.</p>
+<div class="wrap">
+  <div id="side">
+    <svg id="diagram" viewBox="-14 -14 128 228" role="group" aria-label="Court points to mark"></svg>
+    <small>1. Tap a point on this court (the bottom is the end nearest the camera).<br>2. Tap the same spot in
+    your picture, on the <b>floor</b>.<br>Points you cannot see: skip them.</small>
+  </div>
+  <div id="stage"><canvas id="c" width="960" height="540"></canvas></div>
+</div>
+<div class="row">
+  <input id="out" type="text" readonly placeholder="the --corners text appears here" aria-label="text for --corners">
+  <button id="copy">Copy</button>
+</div>
+<p>Then run: <code>python -m padel_analyzer match.mp4 --corners "…"</code> (or paste it in the Colab notebook).
+The yellow court drawn over your picture should sit on the real lines.</p>
+<video id="v" muted playsinline hidden></video>
+<script>
+// Court points in metres: x across (0-10), y along (0-20), y = 0 nearest the camera.
+const W = 10, L = 20, S = 3.05;
+const POINTS = {
+  nl: [0, 0, 'near-left floor corner'], nr: [W, 0, 'near-right floor corner'],
+  fr: [W, L, 'far-right floor corner'], fl: [0, L, 'far-left floor corner'],
+  snl: [0, S, 'near service line at the left wall'], snr: [W, S, 'near service line at the right wall'],
+  sfl: [0, L - S, 'far service line at the left wall'], sfr: [W, L - S, 'far service line at the right wall'],
+  tn: [W / 2, S, 'near T (centre line meets service line)'], tf: [W / 2, L - S, 'far T (centre line meets service line)'],
+  netl: [0, L / 2, 'under the net at the left wall'], netr: [W, L / 2, 'under the net at the right wall'],
+  netc: [W / 2, L / 2, 'under the middle of the net, on the floor'],
+};
+const LINES = [[0, 0, W, 0], [W, 0, W, L], [W, L, 0, L], [0, L, 0, 0], [0, S, W, S], [0, L - S, W, L - S],
+  [W / 2, S, W / 2, L - S], [0, L / 2, W, L / 2]];
+const c = document.getElementById('c'), ctx = c.getContext('2d');
+const v = document.getElementById('v'), out = document.getElementById('out'), hint = document.getElementById('hint');
+const svg = document.getElementById('diagram');
+let img = null, marks = [], active = null;   // marks: [{name, x, y}]
+
+function el(tag, attrs) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function drawDiagram() {
+  svg.textContent = '';
+  svg.appendChild(el('rect', { x: 0, y: 0, width: 100, height: 200, fill: '#14469a' }));
+  for (const [x1, y1, x2, y2] of LINES)
+    svg.appendChild(el('line', { x1: x1 * 10, y1: 200 - y1 * 10, x2: x2 * 10, y2: 200 - y2 * 10, stroke: '#fff', 'stroke-width': 1.5 }));
+  for (const name in POINTS) {
+    const [x, y, label] = POINTS[name];
+    const done = marks.some(m => m.name === name);
+    const dot = el('circle', { cx: x * 10, cy: 200 - y * 10, r: 9, tabindex: 0, role: 'button', 'aria-label': label + (done ? ' (marked)' : ''),
+      fill: name === active ? '#ffd84d' : done ? '#3ddc84' : '#ff5a5a', stroke: '#10161b', 'stroke-width': 2 });
+    const pick = () => { if (!img) { hint.textContent = 'Choose a file first.'; return; } active = name; refresh(); };
+    dot.addEventListener('click', pick);
+    dot.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    svg.appendChild(dot);
+  }
+}
+// Least-squares homography metres -> pixels from n >= 4 pairs (h33 = 1).
+function homography(pairs) {
+  const A = Array.from({ length: 8 }, () => new Array(9).fill(0));
+  for (const [X, Y, x, y] of pairs) {
+    for (const row of [[X, Y, 1, 0, 0, 0, -x * X, -x * Y, x], [0, 0, 0, X, Y, 1, -y * X, -y * Y, y]])
+      for (let i = 0; i < 8; i++) for (let j = 0; j < 9; j++) A[i][j] += row[i] * row[j];
+  }
+  for (let i = 0; i < 8; i++) {
+    let p = i;
+    for (let r = i + 1; r < 8; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r;
+    if (Math.abs(A[p][i]) < 1e-9) return null;
+    [A[i], A[p]] = [A[p], A[i]];
+    for (let r = 0; r < 8; r++) if (r !== i) {
+      const f = A[r][i] / A[i][i];
+      for (let j = i; j < 9; j++) A[r][j] -= f * A[i][j];
+    }
+  }
+  const h = A.map((row, i) => row[8] / row[i]);
+  return m => { const d = h[6] * m[0] + h[7] * m[1] + 1; return [(h[0] * m[0] + h[1] * m[1] + h[2]) / d, (h[3] * m[0] + h[4] * m[1] + h[5]) / d]; };
+}
+function draw() {
+  if (!img) return;
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  const r = Math.max(6, c.width / 220);
+  if (marks.length >= 4) {
+    const proj = homography(marks.map(m => [POINTS[m.name][0], POINTS[m.name][1], m.x, m.y]));
+    if (proj) {
+      ctx.strokeStyle = '#ffe14d'; ctx.lineWidth = Math.max(2, c.width / 640);
+      for (const [x1, y1, x2, y2] of LINES) {
+        const a = proj([x1, y1]), b = proj([x2, y2]);
+        ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+      }
+    }
+  }
+  ctx.font = `bold ${Math.max(14, c.width / 80)}px system-ui, sans-serif`;
+  for (const m of marks) {
+    ctx.fillStyle = '#3ddc84'; ctx.beginPath(); ctx.arc(m.x, m.y, r, 0, 7); ctx.fill();
+    ctx.strokeStyle = '#10161b'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000'; ctx.lineWidth = 3;
+    ctx.strokeText(m.name, m.x + r + 3, m.y - r); ctx.fillText(m.name, m.x + r + 3, m.y - r);
+  }
+}
+function refresh() {
+  drawDiagram(); draw();
+  out.value = marks.length >= 4 ? marks.map(m => `${m.name}:${Math.round(m.x)},${Math.round(m.y)}`).join(';') : '';
+  if (!img) hint.textContent = 'Choose a file to start.';
+  else if (active) hint.textContent = 'Now tap the ' + POINTS[active][2] + ' in the picture.';
+  else if (marks.length < 4) hint.textContent = `Tap a red point on the small court (${marks.length} of at least 4 marked).`;
+  else hint.textContent = 'Check the yellow court sits on the real lines. Add points to improve it, or copy the text.';
+}
+c.addEventListener('click', e => {
+  if (!img) return;
+  if (!active) { hint.textContent = 'First tap a point on the small court.'; return; }
+  const b = c.getBoundingClientRect();
+  marks = marks.filter(m => m.name !== active);
+  marks.push({ name: active, x: (e.clientX - b.left) * c.width / b.width, y: (e.clientY - b.top) * c.height / b.height });
+  active = null; refresh();
+});
+document.getElementById('undo').onclick = () => { marks.pop(); active = null; refresh(); };
+document.getElementById('clear').onclick = () => { marks = []; active = null; refresh(); };
+document.getElementById('copy').onclick = async () => {
+  if (!out.value) { hint.textContent = 'Mark at least four points first.'; return; }
+  try { await navigator.clipboard.writeText(out.value); hint.textContent = 'Copied.'; }
+  catch { out.select(); hint.textContent = 'Select the text and copy it.'; }
+};
+document.getElementById('file').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  marks = []; active = null;
+  const url = URL.createObjectURL(f);
+  if (f.type.startsWith('image/')) {
+    document.getElementById('seekwrap').hidden = true;
+    const im = new Image();
+    im.onload = () => { c.width = im.naturalWidth; c.height = im.naturalHeight; img = im; refresh(); };
+    im.src = url;
+  } else {
+    v.src = url;
+    v.onloadedmetadata = () => {
+      c.width = v.videoWidth; c.height = v.videoHeight;
+      document.getElementById('seekwrap').hidden = false;
+      v.currentTime = Math.min(v.duration * 0.1, 5);
+    };
+    v.onseeked = () => { img = v; refresh(); };
+    v.onerror = () => { hint.textContent = 'This browser cannot play that video. Use background.jpg from the output folder instead.'; };
+  }
+};
+document.getElementById('seek').oninput = e => { if (v.duration) v.currentTime = v.duration * e.target.value / 1000; };
+drawDiagram();
+</script>
+</body>
+</html>

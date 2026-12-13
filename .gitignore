@@ -5,3 +5,7 @@ local.properties
 .idea/
 *.iml
 __pycache__/
+# Padel video analyzer: downloaded player models, results, caches
+yolo*.pt
+*_analysis/
+.pytest_cache/
