@@ -14,7 +14,7 @@ val webAssets = layout.buildDirectory.dir("generated/webAssets")
 val copyWeb by tasks.registering(Sync::class) {
     from(webDist) {
         // No service worker in the app: the files are already on the phone.
-        exclude("sw.js", "workbox-*.js", "registerSW.js", "manifest.webmanifest")
+        exclude("sw.js", "workbox-*.js", "registerSW.js", "manifest.webmanifest", "*.apk")
     }
     into(webAssets.map { it.dir("web") })
     doFirst { check(webDist.resolve("index.html").exists()) { "Build the web app first: cd web && npm run build" } }
