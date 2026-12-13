@@ -45,7 +45,7 @@ def _gray(frame: np.ndarray) -> np.ndarray:
 class CandidateFinder:
     """Small moving blobs from three consecutive frames."""
 
-    def __init__(self, region: Optional[np.ndarray] = None, threshold: int = 18,
+    def __init__(self, region: Optional[np.ndarray] = None, threshold: int = 12,
                  min_area: int = 3, max_area: int = 700):
         self.threshold = threshold
         self.min_area = min_area

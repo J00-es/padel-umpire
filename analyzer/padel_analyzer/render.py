@@ -95,7 +95,7 @@ class MiniCourt:
             cv2.line(img, self.pt((x1, y1)), self.pt((x2, y2)), white, 2, cv2.LINE_AA)
         a, b = self.pt((0, C.NET_Y)), self.pt((C.WIDTH, C.NET_Y))
         cv2.line(img, (a[0] - 6, a[1]), (b[0] + 6, b[1]), (200, 200, 200), 3, cv2.LINE_AA)
-        _text(img, "PADEL ANALYZER", (self.x0, self.y0 - 14), 0.6, (60, 255, 230), 2)
+        cv2.putText(img, "PADEL ANALYZER", (self.x0, self.y0 - 14), FONT, 0.6, BALL_COLOR, 2, cv2.LINE_AA)
         return img
 
     def draw(self, pos: np.ndarray, trails: np.ndarray, ball_m: Optional[np.ndarray], ball_trail_m: np.ndarray,
@@ -127,7 +127,8 @@ class MiniCourt:
             cv2.circle(img, self.pt(ball_m), 5, (20, 20, 20), 1, cv2.LINE_AA)
         y = self.y0 + self.ch + 36
         for s, col in lines:
-            _text(img, s, (self.x0 - 8, y), 0.5, col, 1)
+            # plain text: the panel is dark, an outline would only smudge the digits
+            cv2.putText(img, s, (self.x0 - 8, y), FONT, 0.5, col, 1, cv2.LINE_AA)
             y += 24
         return img
 

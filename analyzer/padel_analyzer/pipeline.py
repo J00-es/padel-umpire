@@ -273,7 +273,7 @@ def render_video(a: Analysis, out_path: str | Path, panel_width: int = 520, out_
                 hf = (flash[0], 1 - age) if age < 1 else None
             lo = max(0, k - trail_n)
             left = R.draw_frame(frame, a.court, a.boxes[k], a.kps[k], a.names, a.ball[lo:k + 1], a.ball[k], hf)
-            lines = [(f"{a.names[p]:<10} {dist_so_far[k, p]:6.0f} m  {shots_so_far[k, p]:3d} shots", R.PLAYER_COLORS[p])
+            lines = [(f"{p + 1}  {a.names[p][:12]}: {dist_so_far[k, p]:.0f} m, {shots_so_far[k, p]} shots", R.PLAYER_COLORS[p])
                      for p in range(4)]
             tsec = (a.start + k) / fps
             head = f"{int(tsec // 60):02d}:{tsec % 60:04.1f}"

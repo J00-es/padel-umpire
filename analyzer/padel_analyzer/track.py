@@ -18,16 +18,16 @@ from .ball import Candidate
 
 @dataclass
 class TrackParams:
-    start_score: float = 0.5      # a candidate this ball-like may start a track
+    start_score: float = 0.6      # a candidate this ball-like may start a track
     keep_score: float = 0.15      # weaker ones may still extend a track
     max_speed: float = 170.0      # pixels per frame at 1080p working size
-    base_gate: float = 22.0       # search radius round the prediction, pixels
+    base_gate: float = 18.0       # search radius round the prediction, pixels
     gate_gain: float = 0.45       # plus this share of the current speed
-    max_misses: int = 4           # frames a track survives unseen
+    max_misses: int = 3           # frames a track survives unseen
     min_length: int = 4           # points needed to count as a ball
-    min_travel: float = 25.0      # a ball moves; a stuck false alarm does not
+    min_travel: float = 40.0      # a ball moves; a stuck false alarm does not
     max_fill: int = 10            # longest hole filled by interpolation, frames
-    min_track_score: float = 1.6  # total ball-likeness a track needs
+    min_track_score: float = 2.5  # total ball-likeness a track needs
 
 
 @dataclass
