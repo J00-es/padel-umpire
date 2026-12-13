@@ -10,7 +10,11 @@ const hasApk = existsSync(apk)
 const androidApk = {
   name: 'android-apk',
   apply: 'build' as const,
-  closeBundle() { if (hasApk) copyFileSync(apk, fileURLToPath(new URL('./dist/PadelPop.apk', import.meta.url))) },
+  closeBundle() {
+    if (!hasApk) { console.log('android-apk: no APK found, the Android button stays hidden'); return }
+    copyFileSync(apk, fileURLToPath(new URL('./dist/PadelPop.apk', import.meta.url)))
+    console.log(`android-apk: served as PadelPop.apk (${Math.round(statSync(apk).size / 1048576)} MB)`)
+  },
 }
 
 // Served by Vercel at the site root.
