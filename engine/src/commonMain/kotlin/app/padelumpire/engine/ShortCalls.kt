@@ -111,8 +111,115 @@ object ShortCalls {
         override val openPlay = "Juego libre."
     }
 
+    private object Ca : Words {
+        override fun team(t: Team) = if (t == Team.US) "blaus" else "vermells"
+        override val num = listOf("zero", "u", "dos", "tres", "quatre", "cinc", "sis", "set")
+        override val love = "zero"
+        override fun all(n: String) = "${cap(n)} iguals."
+        override fun bare(hi: Int, lo: Int) = if (hi == lo) all(num[hi]) else "${cap(num[hi])} ${num[lo]}."
+        override fun game(w: String) = "Joc, $w."
+        override fun set(w: String) = "Set, $w."
+        override fun adv(w: String) = "Avantatge $w."
+        override fun match(w: String) = "Joc, set i partit, $w!"
+        override fun serves(w: String, plural: Boolean) = if (plural) "Treuen els $w." else "Treu $w."
+        override fun servesFrom(w: String, side: Side, plural: Boolean) =
+            (if (plural) "Treuen els $w" else "Treu $w") + ", des de ${if (side == Side.LEFT) "l'esquerra" else "la dreta"}."
+        override val golden = "Punt d'or."
+        override val superTb = "Súper tie-break."
+        override val newMatch = "Partit nou."
+        override fun readGames(hi: Int, lo: Int) = "Jocs " + (if (hi == lo) "${num[hi]} iguals." else "${num[hi]} ${num[lo]}.")
+        override fun readSets(hi: Int, lo: Int) = if (hi == lo) "${cap(if (hi == 1) "un" else num[hi])} ${if (hi == 1) "set" else "sets"} iguals."
+            else "Sets ${num[hi]} ${num[lo]}."
+        override fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>) =
+            "Guanyen $w, ${num[ws]} ${num[ls]}. " + sets.joinToString(", ") { r ->
+                if (r.matchTiebreak) "súper tie-break ${r.tiebreakUs} ${r.tiebreakThem}" else "${Catalan.num(r.us)} ${Catalan.num(r.them)}"
+            } + "."
+        override val backTo = "Tornem a"
+        override val notPossible = "No pot ser. Anem"
+        override val whosePoint = "Blaus o vermells?"
+        override val sayAgain = "Una altra vegada?"
+        override val let = "Let. Es repeteix."
+        override val confirmNew = "Partit nou? Digues confirmar."
+        override val listening = "Sí?"
+        override val quietOn = "Només jocs."
+        override val quietOff = "Cada punt."
+        override val micAttention = "Revisa el micro."
+        override val help = "Digues cucu i després: punt nostre, punt seu, marcador o desfer."
+        override val openPlay = "Joc lliure."
+    }
+
+    private object Ko : Words {
+        override fun team(t: Team) = if (t == Team.US) "블루" else "레드"
+        override val num = listOf("영", "일", "이", "삼", "사", "오", "육", "칠")
+        override val love = "영"
+        override fun all(n: String) = "$n 대 $n."
+        override fun bare(hi: Int, lo: Int) = if (hi == lo) all(num[hi]) else "${num[hi]} 대 ${num[lo]}."
+        override fun game(w: String) = "게임, $w."
+        override fun set(w: String) = "세트, $w."
+        override fun adv(w: String) = "어드밴티지 $w."
+        override fun match(w: String) = "게임, 세트 앤 매치, $w!"
+        override fun serves(w: String, plural: Boolean) = "$w 서브."
+        override fun servesFrom(w: String, side: Side, plural: Boolean) = "$w 서브, ${if (side == Side.LEFT) "왼쪽" else "오른쪽"}에서."
+        override val golden = "골든 포인트."
+        override val superTb = "슈퍼 타이브레이크."
+        override val newMatch = "새 경기."
+        override fun readGames(hi: Int, lo: Int) = "게임 스코어 ${num[hi]} 대 ${num[lo]}."
+        override fun readSets(hi: Int, lo: Int) = "세트 스코어 ${num[hi]} 대 ${num[lo]}."
+        override fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>) =
+            "$w 승리, ${num[ws]} 대 ${num[ls]}. " + sets.joinToString(", ") { r ->
+                if (r.matchTiebreak) "슈퍼 타이브레이크 ${r.tiebreakUs} 대 ${r.tiebreakThem}" else "${Korean.num(r.us)} 대 ${Korean.num(r.them)}"
+            } + "."
+        override val backTo = "정정."
+        override val notPossible = "그건 안 돼요. 지금"
+        override val whosePoint = "블루? 레드?"
+        override val sayAgain = "다시요?"
+        override val let = "렛. 다시 하세요."
+        override val confirmNew = "새 경기? 확인이라고 말하세요."
+        override val listening = "네?"
+        override val quietOn = "게임만."
+        override val quietOff = "모든 포인트."
+        override val micAttention = "마이크를 확인하세요."
+        override val help = "쿠쿠 다음에: 우리 포인트, 상대 포인트, 스코어, 취소라고 말하세요."
+        override val openPlay = "자유 경기."
+    }
+
+    private object Ceb : Words {
+        override fun team(t: Team) = if (t == Team.US) "Asul" else "Pula"
+        override val num = listOf("sero", "usa", "duha", "tulo", "upat", "lima", "unom", "pito")
+        override val love = "sero"
+        override fun all(n: String) = "${cap(n)} tabla."
+        override fun bare(hi: Int, lo: Int) = if (hi == lo) all(num[hi]) else "${cap(num[hi])} ${num[lo]}."
+        override fun game(w: String) = "Game, $w."
+        override fun set(w: String) = "Set, $w."
+        override fun adv(w: String) = "Advantage $w."
+        override fun match(w: String) = "Game, set ug match, $w!"
+        override fun serves(w: String, plural: Boolean) = "$w ang mo-serve."
+        override fun servesFrom(w: String, side: Side, plural: Boolean) = "$w ang mo-serve, gikan sa ${if (side == Side.LEFT) "wala" else "tuo"}."
+        override val golden = "Golden point."
+        override val superTb = "Super tiebreak."
+        override val newMatch = "Bag-ong duwa."
+        override fun readGames(hi: Int, lo: Int) = "Games " + (if (hi == lo) "${num[hi]} tabla." else "${num[hi]} ${num[lo]}.")
+        override fun readSets(hi: Int, lo: Int) = "Sets " + (if (hi == lo) "${num[hi]} tabla." else "${num[hi]} ${num[lo]}.")
+        override fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>) =
+            "Midaog ang $w, ${num[ws]} ${num[ls]}. " + sets.joinToString(", ") { r ->
+                if (r.matchTiebreak) "super tiebreak ${r.tiebreakUs} ${r.tiebreakThem}" else "${Cebuano.num(r.us)} ${Cebuano.num(r.them)}"
+            } + "."
+        override val backTo = "Balik sa"
+        override val notPossible = "Dili pwede. Karon"
+        override val whosePoint = "Asul o Pula?"
+        override val sayAgain = "Unsa to?"
+        override val let = "Let. Usba."
+        override val confirmNew = "Bag-ong duwa? Ingna og confirm."
+        override val listening = "Oo?"
+        override val quietOn = "Games ra."
+        override val quietOff = "Matag puntos."
+        override val micAttention = "Tan-awa ang mic."
+        override val help = "Ingna og cucu, dayon: among puntos, ilang puntos, iskor, o undo."
+        override val openPlay = "Libre nga duwa."
+    }
+
     private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
-    private fun w(lang: Lang): Words = if (lang == Lang.ES) Es else En
+    private fun w(lang: Lang): Words = when (lang) { Lang.ES -> Es; Lang.CA -> Ca; Lang.KO -> Ko; Lang.CEB -> Ceb; Lang.EN -> En }
     private fun key(t: Team) = if (t == Team.US) "us" else "them"
     private fun custom(t: Team, s: CallSettings): String? = if (s.names.isDefault) null else s.names.of(t)
     private fun teamWord(t: Team, s: CallSettings) = custom(t, s) ?: w(s.lang).team(t)
@@ -199,15 +306,41 @@ object ShortCalls {
         if (state.inMatchTiebreak) out += Seg("s_super_tb", words.superTb)
         else if (state.inTiebreak) out += Seg("tiebreak", Calls.book(s.lang).tiebreak)
         out += pointCall(state, s)
-        if (!state.inMatchTiebreak) {
-            val hi = maxOf(state.gamesUs, state.gamesThem); val lo = minOf(state.gamesUs, state.gamesThem)
-            out += Seg(if (hi <= 7) (if (hi == lo) "s_rd_games_all_$hi" else "s_rd_games_${hi}_$lo") else null, words.readGames(hi, lo))
-        }
-        if (state.config.setsToWin > 1 && !(state.setsUs == 0 && state.setsThem == 0)) {
-            val hi = maxOf(state.setsUs, state.setsThem); val lo = minOf(state.setsUs, state.setsThem)
-            out += Seg(if (hi <= 4) (if (hi == lo) "s_rd_sets_all_$hi" else "s_rd_sets_${hi}_$lo") else null, words.readSets(hi, lo))
-        }
+        if (!state.inMatchTiebreak) out += readGames(state, s.lang)
+        readSets(state, s.lang)?.let { out += it }
         return Announcement(out)
+    }
+
+    private fun readGames(state: MatchState, lang: Lang): Seg {
+        val hi = maxOf(state.gamesUs, state.gamesThem); val lo = minOf(state.gamesUs, state.gamesThem)
+        return Seg(if (hi <= 7) (if (hi == lo) "s_rd_games_all_$hi" else "s_rd_games_${hi}_$lo") else null, w(lang).readGames(hi, lo))
+    }
+
+    private fun readSets(state: MatchState, lang: Lang): Seg? {
+        if (state.config.setsToWin == 1 || (state.setsUs == 0 && state.setsThem == 0)) return null
+        val hi = maxOf(state.setsUs, state.setsThem); val lo = minOf(state.setsUs, state.setsThem)
+        return Seg(if (hi <= 4) (if (hi == lo) "s_rd_sets_all_$hi" else "s_rd_sets_${hi}_$lo") else null, w(lang).readSets(hi, lo))
+    }
+
+    /** "What set?": "Second set. Sets one love." */
+    fun whatSet(state: MatchState, s: CallSettings): Announcement {
+        val n = state.setNumber
+        val out = mutableListOf(Seg(if (n == 1) "sets_first" else if (n <= 7) "set_no_$n" else null, Calls.book(s.lang).setNumber(n)))
+        readSets(state, s.lang)?.let { out += it }
+        return Announcement(out)
+    }
+
+    /** "How many games?": "Games four three. Sets one all." */
+    fun whatGames(state: MatchState, s: CallSettings): Announcement = Announcement(listOfNotNull(readGames(state, s.lang), readSets(state, s.lang)))
+
+    /** Everything the short script can say in one language, including the lines it shares with [Calls]. */
+    fun voiceCatalog(lang: Lang): Map<String, String> {
+        val shared = Regex("^(pts_|deuce|tb_|tiebreak|change_ends|sets_first|set_no_|rules_|mic_off|louder|softer|one_more_set)")
+        val m = LinkedHashMap<String, String>()
+        m.putAll(clipCatalog(lang))
+        Calls.clipCatalog(lang).forEach { (k, v) -> if (shared.containsMatchIn(k)) m[k] = v }
+        m.putAll(Hype.clipCatalog(lang))
+        return m
     }
 
     private fun lower(seg: Seg) = seg.copy(text = seg.text.replaceFirstChar { it.lowercase() })
@@ -279,24 +412,27 @@ object ShortCalls {
 }
 
 /** Arena's hype lines: at most one per moment, and the biggest one wins. */
-enum class HypeKind(val en: String, val es: String) {
+enum class HypeKind(val en: String, val es: String, val ca: String, val ko: String, val ceb: String) {
     // Ordered from biggest to smallest.
-    VICTORY("VICTORY!", "¡VICTORIA!"),
-    MATCH_POINT("MATCH POINT!", "¡BOLA DE PARTIDO!"),
-    SET_POINT("SET POINT!", "¡BOLA DE SET!"),
-    TIEBREAK("TIEBREAK! SHOWDOWN!", "¡TIE-BREAK! ¡AL LÍMITE!"),
-    BAGEL("BAGEL!", "¡ROSCO!"),
-    GOLDEN("GOLDEN POINT! NEXT POINT WINS!", "¡PUNTO DE ORO! ¡EL QUE GANE, SE LLEVA EL JUEGO!"),
-    COMEBACK("COMEBACK!", "¡REMONTADA!"),
-    BREAK("BREAK!", "¡ROTURA!"),
-    CLEAN_SWEEP("CLEAN SWEEP!", "¡JUEGO EN BLANCO!"),
-    UNSTOPPABLE("UNSTOPPABLE!", "¡IMPARABLE!"),
-    ON_FIRE("ON FIRE!", "¡EN LLAMAS!"),
-    HAT_TRICK("HAT TRICK!", "¡TRIPLETE!"),
-    ACE("ACE!", "¡ACE!"),
-    OPENING("OPENING STRIKE!", "¡PRIMER GOLPE!");
+    VICTORY("VICTORY!", "¡VICTORIA!", "VICTÒRIA!", "승리!", "DAOG!"),
+    MATCH_POINT("MATCH POINT!", "¡BOLA DE PARTIDO!", "PILOTA DE PARTIT!", "매치 포인트!", "MATCH POINT!"),
+    SET_POINT("SET POINT!", "¡BOLA DE SET!", "PILOTA DE SET!", "세트 포인트!", "SET POINT!"),
+    TIEBREAK("TIEBREAK! SHOWDOWN!", "¡TIE-BREAK! ¡AL LÍMITE!", "TIE-BREAK! AL LÍMIT!", "타이브레이크! 승부처!", "TIEBREAK! KINI NA!"),
+    BAGEL("BAGEL!", "¡ROSCO!", "ROSCO!", "베이글!", "BAGEL!"),
+    GOLDEN("GOLDEN POINT! NEXT POINT WINS!", "¡PUNTO DE ORO! ¡EL QUE GANE, SE LLEVA EL JUEGO!",
+        "PUNT D'OR! QUI EL GUANYI, S'ENDÚ EL JOC!", "골든 포인트! 이기면 게임!", "GOLDEN POINT! ANG MODAOG, IYA ANG GAME!"),
+    COMEBACK("COMEBACK!", "¡REMONTADA!", "REMUNTADA!", "역전!", "COMEBACK!"),
+    BREAK("BREAK!", "¡ROTURA!", "TRENCADA!", "브레이크!", "BREAK!"),
+    CLEAN_SWEEP("CLEAN SWEEP!", "¡JUEGO EN BLANCO!", "JOC EN BLANC!", "러브 게임!", "LIMPYO!"),
+    UNSTOPPABLE("UNSTOPPABLE!", "¡IMPARABLE!", "IMPARABLE!", "막을 수 없다!", "DILI MAPUGNGAN!"),
+    ON_FIRE("ON FIRE!", "¡EN LLAMAS!", "EN FLAMES!", "불타오른다!", "INIT KAAYO!"),
+    HAT_TRICK("HAT TRICK!", "¡TRIPLETE!", "TRIPLET!", "해트트릭!", "HAT TRICK!"),
+    ACE("ACE!", "¡ACE!", "ACE!", "에이스!", "ACE!"),
+    OPENING("OPENING STRIKE!", "¡PRIMER GOLPE!", "PRIMER COP!", "첫 포인트!", "UNANG PUNTOS!");
 
     val clip: String get() = "hype_" + name.lowercase()
+
+    fun text(lang: Lang) = when (lang) { Lang.ES -> es; Lang.CA -> ca; Lang.KO -> ko; Lang.CEB -> ceb; Lang.EN -> en }
 }
 
 object Hype {
@@ -341,15 +477,20 @@ object Hype {
             val k = if (winner == Team.US) "us" else "them"
             return Seg("hype_victory_$k", victory(winner, s.lang))
         }
-        return Seg(kind.clip, if (s.lang == Lang.ES) kind.es else kind.en)
+        return Seg(kind.clip, kind.text(s.lang))
     }
 
-    private fun victory(t: Team, lang: Lang) = if (lang == Lang.ES) (if (t == Team.US) "¡VICTORIA AZUL!" else "¡VICTORIA ROJA!")
-        else (if (t == Team.US) "VICTORY, BLUE!" else "VICTORY, RED!")
+    private fun victory(t: Team, lang: Lang) = when (lang) {
+        Lang.ES -> if (t == Team.US) "¡VICTORIA AZUL!" else "¡VICTORIA ROJA!"
+        Lang.CA -> if (t == Team.US) "VICTÒRIA BLAVA!" else "VICTÒRIA VERMELLA!"
+        Lang.KO -> if (t == Team.US) "블루 승리!" else "레드 승리!"
+        Lang.CEB -> if (t == Team.US) "DAOG ANG ASUL!" else "DAOG ANG PULA!"
+        Lang.EN -> if (t == Team.US) "VICTORY, BLUE!" else "VICTORY, RED!"
+    }
 
     fun clipCatalog(lang: Lang): Map<String, String> {
         val m = LinkedHashMap<String, String>()
-        for (k in HypeKind.entries) m[k.clip] = if (lang == Lang.ES) k.es else k.en
+        for (k in HypeKind.entries) m[k.clip] = k.text(lang)
         m["hype_victory_us"] = victory(Team.US, lang)
         m["hype_victory_them"] = victory(Team.THEM, lang)
         return m

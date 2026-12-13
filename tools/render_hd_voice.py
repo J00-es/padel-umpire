@@ -37,6 +37,12 @@ REFS = {
                  "Un locutor de estadio español, voz masculina muy grave y potente, épico y emocionado, gran arena"),
 }
 
+# Català, 한국어 and Bisaya are web only (PadelPop on the web, short script). Each of the three announcers speaks them in
+# its own voice: cloned from its English reference without the reference's words, so no English accent carries over.
+# voice -> (language, reference clip). Mastered straight to AAC in web/public/voice/<voice>/.
+WEB_LANGS = ("ca", "ko", "ceb")
+WEB_VOICES = {f"{base}_{l}": (l, ref) for base, ref in (("george", "george"), ("emma", "emma"), ("arena", "arena_en")) for l in WEB_LANGS}
+
 # Courtside mastering: cut rumble, bring every clip to TARGET_LUFS, then a soft peak limiter
 # (about 1 to 2 dB on the loudest syllables). VoxCPM2's speech is already even, so no compressor:
 # the old chain's hard squashing is what made the Kokoro clips sound scratchy.
@@ -47,6 +53,10 @@ LIMIT = "alimiter=limit=0.89:attack=4:release=60:level=false"
 
 def clips_for(voice, tools):
     """[(id, text, asset folder under app/src)] for one voice."""
+    if voice in WEB_VOICES:
+        lang = WEB_VOICES[voice][0]
+        short = json.load(open(os.path.join(tools, f"clips_v3_{lang}.json")))
+        return [(i, t, None) for i, t in short.items()]
     lang = REFS[voice][0]
     classic = json.load(open(os.path.join(tools, f"clips_{lang}.json")))
     short = json.load(open(os.path.join(tools, f"clips_v3_{lang}.json")))
@@ -78,16 +88,18 @@ def render(tools, raw, voices):
     assert m.tts_model.sample_rate == SR
     part, parts = (int(x) for x in os.environ.get("PART", "0/1").split("/"))
     for voice in voices:
-        lang, ref_text, _ = REFS[voice]
-        ref = os.path.join(HERE, "voice_refs", f"{voice}.flac")
+        web = voice in WEB_VOICES
+        lang, ref_text, _ = (WEB_VOICES[voice][0], None, None) if web else REFS[voice]
+        ref = os.path.join(HERE, "voice_refs", f"{WEB_VOICES[voice][1] if web else voice}.flac")
         d = os.path.join(raw, voice); os.makedirs(d, exist_ok=True)
         todo = [(i, t) for n, (i, t, _) in enumerate(clips_for(voice, tools)) if n % parts == part]
         for n, (cid, text) in enumerate(todo):
             p = os.path.join(d, cid + ".wav")
             if os.path.exists(p): continue
             t0 = time.time()
-            a = m.generate(text=spoken(text, lang), reference_wav_path=ref, prompt_wav_path=ref,
-                           prompt_text=ref_text, cfg_value=2.0, inference_timesteps=10)
+            if web: a = m.generate(text=spoken(text, lang), reference_wav_path=ref, cfg_value=2.0, inference_timesteps=10)
+            else: a = m.generate(text=spoken(text, lang), reference_wav_path=ref, prompt_wav_path=ref,
+                                 prompt_text=ref_text, cfg_value=2.0, inference_timesteps=10)
             sf.write(p + ".tmp.wav", np.asarray(a, dtype=np.float32), SR)
             os.replace(p + ".tmp.wav", p)
             print(voice, f"{n + 1}/{len(todo)}", cid, f"{len(a) / SR:.1f}s in {time.time() - t0:.0f}s", flush=True)
@@ -130,9 +142,23 @@ def master(tools, raw, src_root, voices):
                 b = b[:len(a)] * 10 ** ((TARGET_LUFS - lufs) / 20) if np.isfinite(lufs) else b[:len(a)]
                 sf.write(t2, b, sr, subtype="FLOAT")
                 ff(t2, t3, LIMIT)
+                if folder is None:
+                    # Web only: AAC like the rest of the web voices, at 64 kbps since these clips are short and speech only.
+                    out = os.path.join(HERE, "..", "web", "public", "voice", voice, cid + ".m4a"); os.makedirs(os.path.dirname(out), exist_ok=True)
+                    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", t3, "-c:a", "aac", "-b:a", "64k", "-ac", "1",
+                                    "-ar", str(SR), "-movflags", "+faststart", out], check=True)
+                    continue
                 out = os.path.join(src_root, folder, cid + ".ogg"); os.makedirs(os.path.dirname(out), exist_ok=True)
                 subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", t3, "-ac", "1", "-ar", str(SR),
                                 "-c:a", "libvorbis", "-q:a", "5", out], check=True)
+        if voice in WEB_VOICES:
+            d = os.path.join(HERE, "..", "web", "public", "voice", voice)
+            ids = seen[None]
+            for f in os.listdir(d):
+                if f.endswith(".m4a") and f[:-4] not in ids: os.remove(os.path.join(d, f))
+            json.dump(sorted(ids), open(os.path.join(d, "index.json"), "w"))
+            print(voice, "mastered", flush=True)
+            continue
         for folder, ids in seen.items():
             d = os.path.join(src_root, folder)
             for f in os.listdir(d):
@@ -142,6 +168,6 @@ def master(tools, raw, src_root, voices):
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
-    if cmd == "render": render(sys.argv[2], sys.argv[3], sys.argv[4:] or list(REFS))
+    if cmd == "render": render(sys.argv[2], sys.argv[3], sys.argv[4:] or list(REFS) + list(WEB_VOICES))
     elif cmd == "master": master(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5:] or list(REFS))
     else: sys.exit(__doc__)

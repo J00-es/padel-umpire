@@ -8,6 +8,13 @@ import java.io.File
 /** Writes tools/clips_en.json and tools/clips_es.json: the scripts the bundled voices are rendered from. */
 fun main(args: Array<String>) {
     for (lang in Lang.entries) {
+        if (lang.webOnly) {
+            // Català, 한국어, Bisaya: the web's short script only, with the lines it shares with the full script.
+            val v3 = JsonObject(ShortCalls.voiceCatalog(lang).mapValues { JsonPrimitive(it.value) })
+            File(args[0], "clips_v3_${lang.code}.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), v3))
+            println("Wrote ${v3.size} PadelPop clips for ${lang.code}")
+            continue
+        }
         val obj = JsonObject(Calls.clipCatalog(lang).mapValues { JsonPrimitive(it.value) })
         val f = File(args[0], "clips_${lang.code}.json")
         f.writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), obj))

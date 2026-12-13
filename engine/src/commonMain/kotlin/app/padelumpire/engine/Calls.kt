@@ -10,11 +10,20 @@ data class Announcement(val segs: List<Seg>) {
 }
 
 @Serializable
-enum class Lang(val code: String, val label: String) {
+enum class Lang(val code: String, val label: String, val webOnly: Boolean = false) {
     EN("en", "English"),
-    ES("es", "Español");
+    ES("es", "Español"),
+    /** Català, 한국어 and Bisaya (Cebuano): PadelPop web only, short script only. */
+    CA("ca", "Català", true),
+    KO("ko", "한국어", true),
+    CEB("ceb", "Bisaya", true);
 
+    /** Two-language text for the Android apps and reports; the newer languages read the English. */
     fun t(en: String, es: String) = if (this == ES) es else en
+
+    companion object {
+        fun of(code: String?): Lang = entries.firstOrNull { it.code.equals(code, true) || it.name.equals(code, true) } ?: EN
+    }
 }
 
 @Serializable
@@ -240,13 +249,138 @@ object Spanish : Phrasebook {
 }
 
 /**
+ * The newer languages speak only PadelPop's short script ([ShortCalls]), so these books cover the lines that script uses
+ * (points, deuce, tiebreak numbers, change of ends, set numbers, rules, volume). The rest falls back to English text with no clip.
+ */
+object Catalan : Phrasebook by English {
+    private val W = listOf(
+        "zero", "u", "dos", "tres", "quatre", "cinc", "sis", "set", "vuit", "nou", "deu",
+        "onze", "dotze", "tretze", "catorze", "quinze", "setze", "disset", "divuit", "dinou", "vint",
+    )
+    private val P = listOf("zero", "quinze", "trenta", "quaranta")
+    fun num(n: Int) = W.getOrElse(n) { n.toString() }
+    override fun ptsAll(i: Int) = "${cap(P[i])} iguals."
+    override fun pts(a: Int, b: Int) = "${cap(P[a])}, ${P[b]}."
+    override val deuce = "Iguals."
+    override val golden = "Iguals. Punt d'or."
+    override val gamesAllZero = "Set nou."
+    override val tiebreak = "Tie-break."
+    override val matchTiebreak = "Súper tie-break."
+    override fun tbAll(n: Int) = "${cap(num(n))} iguals."
+    override fun tb(a: Int, b: Int) = "${cap(num(a))}, ${num(b)}."
+    override val setsFirst = "Primer set."
+    override val changeEnds = "Canvi de costat."
+    override val correction = "Correcció."
+    override val newMatch = "Partit nou."
+    override val rulesAdv = "Amb avantatges."
+    override val rulesGolden = "Amb punt d'or."
+    override val listening = "Escoltant."
+    override val micAttention = "Revisa el micròfon."
+    override val nothingToUndo = "No hi ha res a desfer."
+    override val matchOverNoPoint = "El partit ha acabat. Digues desfer, o comença un partit nou."
+    override fun setNumber(n: Int) = "${listOf("Primer", "Segon", "Tercer", "Quart", "Cinquè", "Sisè", "Setè").getOrElse(n - 1) { "Set $n," }} set."
+    override val sayAgain = "Perdó, repeteix."
+    override val micOff = "Micròfon apagat."
+    override fun minutesPlayed(n: Int) = if (n == 1) "Porteu un minut." else "Porteu $n minuts."
+    override val louder = "Més fort."
+    override val softer = "Més fluix."
+    override val oneMoreSet = "Un set més."
+    override val openPlay = "Joc lliure. Seguiu tant com vulgueu."
+    override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "Punts guanyats. $a, $na. $b, $nb."
+}
+
+/** Korean: tennis loanwords for points (피프틴, 서티, 포티, 듀스), Sino-Korean numbers for games and tiebreaks. */
+object Korean : Phrasebook by English {
+    private val W = listOf(
+        "영", "일", "이", "삼", "사", "오", "육", "칠", "팔", "구", "십",
+        "십일", "십이", "십삼", "십사", "십오", "십육", "십칠", "십팔", "십구", "이십",
+    )
+    private val P = listOf("러브", "피프틴", "서티", "포티")
+    fun num(n: Int) = W.getOrElse(n) { n.toString() }
+    override fun ptsAll(i: Int) = "${P[i]} 올."
+    override fun pts(a: Int, b: Int) = "${P[a]}, ${P[b]}."
+    override val deuce = "듀스."
+    override val golden = "듀스. 골든 포인트."
+    override val gamesAllZero = "새 세트."
+    override val tiebreak = "타이브레이크."
+    override val matchTiebreak = "슈퍼 타이브레이크."
+    override fun tbAll(n: Int) = "${num(n)} 대 ${num(n)}."
+    override fun tb(a: Int, b: Int) = "${num(a)} 대 ${num(b)}."
+    override val setsFirst = "첫 번째 세트."
+    override val changeEnds = "코트 체인지."
+    override val correction = "정정."
+    override val newMatch = "새 경기."
+    override val rulesAdv = "어드밴티지 방식."
+    override val rulesGolden = "골든 포인트 방식."
+    override val listening = "듣고 있어요."
+    override val micAttention = "마이크를 확인하세요."
+    override val nothingToUndo = "취소할 것이 없어요."
+    override val matchOverNoPoint = "경기가 끝났어요. 취소라고 하거나 새 경기를 시작하세요."
+    override fun setNumber(n: Int) = "${listOf("첫", "두", "세", "네", "다섯", "여섯", "일곱").getOrElse(n - 1) { "$n" }} 번째 세트."
+    override val sayAgain = "다시 말해 주세요."
+    override val micOff = "마이크 꺼짐."
+    override fun minutesPlayed(n: Int) = "${n}분 경기했어요."
+    override val louder = "크게."
+    override val softer = "작게."
+    override val oneMoreSet = "한 세트 더."
+    override val openPlay = "자유 경기. 원하는 만큼 계속하세요."
+    override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "획득 포인트. $a $na, $b $nb."
+}
+
+/** Bisaya (Cebuano): points in the English that Filipino players use (fifteen, thirty, deuce), counts in Cebuano. */
+object Cebuano : Phrasebook by English {
+    private val W = listOf(
+        "sero", "usa", "duha", "tulo", "upat", "lima", "unom", "pito", "walo", "siyam", "napulo",
+        "napulog usa", "napulog duha", "napulog tulo", "napulog upat", "napulog lima", "napulog unom", "napulog pito",
+        "napulog walo", "napulog siyam", "kawhaan",
+    )
+    private val P = listOf("love", "fifteen", "thirty", "forty")
+    fun num(n: Int) = W.getOrElse(n) { n.toString() }
+    override fun ptsAll(i: Int) = "${cap(P[i])} tabla."
+    override fun pts(a: Int, b: Int) = "${cap(P[a])}, ${P[b]}."
+    override val deuce = "Deuce."
+    override val golden = "Deuce. Golden point."
+    override val gamesAllZero = "Bag-ong set."
+    override val tiebreak = "Tiebreak."
+    override val matchTiebreak = "Super tiebreak."
+    override fun tbAll(n: Int) = "${cap(num(n))} tabla."
+    override fun tb(a: Int, b: Int) = "${cap(num(a))}, ${num(b)}."
+    override val setsFirst = "Unang set."
+    override val changeEnds = "Ilis og side."
+    override val correction = "Koreksyon."
+    override val newMatch = "Bag-ong duwa."
+    override val rulesAdv = "Advantage nga iskor."
+    override val rulesGolden = "Golden point nga iskor."
+    override val listening = "Naminaw ko."
+    override val micAttention = "Tan-awa ang mic."
+    override val nothingToUndo = "Walay ma-undo."
+    override val matchOverNoPoint = "Human na ang duwa. Ingna og undo, o sugdi og bag-ong duwa."
+    override fun setNumber(n: Int) = if (n == 1) "Unang set." else
+        "${listOf("Ikaduha", "Ikatulo", "Ikaupat", "Ikalima", "Ikaunom", "Ikapito").getOrElse(n - 2) { "Set $n," }} nga set."
+    override val sayAgain = "Unsa to? Usba."
+    override val micOff = "Gipalong ang mic."
+    override fun minutesPlayed(n: Int) = if (n == 1) "Usa ka minuto na." else "$n ka minuto na."
+    override val louder = "Kusog pa."
+    override val softer = "Hinay-hinay."
+    override val oneMoreSet = "Usa pa ka set."
+    override val openPlay = "Libre nga duwa. Padayon lang kutob sa gusto ninyo."
+    override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "Puntos nga nadaog. $a, $na. $b, $nb."
+}
+
+/**
  * Builds everything the umpire says. Calm umpire wording; short calls for ordinary rallies.
  * Clip ids are the same in every language; only the words differ.
  */
 object Calls {
     const val MAX_TB_CLIP = 10
 
-    fun book(lang: Lang): Phrasebook = if (lang == Lang.ES) Spanish else English
+    fun book(lang: Lang): Phrasebook = when (lang) {
+        Lang.ES -> Spanish
+        Lang.CA -> Catalan
+        Lang.KO -> Korean
+        Lang.CEB -> Cebuano
+        Lang.EN -> English
+    }
 
     private fun first(state: MatchState, s: CallSettings): Team =
         if (s.order == CallOrder.SERVER_FIRST) state.server else Team.US
@@ -420,6 +554,7 @@ object Calls {
     /** "What set is it?" -> "Second set. One set all." */
     fun whatSet(state: MatchState, s: CallSettings): Announcement {
         if (state.isOver) return fullScore(state, s)
+        if (s.short) return ShortCalls.whatSet(state, s)
         val n = state.setNumber
         val out = mutableListOf(Seg(if (n == 1) "sets_first" else if (n <= 7) "set_no_$n" else null, book(s.lang).setNumber(n)))
         if (n > 1) setsStatus(state, s)?.let { out += it }
@@ -429,6 +564,7 @@ object Calls {
     /** "How many games?" -> "We lead four games to three. One set all." */
     fun whatGames(state: MatchState, s: CallSettings): Announcement {
         if (state.isOver || state.inMatchTiebreak) return fullScore(state, s)
+        if (s.short) return ShortCalls.whatGames(state, s)
         return Announcement(listOfNotNull(gamesStatus(state, s), setsStatus(state, s)))
     }
 
