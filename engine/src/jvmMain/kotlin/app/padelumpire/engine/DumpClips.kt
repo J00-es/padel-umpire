@@ -9,7 +9,7 @@ import java.io.File
 fun main(args: Array<String>) {
     for (lang in Lang.entries) {
         if (lang.webOnly) {
-            // Català, 한국어, Bisaya: the web's short script only, with the lines it shares with the full script.
+            // Català, 한국어: the web's short script only, with the lines it shares with the full script.
             val v3 = JsonObject(ShortCalls.voiceCatalog(lang).mapValues { JsonPrimitive(it.value) })
             File(args[0], "clips_v3_${lang.code}.json").writeText(Json { prettyPrint = true }.encodeToString(JsonObject.serializer(), v3))
             println("Wrote ${v3.size} PadelPop clips for ${lang.code}")

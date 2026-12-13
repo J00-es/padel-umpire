@@ -36,9 +36,9 @@ function useNow(ms: number) {
 const tr = (s: S, en: string, es: string) => T(s.language, en, es)
 const voiceLang = (s: S): Lg => s.voiceLanguage ?? s.language ?? 'EN'
 const listenLang = (s: S): Lg => s.listenLanguage ?? s.language ?? 'EN'
-/** Català, 한국어 and Bisaya are recorded for short calls only. */
-const shortOnly = (l: Lg) => l === 'CA' || l === 'KO' || l === 'CEB'
-/** The engine's language code ('en', 'es', 'ca', 'ko', 'ceb'). */
+/** Català and 한국어 are recorded for short calls only. */
+const shortOnly = (l: Lg) => l === 'CA' || l === 'KO'
+/** The engine's language code ('en', 'es', 'ca', 'ko'). */
 const code = (l: Lg | null | undefined) => (l ?? 'EN').toLowerCase()
 
 /** Small things the web app keeps for itself (not part of the shared match settings). */
@@ -927,11 +927,10 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
   const v = useViewport()
   const lang = voiceLang(s)
   const es = lang === 'ES'
-  // Català, 한국어, Bisaya: George, Emma and Arena in their own voices, short calls only.
+  // Català, 한국어: George, Emma and Arena in their own voices, short calls only.
   const other = ({
     CA: { en: 'CATALAN', es: 'CATALÁN', arena: 'Quaranta, zero. TRIPLET!', george: 'Trenta, quinze.', emma: 'Iguals.' },
     KO: { en: 'KOREAN', es: 'COREANO', arena: '포티, 러브. 해트트릭!', george: '서티, 피프틴.', emma: '듀스.' },
-    CEB: { en: 'BISAYA', es: 'BISAYA', arena: 'Forty, love. HAT TRICK!', george: 'Thirty, fifteen.', emma: 'Deuce.' },
   } as Record<string, { en: string; es: string; arena: string; george: string; emma: string }>)[lang]
   const short = !!s.shortCalls || !!other
   const voices: VoiceCard[] = [
@@ -984,7 +983,7 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
           ))}
         </div>
         <p class="it" style={{ fontSize: 12, color: '#E9E3FF', margin: '10px 0 0' }}>
-          {other ? tr(s, 'Català, 한국어 and Bisaya use short calls.', 'El catalán, el coreano y el bisaya usan frases cortas.') + ' ' : ''}
+          {other ? tr(s, 'Català and 한국어 use short calls.', 'El catalán y el coreano usan frases cortas.') + ' ' : ''}
           {short ? tr(s, 'Short calls: just the score, plus one hype line on big moments with Arena.', 'Frases cortas: solo el marcador y una frase épica en los grandes momentos con Arena.')
             : tr(s, 'Full calls: score plus who serves and from which side.', 'Frases largas: marcador, quién saca y desde qué lado.')}
         </p>

@@ -37,10 +37,10 @@ REFS = {
                  "Un locutor de estadio español, voz masculina muy grave y potente, épico y emocionado, gran arena"),
 }
 
-# Català, 한국어 and Bisaya are web only (PadelPop on the web, short script). Each of the three announcers speaks them in
+# Català and 한국어 are web only (PadelPop on the web, short script). Each of the three announcers speaks them in
 # its own voice: cloned from its English reference without the reference's words, so no English accent carries over.
 # voice -> (language, reference clip). Mastered straight to AAC in web/public/voice/<voice>/.
-WEB_LANGS = ("ca", "ko", "ceb")
+WEB_LANGS = ("ca", "ko")
 WEB_VOICES = {f"{base}_{l}": (l, ref) for base, ref in (("george", "george"), ("emma", "emma"), ("arena", "arena_en")) for l in WEB_LANGS}
 
 # Courtside mastering: cut rumble, bring every clip to TARGET_LUFS, then a soft peak limiter

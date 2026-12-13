@@ -2,7 +2,7 @@ package app.padelumpire.engine
 
 /** The voice-command script shown on the Help screen and written to COMMANDS.md. */
 object CommandGuide {
-    /** The guide in one language. Català, 한국어 and Bisaya get the short PadelPop version. */
+    /** The guide in one language. Català and 한국어 get the short PadelPop version. */
     fun sections(lang: Lang): List<Pair<String, List<String>>> = when (lang) {
         Lang.CA -> listOf(
             "Paraula d'activació" to listOf("Comença amb cucu, gamja o guma. També pots dir només la paraula, esperar la resposta i dir l'ordre."),
@@ -21,15 +21,6 @@ object CommandGuide {
             "묻기 (바뀌는 건 없어요)" to listOf("«쿠쿠, 스코어»  ·  «쿠쿠, 몇 대 몇»  ·  «쿠쿠, 몇 세트»  ·  «쿠쿠, 누가 서브»  ·  «쿠쿠, 도움말»"),
             "고치기" to listOf("«쿠쿠, 취소»  ·  «쿠쿠, 되돌리기»  ·  «쿠쿠, 렛» (스코어 그대로)"),
             "경기" to listOf("«쿠쿠, 새 경기» 다음 «쿠쿠, 확인»  ·  «쿠쿠, 한 세트 더»  ·  «쿠쿠, 조용히»  ·  «쿠쿠, 크게»  ·  «쿠쿠, 한국어로»"),
-        )
-        Lang.CEB -> listOf(
-            "Wake word" to listOf("Sugdi sa cucu, gamja o guma. Mahimo usab nimo isulti ang wake word ra, hulata ang tubag, dayon isulti ang command."),
-            "Puntos sa Asul (kami)" to listOf("«Cucu, among puntos»  ·  «Cucu, puntos sa Asul»  ·  «Cucu, nidaog mi»"),
-            "Puntos sa Pula (sila)" to listOf("«Cucu, ilang puntos»  ·  «Cucu, puntos sa Pula»  ·  «Cucu, nidaog sila»"),
-            "O isulti ang bag-ong iskor" to listOf("«Cucu, fifteen love»  ·  «Cucu, thirty tabla»  ·  «Cucu, deuce»  ·  «Cucu, advantage»  ·  «Cucu, game»"),
-            "Pangutana (walay mausab)" to listOf("«Cucu, iskor»  ·  «Cucu, unsa ang iskor?»  ·  «Cucu, kinsa ang mo-serve?»  ·  «Cucu, tabang»"),
-            "Ayuha" to listOf("«Cucu, undo»  ·  «Cucu, sayop»  ·  «Cucu, let» (pareha ra ang iskor)"),
-            "Match" to listOf("«Cucu, bag-ong duwa» dayon «Cucu, confirm»  ·  «Cucu, usa pa ka set»  ·  «Cucu, hilom»  ·  «Cucu, kusog pa»  ·  «Cucu, bisaya na»"),
         )
         else -> sections(lang == Lang.ES)
     }

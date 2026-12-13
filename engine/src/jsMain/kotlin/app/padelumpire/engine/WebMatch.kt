@@ -47,7 +47,7 @@ data class WebSettings(
     val listenLang: Lang get() = listenLanguage ?: language
     // The umpire says Blue and Red (or Team A and B), never the typed names: only those words are recorded in every
     // voice, and anything without a recording would have to fall back to the phone's own, different voice.
-    // Català, 한국어 and Bisaya are recorded for the short script only.
+    // Català and 한국어 are recorded for the short script only.
     val short get() = shortCalls || voiceLang.webOnly
     val calls get() = CallSettings(
         TeamNames(), scoreOrder, announceChangeEnds, if (short) shortServeCall else announceServer, voiceLang, short = short,
@@ -58,7 +58,7 @@ data class WebSettings(
     )
 }
 
-private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
 
 /**
  * One match in the web app: the same flow as the Android MatchController (taps, voice, the announcer, storage),

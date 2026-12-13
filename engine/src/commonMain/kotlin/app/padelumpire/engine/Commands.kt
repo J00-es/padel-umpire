@@ -382,7 +382,6 @@ class CommandParser(
             "english" to Lang.EN, "ingles" to Lang.EN, "inglish" to Lang.EN,
             "spanish" to Lang.ES, "espanol" to Lang.ES, "castellano" to Lang.ES, "spain" to Lang.ES,
             "catalan" to Lang.CA, "catala" to Lang.CA, "korean" to Lang.KO, "coreano" to Lang.KO, "한국어" to Lang.KO,
-            "bisaya" to Lang.CEB, "cebuano" to Lang.CEB, "visayan" to Lang.CEB, "binisaya" to Lang.CEB,
         )
         /** Words that say the sentence is about how the players speak. */
         private val LISTEN_CUES = setOf("i", "ill", "im", "we", "well", "were", "listen", "listening", "hear", "understand",
@@ -416,9 +415,6 @@ class CommandParser(
             // 한국어
             "우리 포인트", "우리 점수", "우리 득점", "우리", "우리꺼", "우리 거", "포인트 우리", "우리가 이겼어", "우리 팀 포인트",
             "블루 포인트", "블루 득점", "블루 점수", "블루 팀", "블루팀", "블루 팀 포인트", "포인트 블루",
-            // Bisaya (and the Filipino a phone may hear)
-            "among puntos", "amo", "amoa", "amo ni", "puntos namo", "kami", "nidaog mi", "daog mi", "puntos sa asul", "puntos asul",
-            "asul puntos", "punto namin", "amin", "sa amin", "atin", "puntos para sa amo",
         ).map { normalize(it) }.toSet()
         private val THEM = setOf(
             "their point", "point them", "point for them", "point to them", "them point", "them", "theirs", "point theirs",
@@ -442,14 +438,11 @@ class CommandParser(
             // 한국어
             "상대 포인트", "상대 점수", "상대 득점", "상대", "상대꺼", "상대 거", "포인트 상대", "그쪽 포인트", "상대 팀 포인트",
             "레드 포인트", "레드 득점", "레드 점수", "레드 팀", "레드팀", "레드 팀 포인트", "포인트 레드",
-            // Bisaya
-            "ilang puntos", "ila", "ilaha", "puntos nila", "sila", "nidaog sila", "daog sila", "puntos sa pula", "puntos pula",
-            "pula puntos", "punto nila", "kanila", "sa kanila", "puntos para sa ila",
         ).map { normalize(it) }.toSet()
         private val POINT_WORDS = setOf("point", "scored", "scores", "score", "punto", "tanto", "marcamos", "marcan", "marcaron", "anotamos", "anotan",
             "punt", "포인트", "득점", "점수", "puntos")
-        private val US_WORDS = setOf("us", "our", "ours", "we", "nosotros", "nuestro", "nuestra", "nuestros", "nosaltres", "nostre", "우리", "amo", "kami")
-        private val THEM_WORDS = setOf("them", "their", "theirs", "they", "ellos", "suyo", "suya", "suyos", "ells", "seu", "상대", "ila", "sila")
+        private val US_WORDS = setOf("us", "our", "ours", "we", "nosotros", "nuestro", "nuestra", "nuestros", "nosaltres", "nostre", "우리")
+        private val THEM_WORDS = setOf("them", "their", "theirs", "they", "ellos", "suyo", "suya", "suyos", "ells", "seu", "상대")
 
         val REASONS = listOf(
             "double fault", "smash", "volley", "lob", "winner", "ace", "net", "out", "error", "glass", "wall", "fence",
@@ -524,27 +517,24 @@ class CommandParser(
                 "habla en catalan", "en catalan", "parla en catala", "en catala", "parla catala")
             add(Command.SetLanguage(Lang.KO, null), "speak korean", "speak in korean", "umpire in korean", "korean voice",
                 "habla en coreano", "한국어로", "한국어로 말해", "한국어로 해줘")
-            add(Command.SetLanguage(Lang.CEB, null), "speak bisaya", "speak in bisaya", "umpire in bisaya", "bisaya voice", "speak cebuano",
-                "bisaya na", "binisaya na", "sa bisaya")
-            // Català, 한국어, Bisaya
+            // Català, 한국어
             add(q(Question.SCORE), "com anem", "quin es el marcador", "resultat", "com va", "스코어", "점수", "몇 대 몇", "스코어 알려줘",
-                "지금 스코어", "현재 스코어", "iskor", "unsa ang iskor", "unsay iskor", "pila na", "pila na ang iskor")
-            add(q(Question.SETS), "quin set", "en quin set som", "몇 세트", "세트 스코어", "unsa nga set", "pila na ang set")
-            add(q(Question.GAMES), "jocs", "quants jocs", "게임 스코어", "몇 게임", "pila na ang game", "pila na ang games")
-            add(q(Question.SERVER), "qui treu", "de qui es el servei", "a qui li toca treure", "누가 서브", "서브 누구", "누구 서브",
-                "kinsa mo serve", "kinsa ang mo serve", "kinsay mo serve")
-            add(q(Question.REPEAT), "repeteix", "una altra vegada", "com dius", "다시 말해줘", "뭐라고", "다시", "unsa to", "usba")
-            add(q(Question.HELP), "ajuda", "que puc dir", "도움말", "도움", "명령어", "tabang")
+                "지금 스코어", "현재 스코어")
+            add(q(Question.SETS), "quin set", "en quin set som", "몇 세트", "세트 스코어")
+            add(q(Question.GAMES), "jocs", "quants jocs", "게임 스코어", "몇 게임")
+            add(q(Question.SERVER), "qui treu", "de qui es el servei", "a qui li toca treure", "누가 서브", "서브 누구", "누구 서브")
+            add(q(Question.REPEAT), "repeteix", "una altra vegada", "com dius", "다시 말해줘", "뭐라고", "다시")
+            add(q(Question.HELP), "ajuda", "que puc dir", "도움말", "도움", "명령어")
             add(Command.Undo, "desfer", "desfes", "esborra", "enrere", "corregeix", "m he equivocat", "취소", "되돌리기", "되돌려",
-                "실수", "잘못했어", "bawi", "sayop", "kanselahon", "i undo")
-            add(Command.Do(Action.LET), "es repeteix", "repetir punt", "repetim", "렛", "다시 하기", "포인트 다시", "usba ang puntos")
-            add(Command.Do(Action.QUIET), "silenci", "nomes jocs", "조용히", "게임만", "hilom", "games ra")
-            add(Command.Do(Action.SPEAK), "parla", "cada punt", "모든 포인트", "말해", "matag puntos")
-            add(Command.Do(Action.NEW_MATCH), "partit nou", "nou partit", "새 경기", "새 게임", "새로 시작", "bag ong duwa", "bag ong game")
-            add(Command.Do(Action.CONFIRM), "confirmar", "confirmo", "확인", "확인해", "네 확인", "sige", "sige confirm")
-            add(Command.Do(Action.LOUDER), "mes fort", "크게", "더 크게", "kusog pa", "kusog")
-            add(Command.Do(Action.SOFTER), "mes fluix", "작게", "더 작게", "hinay", "hinay hinay")
-            add(Command.Do(Action.ONE_MORE_SET), "un set mes", "un altre set", "한 세트 더", "usa pa ka set")
+                "실수", "잘못했어")
+            add(Command.Do(Action.LET), "es repeteix", "repetir punt", "repetim", "렛", "다시 하기", "포인트 다시")
+            add(Command.Do(Action.QUIET), "silenci", "nomes jocs", "조용히", "게임만")
+            add(Command.Do(Action.SPEAK), "parla", "cada punt", "모든 포인트", "말해")
+            add(Command.Do(Action.NEW_MATCH), "partit nou", "nou partit", "새 경기", "새 게임", "새로 시작")
+            add(Command.Do(Action.CONFIRM), "confirmar", "confirmo", "확인", "확인해", "네 확인")
+            add(Command.Do(Action.LOUDER), "mes fort", "크게", "더 크게")
+            add(Command.Do(Action.SOFTER), "mes fluix", "작게", "더 작게")
+            add(Command.Do(Action.ONE_MORE_SET), "un set mes", "un altre set", "한 세트 더")
             add(Command.Do(Action.LOUDER), "louder", "volume up", "speak up", "speak louder", "turn it up", "más alto", "sube el volumen",
                 "más volumen", "más fuerte")
             add(Command.Do(Action.SOFTER), "softer", "volume down", "quieter", "speak softer", "turn it down", "más bajo", "baja el volumen",
@@ -562,7 +552,7 @@ class CommandParser(
             "game set and match" to "match", "game set match" to "match", "juego set y partido" to "match",
             "game and set" to "set", "juego y set" to "set",
             "golden point" to "golden", "punto de oro" to "golden", "punto oro" to "golden", "punt d or" to "golden", "골든 포인트" to "golden",
-            "joc set i partit" to "match", "게임 세트 앤 매치" to "match", "game set ug match" to "match",
+            "joc set i partit" to "match", "게임 세트 앤 매치" to "match",
             "ad in" to "adv server", "ad out" to "adv receiver", "advantage in" to "adv server", "advantage out" to "adv receiver",
             "advantage server" to "adv server", "advantage receiver" to "adv receiver",
             "ventaja al saque" to "adv server", "ventaja al resto" to "adv receiver",
@@ -571,7 +561,7 @@ class CommandParser(
 
         private val SCORE_TOKENS = setOf("deuce", "adv", "game", "set", "match", "all", "golden", "server", "receiver", "us", "them")
         private val FILLER = setOf("to", "for", "a", "the", "is", "its", "it", "and", "para", "de", "el", "la", "es", "y", "por", "al",
-            "i", "대", "ug", "sa", "ang")
+            "i", "대")
         private val SCORE_WORDS: Map<String, String> = buildMap {
             fun add(token: String, vararg w: String) = w.forEach { put(normalize(it), token) }
             add("0", "love", "zero", "nil", "nothing", "nada", "cero")
@@ -583,12 +573,12 @@ class CommandParser(
             add("game", "game", "juego")
             add("match", "match", "partido")
             add("all", "all", "apiece", "each")
-            // Català, 한국어, Bisaya
-            add("0", "zero", "러브", "영", "sero")
+            // Català, 한국어
+            add("0", "zero", "러브", "영")
             add("15", "quinze", "피프틴")
             add("30", "trenta", "서티")
             add("40", "quaranta", "포티")
-            add("deuce", "iguals", "듀스", "tabla")
+            add("deuce", "iguals", "듀스")
             add("adv", "avantatge", "어드밴티지")
             add("game", "joc", "게임")
             add("match", "partit", "매치")
@@ -602,7 +592,6 @@ class CommandParser(
                 "diecisiete" to 17, "dieciocho" to 18, "diecinueve" to 19, "veinte" to 20,
                 "u" to 1, "quatre" to 4, "cinc" to 5, "sis" to 6, "vuit" to 8, "nou" to 9, "deu" to 10,
                 "일" to 1, "이" to 2, "삼" to 3, "사" to 4, "오" to 5, "육" to 6, "칠" to 7, "팔" to 8, "구" to 9, "십" to 10,
-                "usa" to 1, "duha" to 2, "tulo" to 3, "upat" to 4, "lima" to 5, "unom" to 6, "pito" to 7, "walo" to 8, "siyam" to 9, "napulo" to 10,
             ).forEach { (w, v) -> put(normalize(w), v.toString()) }
         }
 

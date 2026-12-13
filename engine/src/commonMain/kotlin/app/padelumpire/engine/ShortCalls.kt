@@ -190,45 +190,8 @@ object ShortCalls {
         override val openPlay = "자유 경기."
     }
 
-    private object Ceb : Words {
-        override fun team(t: Team) = if (t == Team.US) "Asul" else "Pula"
-        override val num = listOf("sero", "usa", "duha", "tulo", "upat", "lima", "unom", "pito", "walo", "siyam")
-        override val love = "sero"
-        override fun all(n: String) = "${cap(n)} tabla."
-        override fun bare(hi: Int, lo: Int) = if (hi == lo) all(num[hi]) else "${cap(num[hi])} ${num[lo]}."
-        override fun game(w: String) = "Game, $w."
-        override fun set(w: String) = "Set, $w."
-        override fun adv(w: String) = "Advantage $w."
-        override fun match(w: String) = "Game, set ug match, $w!"
-        override fun serves(w: String, plural: Boolean) = "$w ang mo-serve."
-        override fun servesFrom(w: String, side: Side, plural: Boolean) = "$w ang mo-serve, gikan sa ${if (side == Side.LEFT) "wala" else "tuo"}."
-        override val golden = "Golden point."
-        override val superTb = "Super tiebreak."
-        override val newMatch = "Bag-ong duwa."
-        override fun readGames(hi: Int, lo: Int) = "Games " + (if (hi == lo) "${num[hi]} tabla." else "${num[hi]} ${num[lo]}.")
-        override fun readSets(hi: Int, lo: Int) = "Sets " + (if (hi == lo) "${num[hi]} tabla." else "${num[hi]} ${num[lo]}.")
-        override val gamesLabel = "Games."
-        override val setsLabel = "Sets."
-        override fun won(w: String, ws: Int, ls: Int, sets: List<SetResult>) =
-            "Midaog ang $w, ${num[ws]} ${num[ls]}. " + sets.joinToString(", ") { r ->
-                if (r.matchTiebreak) "super tiebreak ${r.tiebreakUs} ${r.tiebreakThem}" else "${Cebuano.num(r.us)} ${Cebuano.num(r.them)}"
-            } + "."
-        override val backTo = "Balik sa"
-        override val notPossible = "Dili pwede. Karon"
-        override val whosePoint = "Asul o Pula?"
-        override val sayAgain = "Unsa to?"
-        override val let = "Let. Usba."
-        override val confirmNew = "Bag-ong duwa? Ingna og confirm."
-        override val listening = "Oo?"
-        override val quietOn = "Games ra."
-        override val quietOff = "Matag puntos."
-        override val micAttention = "Tan-awa ang mic."
-        override val help = "Ingna og cucu, dayon: among puntos, ilang puntos, iskor, o undo."
-        override val openPlay = "Libre nga duwa."
-    }
-
     private fun cap(s: String) = s.replaceFirstChar { it.uppercase() }
-    private fun w(lang: Lang): Words = when (lang) { Lang.ES -> Es; Lang.CA -> Ca; Lang.KO -> Ko; Lang.CEB -> Ceb; Lang.EN -> En }
+    private fun w(lang: Lang): Words = when (lang) { Lang.ES -> Es; Lang.CA -> Ca; Lang.KO -> Ko; Lang.EN -> En }
     private fun key(t: Team) = if (t == Team.US) "us" else "them"
     private fun custom(t: Team, s: CallSettings): String? = if (s.names.isDefault) null else s.names.of(t)
     private fun teamWord(t: Team, s: CallSettings) = custom(t, s) ?: w(s.lang).team(t)
@@ -450,27 +413,27 @@ object ShortCalls {
 }
 
 /** Arena's hype lines: at most one per moment, and the biggest one wins. */
-enum class HypeKind(val en: String, val es: String, val ca: String, val ko: String, val ceb: String) {
+enum class HypeKind(val en: String, val es: String, val ca: String, val ko: String) {
     // Ordered from biggest to smallest.
-    VICTORY("VICTORY!", "¡VICTORIA!", "VICTÒRIA!", "승리!", "DAOG!"),
-    MATCH_POINT("MATCH POINT!", "¡BOLA DE PARTIDO!", "PILOTA DE PARTIT!", "매치 포인트!", "MATCH POINT!"),
-    SET_POINT("SET POINT!", "¡BOLA DE SET!", "PILOTA DE SET!", "세트 포인트!", "SET POINT!"),
-    TIEBREAK("TIEBREAK! SHOWDOWN!", "¡TIE-BREAK! ¡AL LÍMITE!", "TIE-BREAK! AL LÍMIT!", "타이브레이크! 승부처!", "TIEBREAK! KINI NA!"),
-    BAGEL("BAGEL!", "¡ROSCO!", "ROSCO!", "베이글!", "BAGEL!"),
+    VICTORY("VICTORY!", "¡VICTORIA!", "VICTÒRIA!", "승리!"),
+    MATCH_POINT("MATCH POINT!", "¡BOLA DE PARTIDO!", "PILOTA DE PARTIT!", "매치 포인트!"),
+    SET_POINT("SET POINT!", "¡BOLA DE SET!", "PILOTA DE SET!", "세트 포인트!"),
+    TIEBREAK("TIEBREAK! SHOWDOWN!", "¡TIE-BREAK! ¡AL LÍMITE!", "TIE-BREAK! AL LÍMIT!", "타이브레이크! 승부처!"),
+    BAGEL("BAGEL!", "¡ROSCO!", "ROSCO!", "베이글!"),
     GOLDEN("GOLDEN POINT! NEXT POINT WINS!", "¡PUNTO DE ORO! ¡EL QUE GANE, SE LLEVA EL JUEGO!",
-        "PUNT D'OR! QUI EL GUANYI, S'ENDÚ EL JOC!", "골든 포인트! 이기면 게임!", "GOLDEN POINT! ANG MODAOG, IYA ANG GAME!"),
-    COMEBACK("COMEBACK!", "¡REMONTADA!", "REMUNTADA!", "역전!", "COMEBACK!"),
-    BREAK("BREAK!", "¡ROTURA!", "TRENCADA!", "브레이크!", "BREAK!"),
-    CLEAN_SWEEP("CLEAN SWEEP!", "¡JUEGO EN BLANCO!", "JOC EN BLANC!", "러브 게임!", "LIMPYO!"),
-    UNSTOPPABLE("UNSTOPPABLE!", "¡IMPARABLE!", "IMPARABLE!", "막을 수 없다!", "DILI MAPUGNGAN!"),
-    ON_FIRE("ON FIRE!", "¡EN LLAMAS!", "EN FLAMES!", "불타오른다!", "INIT KAAYO!"),
-    HAT_TRICK("HAT TRICK!", "¡TRIPLETE!", "TRIPLET!", "해트트릭!", "HAT TRICK!"),
-    ACE("ACE!", "¡ACE!", "ACE!", "에이스!", "ACE!"),
-    OPENING("OPENING STRIKE!", "¡PRIMER GOLPE!", "PRIMER COP!", "첫 포인트!", "UNANG PUNTOS!");
+        "PUNT D'OR! QUI EL GUANYI, S'ENDÚ EL JOC!", "골든 포인트! 이기면 게임!"),
+    COMEBACK("COMEBACK!", "¡REMONTADA!", "REMUNTADA!", "역전!"),
+    BREAK("BREAK!", "¡ROTURA!", "TRENCADA!", "브레이크!"),
+    CLEAN_SWEEP("CLEAN SWEEP!", "¡JUEGO EN BLANCO!", "JOC EN BLANC!", "러브 게임!"),
+    UNSTOPPABLE("UNSTOPPABLE!", "¡IMPARABLE!", "IMPARABLE!", "막을 수 없다!"),
+    ON_FIRE("ON FIRE!", "¡EN LLAMAS!", "EN FLAMES!", "불타오른다!"),
+    HAT_TRICK("HAT TRICK!", "¡TRIPLETE!", "TRIPLET!", "해트트릭!"),
+    ACE("ACE!", "¡ACE!", "ACE!", "에이스!"),
+    OPENING("OPENING STRIKE!", "¡PRIMER GOLPE!", "PRIMER COP!", "첫 포인트!");
 
     val clip: String get() = "hype_" + name.lowercase()
 
-    fun text(lang: Lang) = when (lang) { Lang.ES -> es; Lang.CA -> ca; Lang.KO -> ko; Lang.CEB -> ceb; Lang.EN -> en }
+    fun text(lang: Lang) = when (lang) { Lang.ES -> es; Lang.CA -> ca; Lang.KO -> ko; Lang.EN -> en }
 }
 
 object Hype {
@@ -522,7 +485,6 @@ object Hype {
         Lang.ES -> if (t == Team.US) "¡VICTORIA AZUL!" else "¡VICTORIA ROJA!"
         Lang.CA -> if (t == Team.US) "VICTÒRIA BLAVA!" else "VICTÒRIA VERMELLA!"
         Lang.KO -> if (t == Team.US) "블루 승리!" else "레드 승리!"
-        Lang.CEB -> if (t == Team.US) "DAOG ANG ASUL!" else "DAOG ANG PULA!"
         Lang.EN -> if (t == Team.US) "VICTORY, BLUE!" else "VICTORY, RED!"
     }
 

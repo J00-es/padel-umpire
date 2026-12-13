@@ -13,10 +13,9 @@ data class Announcement(val segs: List<Seg>) {
 enum class Lang(val code: String, val label: String, val webOnly: Boolean = false) {
     EN("en", "English"),
     ES("es", "Español"),
-    /** Català, 한국어 and Bisaya (Cebuano): PadelPop web only, short script only. */
+    /** Català and 한국어: PadelPop web only, short script only. */
     CA("ca", "Català", true),
-    KO("ko", "한국어", true),
-    CEB("ceb", "Bisaya", true);
+    KO("ko", "한국어", true);
 
     /** Two-language text for the Android apps and reports; the newer languages read the English. */
     fun t(en: String, es: String) = if (this == ES) es else en
@@ -327,46 +326,6 @@ object Korean : Phrasebook by English {
     override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "획득 포인트. $a $na, $b $nb."
 }
 
-/** Bisaya (Cebuano): points in the English that Filipino players use (fifteen, thirty, deuce), counts in Cebuano. */
-object Cebuano : Phrasebook by English {
-    private val W = listOf(
-        "sero", "usa", "duha", "tulo", "upat", "lima", "unom", "pito", "walo", "siyam", "napulo",
-        "napulog usa", "napulog duha", "napulog tulo", "napulog upat", "napulog lima", "napulog unom", "napulog pito",
-        "napulog walo", "napulog siyam", "kawhaan",
-    )
-    private val P = listOf("love", "fifteen", "thirty", "forty")
-    fun num(n: Int) = W.getOrElse(n) { n.toString() }
-    override fun ptsAll(i: Int) = "${cap(P[i])} tabla."
-    override fun pts(a: Int, b: Int) = "${cap(P[a])}, ${P[b]}."
-    override val deuce = "Deuce."
-    override val golden = "Deuce. Golden point."
-    override val gamesAllZero = "Bag-ong set."
-    override val tiebreak = "Tiebreak."
-    override val matchTiebreak = "Super tiebreak."
-    override fun tbAll(n: Int) = "${cap(num(n))} tabla."
-    override fun tb(a: Int, b: Int) = "${cap(num(a))}, ${num(b)}."
-    override val setsFirst = "Unang set."
-    override val changeEnds = "Ilis og side."
-    override val correction = "Koreksyon."
-    override val newMatch = "Bag-ong duwa."
-    override val rulesAdv = "Advantage nga iskor."
-    override val rulesGolden = "Golden point nga iskor."
-    override val listening = "Naminaw ko."
-    override val micAttention = "Tan-awa ang mic."
-    override val nothingToUndo = "Walay ma-undo."
-    override val matchOverNoPoint = "Human na ang duwa. Ingna og undo, o sugdi og bag-ong duwa."
-    override fun setNumber(n: Int) = if (n == 1) "Unang set." else
-        "${listOf("Ikaduha", "Ikatulo", "Ikaupat", "Ikalima", "Ikaunom", "Ikapito").getOrElse(n - 2) { "Set $n," }} nga set."
-    override val sayAgain = "Unsa to? Usba."
-    override val micOff = "Gipalong ang mic."
-    override fun minutesPlayed(n: Int) = if (n == 1) "Usa ka minuto na." else "$n ka minuto na."
-    override val louder = "Kusog pa."
-    override val softer = "Hinay-hinay."
-    override val oneMoreSet = "Usa pa ka set."
-    override val openPlay = "Libre nga duwa. Padayon lang kutob sa gusto ninyo."
-    override fun pointsWon(a: String, na: Int, b: String, nb: Int) = "Puntos nga nadaog. $a, $na. $b, $nb."
-}
-
 /**
  * Builds everything the umpire says. Calm umpire wording; short calls for ordinary rallies.
  * Clip ids are the same in every language; only the words differ.
@@ -378,7 +337,6 @@ object Calls {
         Lang.ES -> Spanish
         Lang.CA -> Catalan
         Lang.KO -> Korean
-        Lang.CEB -> Cebuano
         Lang.EN -> English
     }
 
