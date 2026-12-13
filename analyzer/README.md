@@ -120,7 +120,24 @@ Always look at `calibration.jpg` in the output folder once: the yellow lines sho
 Measured with `tools/evaluate.py` on [PadelTracker100](https://zenodo.org/records/14653706) (two professional
 matches, every frame labelled by hand), on a stretch of video the ball model never saw in training:
 
-RESULTS_TABLE
+| What | Result |
+|---|---|
+| Ball found, within 30 px of the hand label | 93% of labelled frames |
+| Ball position error | 3 px median, 11 px for 9 in 10 |
+| Ball marks that match a label | 84% (see note) |
+| Players found | 97% |
+| Player foot position error | 0.12 m median, 0.27 m for 9 in 10 |
+| Shots detected (2 minutes, 76 labelled shots) | 96% found, 91% of detections correct |
+
+Note: most ball marks without a matching label fall in frames where the labellers marked no ball. Of eight such
+frames checked by eye, seven showed a real ball, so the true figure is higher than 84%.
+
+The same minute of video, deliberately degraded to imitate a rough recording:
+
+| Video | Court | Ball found | Players tracked |
+|---|---|---|---|
+| Camera shaking up to 32 px | found automatically, shake corrected in 99% of frames | 93% | 96 to 100% |
+| Tilted and off-centre view, dimmed, 720p | found automatically | 90% | 97 to 100% |
 
 What that means in practice, and the limits:
 
@@ -136,7 +153,8 @@ What that means in practice, and the limits:
 
 | Machine | `high` | `fast` |
 |---|---|---|
-SPEED_ROWS
+| Laptop-class processor, 4 cores, no GPU | about 6 to 7 frames/s (a 60 s clip takes 4 to 5 minutes) | about 8 frames/s |
+| Free Colab T4 GPU | not measured yet; expect several times faster | not measured yet |
 
 ## Improving the ball model with your own footage
 
