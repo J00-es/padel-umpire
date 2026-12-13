@@ -198,13 +198,13 @@
 .intro .logo-box { position: absolute; width: 678px; height: 127px; }
 .intro .logo-box img { position: absolute; }
 .intro .ring { position: absolute; left: 53px; top: -6px; width: 80px; height: 80px; border-radius: 50%; border: 5px solid #E6FF1A; box-sizing: border-box; opacity: 0; }
-.intro .bx { position: absolute; left: 71px; top: 12px; width: 44px; height: 44px; opacity: 0; }
-.intro .by, .intro .bs { width: 44px; height: 44px; display: block; }
+.intro .bx { position: absolute; left: 76px; top: 15px; width: 38px; height: 38px; opacity: 0; }
+.intro .by, .intro .bs { width: 38px; height: 38px; display: block; }
 .tap-row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; pointer-events: none; }
 .tap-row span { padding: 10px 28px; border-radius: 999px; background: #0B0A16B3; font-size: 17px; letter-spacing: 3px; color: #fff; }
 .intro .flash, .vs .flash { position: absolute; inset: 0; background: #fff; pointer-events: none; opacity: 0; }
 .intro .studio { position: absolute; inset: 0; background: #000; animation: studioOut .45s ease-in 4.05s both; }
-.intro .tile { opacity: 0; animation: tileIn .45s cubic-bezier(.3, 1.4, .5, 1) 4.65s both, bump .35s ease-out 6.25s; }
+.intro .ptile { opacity: 0; animation: tileIn .45s cubic-bezier(.3, 1.4, .5, 1) 4.65s both, bump .35s ease-out 6.25s; }
 .intro .slam { opacity: 0; animation: slam .5s cubic-bezier(.2, 1.4, .4, 1) 4.5s both; }
 .intro .bx { animation: shown 0s linear 4.95s forwards, bx 1.3s cubic-bezier(.25, .55, .4, 1) 4.95s both; }
 .intro .by { animation: by 1.3s linear 4.95s both; }
@@ -212,7 +212,7 @@
 .intro .ring { animation: ring .6s ease-out 6.25s both; }
 .intro .flash { animation: flash .6s ease-out 4.55s both; }
 .intro .tap { opacity: 0; animation: rise .4s ease-out 6.9s both, pulse 1.6s ease-in-out 7.3s infinite; }
-.intro.still .tile, .intro.still .slam, .intro.still .bx, .intro.still .by, .intro.still .bs { animation: none; opacity: 1; transform: none; }
+.intro.still .ptile, .intro.still .slam, .intro.still .bx, .intro.still .by, .intro.still .bs { animation: none; opacity: 1; transform: none; }
 .intro.still .ring, .intro.still .flash { display: none; }
 .intro.still .tap { opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
 
@@ -317,7 +317,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pop-bg i { animation: none; }
-  .intro .tile, .intro .slam, .intro .bx, .intro .by, .intro .bs { animation: none; opacity: 1; transform: none; }
+  .intro .ptile, .intro .slam, .intro .bx, .intro .by, .intro .bs { animation: none; opacity: 1; transform: none; }
   .intro .ring, .intro .flash, .intro .studio { display: none; }
   .intro .tap { opacity: 1; animation: none; }
   .vs .wide { display: none; }
