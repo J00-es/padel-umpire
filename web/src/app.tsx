@@ -113,7 +113,12 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 
   const now = () => Date.now()
   const act = {
-    tap: (team: Team) => { clearTimeout(readLater.current); announcer.unlock(); match.tap(team, now()); flush(); navigator.vibrate?.(30) },
+    tap: (team: Team) => {
+      clearTimeout(readLater.current)
+      announcer.unlock()
+      if (!view.winner) sfx.point(team === 'US' ? -0.3 : 0.3)
+      match.tap(team, now()); flush(); navigator.vibrate?.(30)
+    },
     undo: () => { announcer.unlock(); match.undo(now()); flush(); navigator.vibrate?.([20, 40, 20]) },
     /** A clicker press that joined the pattern before it: take that point back without a word. */
     undoQuiet: () => { announcer.stop(); match.undoQuiet(now()); flush() },
@@ -363,6 +368,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   const { s, act } = p
   const v = useViewport()
   const L = s.lineup ?? {}
+  const [soundtrack, setSoundtrack] = useState(false)
+  const [emotes, setEmotes] = useState([0, 0, 0, 0])
   const [names, setNames] = useState<string[]>([L.usLeft ?? '', L.usRight ?? '', L.themLeft ?? '', L.themRight ?? ''].map(n => n.toUpperCase()))
   const me = profileOf()
   const recent = useMemo(() => {
@@ -378,23 +385,35 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   const look = (n: string, i: number, kit: string) => me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : lookForName(n || (i < 2 ? `US${i + 1}` : `THEM${i - 1}`), kit)
   const team = (t: Team) => {
     const color = t === 'US' ? C.blue : C.red
-    const deep = t === 'US' ? C.blueDeep : C.redDeep
     const base = t === 'US' ? 0 : 2
     return (
       <div class="team-card" style={{ '--c': color } as any}>
         <div class="hd">
           <span class="tn it">{t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
         </div>
-        {[0, 1].map(k => (
-          <div class="player-row">
-            <Avatar look={look(names[base + k], base + k, color)} size={64} bg={deep} label={names[base + k] || 'Player'} />
-            <div class="f">
-              <label class="it" for={`p${base + k}`}>{k === 0 ? tr(s, 'LEFT · REVÉS', 'IZQUIERDA · REVÉS') : tr(s, 'RIGHT · DRIVE', 'DERECHA · DRIVE')}</label>
-              <input id={`p${base + k}`} class="name-in it" value={names[base + k]} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off"
-                onInput={e => setName(base + k, (e.target as HTMLInputElement).value)} />
-            </div>
-          </div>
-        ))}
+        <div class="player-grid">
+          {[0, 1].map(k => {
+            const i = base + k
+            const position = k === 0 ? tr(s, 'LEFT · REVÉS', 'IZQUIERDA · REVÉS') : tr(s, 'RIGHT · DRIVE', 'DERECHA · DRIVE')
+            const emote = emotes[i]
+            return (
+              <div class="player-row" key={i}>
+                <button type="button" class="player-stage" data-sfx="select"
+                  aria-label={`${tr(s, 'Play emote', 'Animar jugador')}: ${names[i] || position}`}
+                  onClick={() => setEmotes(previous => previous.map((count, index) => index === i ? count + 1 : count))}>
+                  <span class="stage-shadow" aria-hidden="true" />
+                  <Avatar key={emote} look={look(names[i], i, color)} size={110} full
+                    emote={emote ? (['wave', 'hop', 'spin'] as const)[(emote - 1) % 3] : undefined} />
+                </button>
+                <div class="f">
+                  <label class="it" for={`p${i}`}>{position}</label>
+                  <input id={`p${i}`} class="name-in it" value={names[i]} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off"
+                    onInput={e => setName(i, (e.target as HTMLInputElement).value)} />
+                </div>
+              </div>
+            )
+          })}
+        </div>
       </div>
     )
   }
@@ -415,14 +434,14 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     return (
       <div class="stepper" role="group" aria-label={label}>
         <span class="st-l it">{label}</span>
-        <button class="st-b" aria-label={`${label}: ${tr(s, 'previous', 'anterior')}`} onClick={() => go(-1)}>
+        <button class="st-b" data-sfx="move" aria-label={`${label}: ${tr(s, 'previous', 'anterior')}`} onClick={() => go(-1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
         </button>
         <span class="st-v" aria-live="polite">
           <span class="it">{choices[at]}</span>
           <span class="st-dots" aria-hidden="true">{choices.map((_, k) => <i class={k === at ? 'on' : ''} />)}</span>
         </span>
-        <button class="st-b" aria-label={`${label}: ${tr(s, 'next', 'siguiente')}`} onClick={() => go(1)}>
+        <button class="st-b" data-sfx="move" aria-label={`${label}: ${tr(s, 'next', 'siguiente')}`} onClick={() => go(1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
         </button>
       </div>
@@ -439,16 +458,31 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   return (
     <div class="pop">
       <Bg still />
-      <div class="pop-scroll">
-        <Header title={tr(s, 'ADD PLAYERS', 'JUGADORES')} back={p.back} glow />
-        <div class={`teams ${v.portrait ? 'tall' : ''}`}>{team('US')}{team('THEM')}</div>
-        {rules}
-        <div class="add-foot">
-          {recent.length > 0 && <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'RECENT', 'RECIENTES')}</span>}
-          {recent.map(n => (
-            <Chip label={`+ ${n}`} on={false} onClick={() => { const a = names.slice(); const i = a.indexOf(''); a[i < 0 ? 3 : i] = n; setNames(a) }} />
-          ))}
-          <button class="start-btn it" onClick={start}>{tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
+      <div class="pop-scroll player-select">
+        <Header title={tr(s, 'ADD PLAYERS', 'JUGADORES')} back={p.back} glow>
+          {inApp
+            ? <a class="soundtrack-btn it" href="https://www.youtube.com/watch?v=ekTE1nhxEOw">{tr(s, '♫ MUSIC ON YOUTUBE', '♫ MÚSICA EN YOUTUBE')}</a>
+            : <button class="soundtrack-btn it" type="button" aria-expanded={soundtrack} aria-controls="select-soundtrack"
+                onClick={() => setSoundtrack(!soundtrack)}>{tr(s, '♫ MUSIC', '♫ MÚSICA')}</button>}
+        </Header>
+        <div class="select-layout">
+          {soundtrack && <div class="select-soundtrack" id="select-soundtrack">
+            <iframe title={tr(s, 'PadelPop character select music on YouTube', 'Música de selección de PadelPop en YouTube')}
+              src="https://www.youtube-nocookie.com/embed/ekTE1nhxEOw?autoplay=1&loop=1&playlist=ekTE1nhxEOw&playsinline=1"
+              allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            <a href="https://www.youtube.com/watch?v=ekTE1nhxEOw" target="_blank" rel="noopener noreferrer">{tr(s, 'Open in YouTube', 'Abrir en YouTube')}</a>
+          </div>}
+          <div class="select-lineup">
+            <div class={`teams ${v.w < 560 ? 'tall' : ''}`}>{team('US')}{team('THEM')}</div>
+            {rules}
+            <div class="add-foot">
+              {recent.length > 0 && <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'RECENT', 'RECIENTES')}</span>}
+              {recent.map(n => (
+                <Chip label={`+ ${n}`} on={false} onClick={() => { const a = names.slice(); const i = a.indexOf(''); a[i < 0 ? 3 : i] = n; setNames(a) }} />
+              ))}
+              <button class="start-btn it" data-sfx="confirm" onClick={start}>{tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

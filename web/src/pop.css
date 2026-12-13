@@ -460,3 +460,60 @@
 .ctest { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: 4px; }
 .ctest .ok { color: #7CF07C; font-weight: 700; }
 .ctest .warn { color: #FFD36B; }
+
+/* Character select */
+.player-select { max-width: 1080px; margin-inline: auto; }
+.player-select .team-card {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--c) 16%, #101327), #0c0d19 65%);
+  border: 1px solid color-mix(in srgb, var(--c) 68%, #15172b);
+  box-shadow: inset 0 3px 0 color-mix(in srgb, var(--c) 80%, #15172b), 0 12px 30px #04041355;
+}
+.player-select .tn { color: color-mix(in srgb, var(--c) 66%, white); text-shadow: none; }
+.player-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.player-select .player-row { flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
+.player-stage {
+  display: grid; place-items: center; position: relative; height: clamp(95px, 23vh, 174px); min-width: 0;
+  isolation: isolate; overflow: hidden; border-radius: 12px; color: white;
+  border: 1px solid color-mix(in srgb, var(--c) 40%, #252139);
+  background: radial-gradient(ellipse at 50% 80%, color-mix(in srgb, var(--c) 44%, #171a36), #13162b 72%);
+}
+.player-stage::before {
+  content: ''; position: absolute; z-index: -1; inset: 64% -35% -45%;
+  background: repeating-linear-gradient(90deg, #ffffff19 0 1px, transparent 1px 28px),
+              repeating-linear-gradient(0deg, #ffffff18 0 1px, transparent 1px 17px);
+  transform: perspective(95px) rotateX(40deg); mask-image: linear-gradient(transparent, black 44%);
+}
+.stage-shadow { position: absolute; width: 61px; height: 12px; bottom: 3%; background: #070a1980; filter: blur(4px); border-radius: 50%; }
+.player-stage:hover, .player-stage:focus-visible { border-color: var(--c); box-shadow: 0 0 0 2px var(--c); outline: none; }
+.player-stage > div { pointer-events: none; }
+.player-select .name-in:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
+.soundtrack-btn {
+  display: inline-flex; align-items: center; min-height: 42px; padding: 0 12px; border-radius: 10px;
+  color: #e6ff1a; background: #121428; border: 1px solid #e6ff1a60; font-size: 13px; text-decoration: none;
+}
+.soundtrack-btn[aria-expanded="true"] { color: #141622; background: #e6ff1a; }
+.select-soundtrack { max-width: 420px; margin: 0 0 12px auto; }
+.select-soundtrack iframe { display: block; width: 100%; min-width: 200px; min-height: 200px; aspect-ratio: 16 / 9; border: 0; }
+.select-soundtrack a { display: inline-block; padding-block: 8px; color: #e9ebff; font-size: 13px; }
+
+.roster-figure { transform-box: view-box; transform-origin: 50% 91%; animation: roster-idle 2.8s ease-in-out infinite; }
+.roster-figure.wave { animation: roster-lean .65s ease both, roster-idle 2.8s .65s ease-in-out infinite; }
+.roster-figure.wave .roster-arm { transform-origin: 30px 80px; animation: roster-wave .65s ease both; }
+.roster-figure.hop { animation: roster-hop .55s ease both, roster-idle 2.8s .55s ease-in-out infinite; }
+.roster-figure.spin { animation: roster-spin .55s ease both, roster-idle 2.8s .55s ease-in-out infinite; }
+@keyframes roster-idle { 50% { transform: translateY(-2px) rotate(-2deg); } }
+@keyframes roster-wave { 30%, 64% { transform: rotate(130deg); } 46%, 79% { transform: rotate(158deg); } }
+@keyframes roster-lean { 42%, 67% { transform: rotate(5deg); } }
+@keyframes roster-hop { 18% { transform: scale(1.05, .91); } 50% { transform: translateY(-10px) scale(.97, 1.03); } 79% { transform: scale(1.04, .94); } }
+@keyframes roster-spin { 30% { transform: scaleX(.1) translateY(-3px); } 60% { transform: scaleX(-.82); } 80% { transform: scaleX(.22); } }
+@media (prefers-reduced-motion: reduce) {
+  .roster-figure, .roster-figure.wave .roster-arm { animation: none !important; }
+  .roster-figure.wave .roster-arm { transform: rotate(130deg); }
+  .roster-figure.hop { transform: translateY(-5px); }
+  .roster-figure.spin { transform: scaleX(-1); }
+}
+@media (min-width: 760px) {
+  .select-layout:has(.select-soundtrack) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 30vw, 340px); gap: 12px; align-items: start; }
+  .select-layout .select-lineup { grid-column: 1; grid-row: 1; min-width: 0; }
+  .select-layout .select-soundtrack { position: sticky; top: 0; grid-column: 2; grid-row: 1; margin: 0; width: 100%; }
+}
