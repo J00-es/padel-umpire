@@ -534,3 +534,157 @@
 .cs-sheet .start-btn { margin-left: 0; height: 48px; font-size: 20px; }
 @keyframes cs-pulse { 50% { box-shadow: 0 0 0 4px #FFFFFF40, 0 2px 0 #0006; } }
 .cs-arena.tall .cs-plus { width: 58px; height: 58px; }
+
+/* Soundtrack and player emotes */
+.soundtrack-btn {
+  display: inline-flex; align-items: center; min-height: 42px; padding: 0 12px; border-radius: 10px;
+  color: #e6ff1a; background: #121428; border: 1px solid #e6ff1a60; font-size: 13px; text-decoration: none;
+}
+.soundtrack-btn[aria-expanded="true"] { color: #141622; background: #e6ff1a; }
+.select-soundtrack { max-width: 420px; margin: 0 0 12px auto; }
+.select-soundtrack iframe { display: block; width: 100%; min-width: 200px; min-height: 200px; aspect-ratio: 16 / 9; border: 0; }
+.select-soundtrack a { display: inline-block; padding-block: 8px; color: #e9ebff; font-size: 13px; }
+
+@media (min-width: 760px) {
+  .select-layout:has(.select-soundtrack) { display: grid; grid-template-columns: minmax(0, 1fr) clamp(220px, 30vw, 340px); gap: 12px; align-items: start; }
+  .select-layout .select-lineup { grid-column: 1; grid-row: 1; min-width: 0; }
+  .select-layout:has(.select-soundtrack) .cs-arena { margin-right: 0; }
+  .select-layout .select-soundtrack { position: sticky; top: 0; grid-column: 2; grid-row: 1; margin: 0; width: 100%; }
+}
+
+.cs-f:not(.empty) .cs-fig { margin-bottom: calc(var(--ov) + 27px); }
+.soundtrack-btn:disabled { opacity: .48; cursor: default; }
+
+/* Each gesture shares a wind-up, pose hold and settle. The head and racket lead or lag the torso. */
+.avatar-motion {
+  --cue-duration: 1.18s;
+  --body-windup: translateY(3%) rotate(-5deg) scale(1.025, .96);
+  --body-hit: translateY(-4%) rotate(5deg) scale(.99, 1.03);
+  --body-hold: translateY(-2%) rotate(3deg);
+  --body-settle: translateY(.6%) rotate(-1deg);
+  --head-windup: translateX(-1%) rotate(-8deg);
+  --head-hit: translateY(-2%) rotate(9deg);
+  --head-hold: rotate(5deg);
+  --racket-windup: rotate(18deg);
+  --racket-hit: translate(-8%, -10%) rotate(-30deg);
+  --racket-hold: translate(-5%, -8%) rotate(-22deg);
+  --forearm-windup: path("M66 81 Q71 91 76 90");
+  --forearm-hit: path("M66 81 Q70 87 68 80");
+  --forearm-hold: path("M66 81 Q71 88 71 82");
+}
+.avatar-motion.salute {
+  --cue-duration: 1.52s;
+  --body-windup: translateX(1%) rotate(-7deg) scale(1.015, .98);
+  --body-hit: translate(-2%, -3%) rotate(8deg);
+  --body-hold: translate(-1%, -2%) rotate(5deg);
+  --head-windup: translateX(-1%) rotate(-5deg);
+  --head-hit: translateY(-2%) rotate(14deg);
+  --head-hold: rotate(9deg);
+  --racket-windup: translateY(1%) rotate(-15deg);
+  --racket-hit: translate(3%, -26%) rotate(29deg);
+  --racket-hold: translate(1%, -23%) rotate(18deg);
+  --forearm-windup: path("M66 81 Q71 91 76 91");
+  --forearm-hit: path("M66 81 Q82 85 79 64");
+  --forearm-hold: path("M66 81 Q81 87 77 67");
+}
+.avatar-motion.celebrate {
+  --cue-duration: 1.42s;
+  --body-windup: translateY(5%) rotate(-7deg) scale(1.07, .9);
+  --body-hit: translateY(-9%) rotate(7deg) scale(.94, 1.09);
+  --body-hold: translateY(-5%) rotate(3deg) scale(.99, 1.03);
+  --body-settle: translateY(2%) rotate(-2deg) scale(1.025, .97);
+  --head-windup: translateY(2%) rotate(-8deg);
+  --head-hit: translateY(-3%) rotate(15deg);
+  --head-hold: translateY(-1%) rotate(8deg);
+  --racket-windup: translate(2%, 3%) rotate(24deg);
+  --racket-hit: translate(6%, -29%) rotate(48deg);
+  --racket-hold: translate(4%, -25%) rotate(34deg);
+  --forearm-windup: path("M66 81 Q72 94 78 93");
+  --forearm-hit: path("M66 81 Q86 76 82 61");
+  --forearm-hold: path("M66 81 Q84 81 80 65");
+}
+.avatar-motion .avatar-body, .avatar-motion .avatar-head, .avatar-motion .avatar-racket { transform-box: view-box; }
+.avatar-motion .avatar-body, .avatar-motion .avatar-portrait { transform-origin: 50% 88%; animation: avatar-idle 4.8s var(--idle-phase) ease-in-out infinite; }
+.avatar-motion .avatar-head { transform-origin: 50% 63%; animation: avatar-head-idle 5.3s var(--idle-phase) ease-in-out infinite; }
+.avatar-motion .avatar-eye { transform-box: fill-box; transform-origin: center; animation: avatar-blink 5.1s var(--idle-phase) linear infinite; }
+.avatar-motion .avatar-smile { transform-box: fill-box; transform-origin: center; }
+.avatar-motion .avatar-racket { transform-origin: 76% 90%; }
+.avatar-motion .avatar-gaze { transform-box: view-box; }
+.avatar-motion:is(.ready, .salute, .celebrate) {
+  --cue-ease: cubic-bezier(.27, .7, .34, 1);
+  --idle-resume: calc(var(--cue-delay) + var(--cue-duration));
+}
+.avatar-motion:is(.ready, .salute, .celebrate) :is(.avatar-body, .avatar-portrait) {
+  animation: avatar-gesture var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards,
+    avatar-idle 4.8s var(--idle-resume) ease-in-out infinite;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-head {
+  animation: avatar-head-gesture var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards,
+    avatar-head-idle 5.3s var(--idle-resume) ease-in-out infinite;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-racket {
+  animation: avatar-racket-gesture var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-gaze {
+  animation: avatar-look var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards;
+}
+.avatar-motion:is(.ready, .salute, .celebrate) .avatar-eye {
+  animation: avatar-express var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards,
+    avatar-blink 5.1s var(--idle-resume) linear infinite;
+}
+.avatar-motion:is(.salute, .celebrate) .avatar-smile {
+  animation: avatar-grin var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards;
+}
+@supports (d: path("M0 0 L1 1")) {
+  .avatar-forearm { animation: avatar-reach var(--cue-duration) var(--cue-delay) var(--cue-ease) backwards; }
+}
+@keyframes avatar-reach {
+  0%, 100% { d: path("M66 81 Q70 88 76 90"); opacity: 0; }
+  26% { d: var(--forearm-windup); opacity: .8; }
+  47% { d: var(--forearm-hit); opacity: 1; }
+  61%, 73% { d: var(--forearm-hold); opacity: 1; }
+}
+@keyframes avatar-gesture {
+  0%, 100% { transform: none; }
+  21% { transform: var(--body-windup); }
+  41% { transform: var(--body-hit); }
+  55%, 71% { transform: var(--body-hold); }
+  91% { transform: var(--body-settle); }
+}
+@keyframes avatar-head-gesture {
+  0%, 100% { transform: none; }
+  18% { transform: var(--head-windup); }
+  43% { transform: var(--head-hit); }
+  56%, 74% { transform: var(--head-hold); }
+  93% { transform: rotate(-2deg); }
+}
+@keyframes avatar-racket-gesture {
+  0%, 100% { transform: none; }
+  26% { transform: var(--racket-windup); }
+  47% { transform: var(--racket-hit); }
+  61%, 73% { transform: var(--racket-hold); }
+  95% { transform: rotate(-4deg); }
+}
+@keyframes avatar-look {
+  0%, 100% { transform: none; }
+  16% { transform: translateX(-2%); }
+  37%, 74% { transform: translateX(2.4%); }
+}
+@keyframes avatar-express {
+  0%, 100% { transform: scaleY(1); }
+  17% { transform: scaleY(.1); }
+  34% { transform: scaleY(1.13); }
+  51%, 72% { transform: scaleY(.62); }
+}
+@keyframes avatar-grin {
+  0%, 100% { transform: none; }
+  50%, 73% { transform: scale(1.5, 1.45) translateY(-.1px); }
+}
+@keyframes avatar-idle { 34%, 57% { transform: translateY(-1.6%) rotate(.9deg); } 81% { transform: rotate(-.6deg); } }
+@keyframes avatar-head-idle { 38%, 58% { transform: rotate(-2.2deg); } 83% { transform: rotate(1.4deg); } }
+@keyframes avatar-blink { 0%, 88%, 94%, 100% { transform: scaleY(1); } 91% { transform: scaleY(.1); } }
+@media (prefers-reduced-motion: reduce) {
+  .avatar-motion :is(.avatar-body, .avatar-head, .avatar-eye, .avatar-racket, .avatar-gaze, .avatar-smile, .avatar-portrait, .avatar-forearm) { animation: none !important; }
+  .avatar-motion:is(.ready, .salute, .celebrate) .avatar-head { transform: var(--head-hold); }
+  .avatar-motion:is(.ready, .salute, .celebrate) .avatar-racket { transform: var(--racket-hold); }
+}

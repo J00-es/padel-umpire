@@ -51,6 +51,37 @@ function click() {
     hiss(c, env(c, out, t, 0.12, 0.001, 0.02), t, 0.03, 'highpass', 3500)
   })
 }
+/** A short shoe squeak and ball tap for changing a focused choice. */
+function move() {
+  play((c, out, t) => {
+    hiss(c, env(c, out, t, 0.13, 0.003, 0.055), t, 0.06, 'bandpass', 2600, 3.2, 1300)
+    tone(c, env(c, out, t + 0.014, 0.17, 0.002, 0.065), 'sine', 530, t + 0.014, 0.07, 270)
+  })
+}
+
+/** Avatar emotes get a lighter two-note response; starting a match gets a wider accent. */
+function select(confirm = false) {
+  play((c, out, t) => {
+    const notes = confirm ? [392, 523.25, 784] : [659.25, 987.77]
+    notes.forEach((f, index) => {
+      const start = t + index * (confirm ? 0.049 : 0.028)
+      const pan = confirm ? (index - 1) * 0.35 : (index - 0.5) * 0.35
+      tone(c, env(c, out, start, 0.17, 0.003, 0.15, pan), 'sine', f, start, 0.16)
+      tone(c, env(c, out, start, 0.035, 0.001, 0.045, pan), 'triangle', f * 3, start, 0.05)
+    })
+    hiss(c, env(c, out, t, 0.075, 0.001, 0.028), t, 0.03, 'highpass', 3900)
+  })
+}
+
+/** Racket contact, with a bright attack, a low body and short resonance. */
+function point(pan: number) {
+  play((c, out, t) => {
+    hiss(c, env(c, out, t, 0.25, 0.001, 0.035, pan), t, 0.045, 'bandpass', 2400, 1.2, 950)
+    tone(c, env(c, out, t, 0.29, 0.001, 0.075, pan), 'sine', 220, t, 0.08, 92)
+    tone(c, env(c, out, t + 0.009, 0.06, 0.002, 0.12, pan), 'triangle', 760, t + 0.009, 0.13, 590)
+  })
+}
+
 /** A score number rolls: a slot-machine click, higher going up. */
 function tick(dir: number) {
   play((c, out, t) => {
@@ -162,15 +193,21 @@ function stopVs() {
   window.setTimeout(() => b.disconnect(), 250)
 }
 
-export const sfx = { click, tick, nope, logo, loadLogo, stopLogo, vs, stopVs }
+export const sfx = { click, tick, nope, point, logo, loadLogo, stopLogo, vs, stopVs }
 
 /** Every button press makes a click, except on the scoreboard's scoring areas, which have their own sounds. */
 export function buttonClicks() {
-  const on = (e: PointerEvent) => {
+  const on = (e: MouseEvent) => {
     const el = (e.target as Element | null)?.closest?.('button, [role=button], a, .chip, .seg > *')
     if (!el || el.closest('[data-team], [data-num], .intro, .vs, .press-start')) return
-    click()
+    music.unlock()
+    switch (el.getAttribute('data-sfx')) {
+      case 'move': move(); break
+      case 'select': select(); break
+      case 'confirm': select(true); break
+      default: click()
+    }
   }
-  document.addEventListener('pointerdown', on, { passive: true })
-  return () => document.removeEventListener('pointerdown', on)
+  document.addEventListener('click', on)
+  return () => document.removeEventListener('click', on)
 }

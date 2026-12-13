@@ -9,7 +9,7 @@ import { Listener, speechSupported } from './listen'
 import { store } from './store'
 import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
-import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
+import { Avatar, type AvatarCue, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
 import { EditScore, ServeFirst, step, type Start } from './edit'
@@ -122,7 +122,12 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 
   const now = () => Date.now()
   const act = {
-    tap: (team: Team) => { clearTimeout(readLater.current); announcer.unlock(); match.tap(team, now()); flush(); navigator.vibrate?.(30) },
+    tap: (team: Team) => {
+      clearTimeout(readLater.current)
+      announcer.unlock()
+      if (!view.winner) sfx.point(team === 'US' ? -0.3 : 0.3)
+      match.tap(team, now()); flush(); navigator.vibrate?.(30)
+    },
     undo: () => { announcer.unlock(); match.undo(now()); flush(); navigator.vibrate?.([20, 40, 20]) },
     /** A clicker press that joined the pattern before it: take that point back without a word. */
     undoQuiet: () => { announcer.stop(); match.undoQuiet(now()); flush() },
@@ -379,6 +384,16 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   const [at, setAt] = useState(() => { const i = names.indexOf(''); return i < 0 ? 0 : i })
   const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
   const [ver, setVer] = useState(0)
+  const [soundtrack, setSoundtrack] = useState(false)
+  const [poses, setPoses] = useState<({ cue: AvatarCue; revision: number } | null)[]>([null, null, null, null])
+  const lastPicked = useRef(-1)
+  const cuePlayer = (slot: number, cue?: AvatarCue) => {
+    setPoses(previous => previous.map((pose, index) => {
+      if (index !== slot) return pose
+      const next = cue ?? (pose?.cue === 'ready' ? 'salute' : pose?.cue === 'salute' ? 'celebrate' : 'ready')
+      return { cue: next, revision: (pose?.revision ?? 0) + 1 }
+    }))
+  }
   useEffect(() => roster.onChange(() => setVer(x => x + 1)), [])
   const me = profileOf()
   // Everyone you can pick: you, the roster, then everyone you have played with in PadelPop before.
@@ -407,30 +422,40 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     if (prev >= 0 && prev !== at) a[prev] = a[at]
     a[at] = name
     setNames(a)
+    lastPicked.current = at
+    cuePlayer(at, 'ready')
     for (let k = 1; k <= 4; k++) { const j = (at + k) % 4; if (!a[j]) { setAt(j); return } }
   }
   const tapSlot = (i: number) => {
     if (i === at && names[i]) { const a = names.slice(); a[i] = ''; setNames(a) }
+    if (i !== at && names[i]) {
+      lastPicked.current = i
+      cuePlayer(i, 'ready')
+    }
     setAt(i)
   }
   // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
-  const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - 32) * 0.23))
+  const soundtrackWidth = soundtrack && v.w >= 760 ? Math.min(340, Math.max(220, v.w * 0.3)) + 12 : 0
+  const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - soundtrackWidth - 32) * 0.23))
+  const emoteAt = names[at] ? at : names[lastPicked.current] ? lastPicked.current : names.findIndex(Boolean)
   const fsz = Math.round(v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
-  const overlap = Math.round(fsz * 0.26)
+  const overlap = Math.round(fsz * 0.16)
   const fighter = (i: number) => {
     const [kit] = kitOf(i)
     const n = names[i], red = i >= 2
+    const avatar = look(n, kit, `P${i}`)
+    const pose = poses[i]
     return (
       <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'}`} style={{ '--c': kit, left: `${[0, 23, 54, 77][i]}%`, '--ov': `${overlap}px` } as any}
-        onClick={() => tapSlot(i)} aria-pressed={at === i}
+        data-sfx="move" onClick={() => tapSlot(i)} aria-pressed={at === i}
         aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
         <span class="cs-glow" aria-hidden="true" />
         <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
-          <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
-            <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
-              {n ? <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n} />
-                : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
-            </div>
+          <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
+            {n
+              ? <Avatar key={pose?.revision} look={avatar} size={avatar.photo ? Math.round(fsz * .74) : fsz}
+                  motion={{ cue: pose?.cue }} bg={null} turn={1} label={n} />
+              : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
           </div>
         </div>
         <span class="cs-cap">
@@ -447,7 +472,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     const [kit, deep] = i >= 0 ? kitOf(i) : [C.violet, '#1A1440']
     const edit = () => { held.current.fired = true; setSheet({ entry: e }) }
     return (
-      <button class={`cs-tile ${i >= 0 ? 'in' : ''}`} style={{ '--c': kit } as any} role="listitem"
+      <button class={`cs-tile ${i >= 0 ? 'in' : ''}`} style={{ '--c': kit } as any} role="listitem" data-sfx="select"
         onPointerDown={() => { held.current.fired = false; clearTimeout(held.current.t); held.current.t = window.setTimeout(edit, 550) }}
         onPointerUp={() => clearTimeout(held.current.t)} onPointerLeave={() => clearTimeout(held.current.t)}
         onContextMenu={ev => { ev.preventDefault(); clearTimeout(held.current.t); edit() }}
@@ -476,14 +501,14 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     return (
       <div class="stepper" role="group" aria-label={label}>
         <span class="st-l it">{label}</span>
-        <button class="st-b" aria-label={`${label}: ${tr(s, 'previous', 'anterior')}`} onClick={() => go(-1)}>
+        <button class="st-b" data-sfx="move" aria-label={`${label}: ${tr(s, 'previous', 'anterior')}`} onClick={() => go(-1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5 8 12l7 7" /></svg>
         </button>
         <span class="st-v" aria-live="polite">
           <span class="it">{choices[at]}</span>
           <span class="st-dots" aria-hidden="true">{choices.map((_, k) => <i class={k === at ? 'on' : ''} />)}</span>
         </span>
-        <button class="st-b" aria-label={`${label}: ${tr(s, 'next', 'siguiente')}`} onClick={() => go(1)}>
+        <button class="st-b" data-sfx="move" aria-label={`${label}: ${tr(s, 'next', 'siguiente')}`} onClick={() => go(1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
         </button>
       </div>
@@ -501,29 +526,48 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     <div class="pop">
       <Bg still />
       <div class="pop-scroll">
-        <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
-        <div class={`cs-arena ${v.portrait ? 'tall' : ''}`}>
-          <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
-          <div class="cs-floor" style={{ height: Math.round(fsz * 1.12) }}>
-            <span class="cs-team l it" style={{ '--c': C.blue } as any}>{tr(s, 'TEAM BLUE', 'EQUIPO AZUL')}</span>
-            <span class="cs-team r it" style={{ '--c': C.red } as any}>{tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
-            {fighter(0)}{fighter(1)}{fighter(2)}{fighter(3)}
-            <span class="cs-plaque it" style={v.portrait ? { top: 4 } : { bottom: overlap + 4 }}>{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
-          </div>
-          <div class="cs-roster" style={{ marginTop: -overlap, paddingTop: v.portrait ? 6 : 10 }}>
-            <div class="cs-grid" role="list">
-              {entries.map(tile)}
-              <button class="cs-tile add" role="listitem" onClick={() => setSheet({})}>
-                <span class="cs-plus it" aria-hidden="true">+</span>
-                <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
-              </button>
+        <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow>
+          <button class="soundtrack-btn it" type="button" data-sfx="select" disabled={emoteAt < 0}
+            onClick={() => cuePlayer(emoteAt)}>
+            {tr(s, 'EMOTE', 'ANIMAR')}
+          </button>
+          {inApp
+            ? <a class="soundtrack-btn it" href="https://www.youtube.com/watch?v=ekTE1nhxEOw">{tr(s, '♫ MUSIC ON YOUTUBE', '♫ MÚSICA EN YOUTUBE')}</a>
+            : <button class="soundtrack-btn it" type="button" aria-expanded={soundtrack} aria-controls={soundtrack ? 'select-soundtrack' : undefined}
+                onClick={() => setSoundtrack(!soundtrack)}>{tr(s, '♫ MUSIC', '♫ MÚSICA')}</button>}
+        </Header>
+        <div class="select-layout">
+          {soundtrack && <div class="select-soundtrack" id="select-soundtrack">
+            <iframe title={tr(s, 'PadelPop character select music on YouTube', 'Música de selección de PadelPop en YouTube')}
+              src="https://www.youtube-nocookie.com/embed/ekTE1nhxEOw?autoplay=1&loop=1&playlist=ekTE1nhxEOw&playsinline=1"
+              allow="autoplay; encrypted-media; picture-in-picture" referrerPolicy="strict-origin-when-cross-origin" allowFullScreen />
+            <a href="https://www.youtube.com/watch?v=ekTE1nhxEOw" target="_blank" rel="noopener noreferrer">{tr(s, 'Open in YouTube', 'Abrir en YouTube')}</a>
+          </div>}
+          <div class="select-lineup">
+            <div class={`cs-arena ${v.portrait ? 'tall' : ''}`}>
+              <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
+              <div class="cs-floor" style={{ height: Math.round(fsz * 1.20 + 26) }}>
+                <span class="cs-team l it" style={{ '--c': C.blue } as any}>{tr(s, 'TEAM BLUE', 'EQUIPO AZUL')}</span>
+                <span class="cs-team r it" style={{ '--c': C.red } as any}>{tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
+                {fighter(0)}{fighter(1)}{fighter(2)}{fighter(3)}
+                <span class="cs-plaque it" style={v.portrait ? { top: 4 } : { bottom: overlap + 4 }}>{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
+              </div>
+              <div class="cs-roster" style={{ marginTop: -overlap, paddingTop: v.portrait ? 6 : 10 }}>
+                <div class="cs-grid" role="list">
+                  {entries.map(tile)}
+                  <button class="cs-tile add" role="listitem" onClick={() => setSheet({})}>
+                    <span class="cs-plus it" aria-hidden="true">+</span>
+                    <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
+                  </button>
+                </div>
+                <p class="cs-hint">{tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
+              </div>
             </div>
-            <p class="cs-hint">{tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
+            {rules}
+            <div class="add-foot">
+              <button class="start-btn it" data-sfx="confirm" onClick={start}>{tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
+            </div>
           </div>
-        </div>
-        {rules}
-        <div class="add-foot">
-          <button class="start-btn it" onClick={start}>{tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
         </div>
       </div>
       {sheet && <PlayerSheet s={s} entry={sheet.entry} close={() => setSheet(null)}

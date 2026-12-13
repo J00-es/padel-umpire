@@ -31,17 +31,22 @@ function shade(hex: string, amt: number) {
   return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(c => ('0' + f(c).toString(16)).slice(-2)).join('')
 }
 
-export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?: string; turn?: number; label?: string; style?: JSX.CSSProperties; class?: string }) {
+export type AvatarCue = 'ready' | 'salute' | 'celebrate'
+
+export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?: string; turn?: number; label?: string; style?: JSX.CSSProperties; class?: string; motion?: { cue?: AvatarCue; delay?: number } }) {
   const phase = useMemo(() => (-Math.random() * 3).toFixed(2), [])
   const phase2 = useMemo(() => (-Math.random() * 3).toFixed(2), [])
   const { skin, hair, shirt, style } = p.look
+  const motionClass = p.motion ? `avatar-motion ${p.motion.cue ?? ''}` : ''
+  const motionStyle = p.motion ? { '--idle-phase': `${phase}s`, '--cue-delay': `${p.motion.delay ?? 0}s` } : {}
+  const classes = `${p.class ?? ''} ${motionClass}`
   if (p.look.photo) {
     // A roster player's cartoon portrait, in a round frame in their team's colour.
     const edge = Math.max(2, Math.round(p.size * 0.035))
     return (
-      <div role="img" aria-label={p.label ?? 'Player'} class={`ph-av ${p.class ?? ''}`}
-        style={{ position: 'relative', width: p.size, height: p.size, flexShrink: 0, '--d': `${phase}s`, ...p.style } as any}>
-        <img src={p.look.photo} alt="" draggable={false}
+      <div role="img" aria-label={p.label ?? 'Player'} class={`ph-av ${classes}`}
+        style={{ position: 'relative', width: p.size, height: p.size, flexShrink: 0, '--d': `${phase}s`, ...motionStyle, ...p.style } as any}>
+        <img class={p.motion ? "avatar-portrait" : undefined} src={p.look.photo} alt="" draggable={false}
           style={{ width: '100%', height: '100%', display: 'block', borderRadius: '50%', objectFit: 'cover', background: p.bg ?? '#1A1440',
             border: `${edge}px solid ${shirt}`, boxSizing: 'border-box', boxShadow: p.ring ? `0 0 0 2px ${p.ring}` : `0 6px 22px #0009` }} />
       </div>
@@ -53,8 +58,8 @@ export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?:
   const b = `${phase}s`, b2 = `${phase2}s`
   const blink = { attributeName: 'ry', values: '2.8;2.8;0.3;2.8;2.8', keyTimes: '0;0.9;0.93;0.96;1', dur: '3.9s', begin: b, repeatCount: 'indefinite' }
   return (
-    <div role="img" aria-label={p.label ?? 'Player'} class={p.class}
-      style={{ position: 'relative', width: p.size, height: p.size, borderRadius: framed ? '50%' : 0, overflow: framed ? 'hidden' : 'visible', flexShrink: 0, boxShadow: p.ring ? `0 0 0 2px ${p.ring}` : 'none', ...p.style }}>
+    <div role="img" aria-label={p.label ?? 'Player'} class={classes}
+      style={{ position: 'relative', width: p.size, height: p.size, borderRadius: framed ? '50%' : 0, overflow: framed ? 'hidden' : 'visible', flexShrink: 0, boxShadow: p.ring ? `0 0 0 2px ${p.ring}` : 'none', ...motionStyle, ...p.style }}>
       <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 100" style={{ overflow: 'visible' }}>
         {framed && <>
           <circle cx="50" cy="50" r="50" fill={p.bg!} />
@@ -67,14 +72,14 @@ export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?:
             <circle cx="20" cy="70" r="1.2"><animate attributeName="opacity" values="0;.8;0" dur="3.6s" begin={b2} repeatCount="indefinite" /></circle>
           </g>
         </>}
-        <g>
-          <animateTransform attributeName="transform" type="translate" values="0 0;0 -2.4;0 0" dur="2.6s" begin={b} repeatCount="indefinite" />
+        <g class="avatar-body">
+          {!p.motion && <animateTransform attributeName="transform" type="translate" values="0 0;0 -2.4;0 0" dur="2.6s" begin={b} repeatCount="indefinite" />}
           <path d="M20 104 C20 84 32 72 50 72 C68 72 80 84 80 104 Z" fill={shirt} />
           <path d="M50 72 C68 72 80 84 80 104 L50 104 Z" fill={shirtDark} />
           <path d="M40 74 C44 82 56 82 60 74 C57 72.6 53.5 72 50 72 C46.5 72 43 72.6 40 74 Z" fill={skinDark} />
           <rect x="45" y="60" width="10" height="16" rx="4" fill={skinDark} />
-          <g>
-            <animateTransform attributeName="transform" type="rotate" values="-5 50 62;6 50 62;-5 50 62" dur="4.4s" begin={b} repeatCount="indefinite" />
+          <g class="avatar-head">
+            {!p.motion && <animateTransform attributeName="transform" type="rotate" values="-5 50 62;6 50 62;-5 50 62" dur="4.4s" begin={b} repeatCount="indefinite" />}
             {style === 'bun' && <><circle cx="50" cy="20" r="8.5" fill={hair} /><circle cx="47.5" cy="17.5" r="3" fill={hairLight} /></>}
             {style === 'curly' && <>
               <g fill={hair}><circle cx="32" cy="40" r="9" /><circle cx="39" cy="28" r="10" /><circle cx="52" cy="24" r="11" /><circle cx="64" cy="30" r="10" /><circle cx="69" cy="42" r="8.5" /></g>
@@ -94,17 +99,19 @@ export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?:
               <path d="M60 41 L84 41 C84 44.5 81 46 76 46 L60 44 Z" fill={shirtDark} />
               <circle cx="50" cy="23.5" r="2.2" fill={shirtDark} />
             </>}
-            <g transform={`translate(${(4.5 * turn).toFixed(2)} 0)`}><g>
-              <animateTransform attributeName="transform" type="translate" values="-1.8 0;2 0;-1.8 0" dur="4.4s" begin={b} repeatCount="indefinite" />
-              <ellipse cx="42.5" cy="48" rx={(2.3 - 0.35 * turn).toFixed(2)} ry="2.8" fill="#2A2340"><animate {...blink} /></ellipse>
-              <ellipse cx="55.5" cy="48" rx="2.3" ry="2.8" fill="#2A2340"><animate {...blink} /></ellipse>
+            <g transform={`translate(${(4.5 * turn).toFixed(2)} 0)`}><g class="avatar-gaze">
+              {!p.motion && <animateTransform attributeName="transform" type="translate" values="-1.8 0;2 0;-1.8 0" dur="4.4s" begin={b} repeatCount="indefinite" />}
+              <ellipse class="avatar-eye" cx="42.5" cy="48" rx={(2.3 - 0.35 * turn).toFixed(2)} ry="2.8" fill="#2A2340">{!p.motion && <animate {...blink} />}</ellipse>
+              <ellipse class="avatar-eye" cx="55.5" cy="48" rx="2.3" ry="2.8" fill="#2A2340">{!p.motion && <animate {...blink} />}</ellipse>
               <circle cx="38" cy="54" r={(3.2 - 0.6 * turn).toFixed(2)} fill="#FF8FA3" opacity="0.45" />
               <circle cx="60" cy="54" r="3.2" fill="#FF8FA3" opacity="0.45" />
-              <path d="M46 55 Q49 58 52 55" fill="none" stroke="#2A2340" stroke-width="1.8" stroke-linecap="round" />
+              <path class="avatar-smile" d="M46 55 Q49 58 52 55" fill="none" stroke="#2A2340" stroke-width="1.8" stroke-linecap="round" />
             </g></g>
           </g>
-          <g>
-            <animateTransform attributeName="transform" type="rotate" values="-14 76 92;14 76 92;-14 76 92" dur="2s" begin={b} repeatCount="indefinite" />
+          {p.motion?.cue && <path class="avatar-forearm" d="M66 81 Q70 88 76 90" fill="none" stroke={skin}
+            stroke-width="6" stroke-linecap="round" opacity="0" />}
+          <g class="avatar-racket">
+            {!p.motion && <animateTransform attributeName="transform" type="rotate" values="-14 76 92;14 76 92;-14 76 92" dur="2s" begin={b} repeatCount="indefinite" />}
             <rect x="74" y="73" width="4" height="17" rx="2" fill="#3A3355" />
             <ellipse cx="76" cy="62" rx="9.5" ry="11.5" fill="#3A3355" />
             <ellipse cx="76" cy="62" rx="6.8" ry="8.8" fill={shade(shirt, 0.35)} />
