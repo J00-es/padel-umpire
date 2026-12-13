@@ -16,14 +16,17 @@ import { startRemote, stopRemote } from './remote'
 import { inApp, nativeClicker } from './native'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
-type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court'
+type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
 type Team = 'US' | 'THEM'
 
 const history = WebHistory.getInstance()
 const listener = new Listener()
-const THEMES: Theme[] = ['court', 'midnight', 'sunlight', 'clash', 'arcade']
+const THEMES: Theme[] = ['court', 'aerial', 'midnight', 'sunlight', 'clash', 'arcade']
+/** Aerial is a test copy of Court: the same board, but the serve half is shown as seen from above the court. */
+const isCourt = (t: Theme) => t === 'court' || t === 'aerial'
+const themeClass = (t: Theme) => t === 'aerial' ? 'theme-court theme-aerial' : `theme-${t}`
 
 // ---------- Small helpers ----------
 
@@ -250,7 +253,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
   }
   return (
-    <div class={`app theme-${theme}`}>
+    <div class={`app ${themeClass(theme)}`}>
       {body}
       {toast && <div class="toast">{toast}</div>}
     </div>
@@ -580,7 +583,7 @@ function CourtBoard(p: BoardProps) {
       <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
-        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
+        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" data-box={v.box} aria-hidden="true" />}
         <span class="cname"><span>{defaultName(s, t, true)}</span></span>
         <span class="cpts"><Roll value={pts} /></span>
         {serving && v.box && <button class="cserve" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
@@ -623,7 +626,7 @@ const STEP_PX = 44
 function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
   const vp = useViewport()
-  const court = p.theme === 'court'
+  const court = isCourt(p.theme)
   const [panel, setPanel] = useState(false)
   const [askQuit, setAskQuit] = useState(false)
   const [editing, setEditing] = useState<Start | null>(null)
@@ -1080,8 +1083,8 @@ function Mini(p: { s: S; theme: Theme; v: View }) {
     return () => ro.disconnect()
   }, [])
   return (
-    <div ref={ref} class={`mini theme-${p.theme}`}>
-      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={p.theme === 'court'} /></div>
+    <div ref={ref} class={`mini ${themeClass(p.theme)}`}>
+      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={isCourt(p.theme)} /></div>
     </div>
   )
 }
@@ -1095,6 +1098,7 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
     sunlight: tr(s, 'Black on white. Dark screens wash out in direct sun, so this is the one for outdoor courts at midday.', 'Negro sobre blanco. Las pantallas oscuras no se ven al sol, así que este es para pistas exteriores a mediodía.'),
     clash: tr(s, 'Solid blue and orange halves, so you know whose side is whose at a glance.', 'Mitades azul y naranja sólidas, para saber de un vistazo de quién es cada lado.'),
     arcade: tr(s, 'Neon digits on black: cyan for Blue, amber for Red. For fun nights.', 'Cifras neón sobre negro: cian para azules, ámbar para rojos. Para noches divertidas.'),
+    aerial: tr(s, 'Test: the Court board, but the serve side is shown as if you looked down on the court. Team A faces right, so its left is the top half; Team B faces left, so its left is the bottom half.', 'Prueba: el marcador Court, pero el lado del saque se ve como desde arriba de la pista. El Equipo A mira a la derecha, así que su izquierda es la mitad de arriba; el Equipo B mira a la izquierda, así que su izquierda es la mitad de abajo.'),
     court: tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle. The default.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro. El predeterminado.'),
   }
   const t = p.theme

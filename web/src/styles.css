@@ -361,3 +361,15 @@ details > * + * { margin-top: 8px; }
 .szone.r { right: 0; }
 @keyframes szone { 0%, 100% { opacity: .1; } 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .szone { animation: none; opacity: .3; } }
+
+/* Aerial (test theme): the Court board with the serve half drawn as seen from above the court. In landscape the net
+   runs between the panels, so Team A faces right (its left is the top half) and Team B faces left (its left is the
+   bottom half). In portrait Team A is on top facing down (its left is the right half) and Team B faces up (its left
+   is the left half). */
+.theme-aerial .cboard.wide .sdiv { top: 50%; bottom: auto; left: 4%; right: 4%; width: auto; height: 0; border-left: 0; border-top: 3px dashed currentColor;
+  -webkit-mask: linear-gradient(90deg, #000 0 16%, transparent 16% 84%, #000 84%); mask: linear-gradient(90deg, #000 0 16%, transparent 16% 84%, #000 84%); }
+.theme-aerial .cboard.wide .szone { left: 0; right: 0; width: auto; height: 50%; }
+.theme-aerial .cboard.wide .chalf.a .szone[data-box=LEFT], .theme-aerial .cboard.wide .chalf.b .szone[data-box=RIGHT] { top: 0; bottom: auto; }
+.theme-aerial .cboard.wide .chalf.a .szone[data-box=RIGHT], .theme-aerial .cboard.wide .chalf.b .szone[data-box=LEFT] { top: auto; bottom: 0; }
+.theme-aerial .cboard.tall .chalf.a .szone[data-box=LEFT], .theme-aerial .cboard.tall .chalf.b .szone[data-box=RIGHT] { left: auto; right: 0; }
+.theme-aerial .cboard.tall .chalf.a .szone[data-box=RIGHT], .theme-aerial .cboard.tall .chalf.b .szone[data-box=LEFT] { left: 0; right: auto; }
