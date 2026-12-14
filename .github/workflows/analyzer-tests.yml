@@ -1,0 +1,25 @@
+name: Analyzer tests
+
+# Runs the padel video analyzer's tests when its code changes.
+on:
+  push:
+    branches: [main]
+    paths: ["analyzer/**", ".github/workflows/analyzer-tests.yml"]
+  pull_request:
+    paths: ["analyzer/**", ".github/workflows/analyzer-tests.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install numpy opencv-python-headless scipy pytest
+      - name: Test
+        run: python -m pytest -q analyzer/tests
