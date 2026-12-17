@@ -7,6 +7,7 @@ import { copyFileSync, existsSync, statSync } from 'node:fs'
 // The Android app (PadelPop 4) is offered on the home page: the latest committed APK is served as /PadelPop.apk.
 const apk = fileURLToPath(new URL('../dist/PadelPop4-debug.apk', import.meta.url))
 const hasApk = existsSync(apk)
+const watchApkPath = fileURLToPath(new URL('../dist/PadelPopWatch-debug.apk', import.meta.url))
 const androidApk = {
   name: 'android-apk',
   apply: 'build' as const,
@@ -16,7 +17,10 @@ const androidApk = {
     console.log(`android-apk: served as PadelPop.apk (${Math.round(statSync(apk).size / 1048576)} MB)`)
     // The watch app, for a computer to install on the watch (a watch can't install from a link itself).
     const watchApk = fileURLToPath(new URL('../dist/PadelPopWatch-debug.apk', import.meta.url))
-    if (existsSync(watchApk)) copyFileSync(watchApk, fileURLToPath(new URL('./dist/PadelPopWatch.apk', import.meta.url)))
+    if (existsSync(watchApk)) {
+      copyFileSync(watchApk, fileURLToPath(new URL('./dist/PadelPopWatch.apk', import.meta.url)))
+      console.log(`watch-apk: served as PadelPopWatch.apk (${Math.round(statSync(watchApk).size / 1048576)} MB)`)
+    }
   },
 }
 
@@ -28,7 +32,10 @@ export default defineConfig({
   resolve: {
     alias: { '@engine': fileURLToPath(new URL('./engine/padel-engine.mjs', import.meta.url)) },
   },
-  define: { __APK_MB__: JSON.stringify(hasApk ? Math.round(statSync(apk).size / 1048576) : 0) },
+  define: {
+    __APK_MB__: JSON.stringify(hasApk ? Math.round(statSync(apk).size / 1048576) : 0),
+    __WATCH_MB__: JSON.stringify(existsSync(watchApkPath) ? Math.round(statSync(watchApkPath).size / 1048576) : 0),
+  },
   build: { target: 'es2020', chunkSizeWarningLimit: 1500 },
   plugins: [
     preact(),
@@ -59,6 +66,7 @@ export default defineConfig({
         globIgnores: ['voice/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/\.apk$/],
         runtimeCaching: [{
           // Umpire clips: downloaded once (all of a voice when you pick it), then played offline.
           urlPattern: ({ url }) => url.pathname.includes('/voice/'),

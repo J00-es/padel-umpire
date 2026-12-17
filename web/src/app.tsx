@@ -314,9 +314,11 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
             <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
             {!v.portrait && <InstallButton s={s} />}
             {!v.portrait && <AndroidAppButton s={s} />}
+            {!v.portrait && <WatchAppButton s={s} />}
           </div>
           {v.portrait && <InstallButton s={s} />}
           {v.portrait && <AndroidAppButton s={s} />}
+          {v.portrait && <WatchAppButton s={s} />}
         </div>
       </div>
     </div>
@@ -401,6 +403,37 @@ function AndroidAppButton(p: { s: S }) {
             <div class="btns">
               <button class="later it" onClick={() => setOpen(false)}>{tr(s, 'NOT NOW', 'AHORA NO')}</button>
               <a class="keep it" href={`${import.meta.env.BASE_URL}PadelPop.apk`} download="PadelPop.apk" onClick={() => setOpen(false)}>{tr(s, `DOWNLOAD · ${__APK_MB__} MB`, `DESCARGAR · ${__APK_MB__} MB`)}</a>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+declare const __WATCH_MB__: number
+/** "Get the watch app": downloads PadelPop for Wear OS watches. Hidden on iPhone/iPad and inside the app itself. */
+function WatchAppButton(p: { s: S }) {
+  const { s } = p
+  const [open, setOpen] = useState(false)
+  const ua = navigator.userAgent
+  const apple = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)
+  if (!__WATCH_MB__ || apple || inAndroidApp()) return null
+  const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 2h6l1 4M9 2 8 6m1 16h6l1-4m-7 4-1-4" /><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" /><path d="M12 9.5V12l1.6 1" stroke="#1a1033" /></svg>
+  return (
+    <>
+      <button class="install-btn it" onClick={() => setOpen(true)}>{icon}{tr(s, 'GET THE WATCH APP', 'APP PARA EL RELOJ')}</button>
+      {open && (
+        <div class="dim" onClick={e => e.target === e.currentTarget && setOpen(false)}>
+          <div class="dlg ok" role="dialog" aria-modal="true">
+            <h2 class="it">{tr(s, 'PADELPOP FOR YOUR WATCH', 'PADELPOP PARA TU RELOJ')}</h2>
+            <p>{tr(s, 'For Wear OS watches like the Pixel Watch. It shows the score, scores with a tap, and counts swings and heart rate. It works with the PadelPop Android app open on your phone.',
+              'Para relojes Wear OS como el Pixel Watch. Muestra el marcador, apunta con un toque y cuenta golpes y pulsaciones. Funciona con la app PadelPop de Android abierta en el móvil.')}</p>
+            <p>{tr(s, 'Download it on a computer and install it on the watch with adb (Wireless debugging on the watch, then adb pair, adb connect and adb install).',
+              'Descárgala en un ordenador e instálala en el reloj con adb (Depuración inalámbrica en el reloj, luego adb pair, adb connect y adb install).')}</p>
+            <div class="btns">
+              <button class="later it" onClick={() => setOpen(false)}>{tr(s, 'NOT NOW', 'AHORA NO')}</button>
+              <a class="keep it" href={`${import.meta.env.BASE_URL}PadelPopWatch.apk`} download="PadelPopWatch.apk" onClick={() => setOpen(false)}>{tr(s, `DOWNLOAD · ${__WATCH_MB__} MB`, `DESCARGAR · ${__WATCH_MB__} MB`)}</a>
             </div>
           </div>
         </div>
