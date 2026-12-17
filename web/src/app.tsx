@@ -15,7 +15,7 @@ import { Versus, type Duo } from './vs'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
-import { inApp, nativeClicker } from './native'
+import { inApp, nativeClicker, onWatch, publishWatch } from './native'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
@@ -191,6 +191,24 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (screen === 'vs') { sfx.vs(); return () => sfx.stopVs() }
   }, [screen])
   useEffect(() => buttonClicks(), [])
+  // The PadelPop watch app: the score goes to the wrist, and the watch's taps score here like taps on the phone.
+  const actRef = useRef(act); actRef.current = act
+  const viewRef = useRef(view); viewRef.current = view
+  useEffect(() => { publishWatch(watchScore(settings, view)) }, [view, settings])
+  useEffect(() => onWatch(cmd => {
+    const a = actRef.current, v = viewRef.current
+    switch (cmd) {
+      case 'point:us': if (!v.winner) a.tap('US'); break
+      case 'point:them': if (!v.winner) a.tap('THEM'); break
+      case 'undo': a.undo(); break
+      case 'serve:us': case 'serve:them': {
+        const t: Team = cmd === 'serve:us' ? 'US' : 'THEM'
+        if (v.askServe) a.firstServer(t); else a.server(t)
+        break
+      }
+      case 'hello': publishWatch(watchScore(sRef.current, v), true); break
+    }
+  }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }), [])
   // The phone voice is gone: anyone who had it gets George.
   useEffect(() => { if (settings.voice === 'system') act.settings({ voice: 'george' }) }, [])
 
@@ -692,6 +710,29 @@ type BoardProps = {
   aerial?: boolean
   /** Tapping the serve ball gives the serve to the other team. */
   switchServer?: () => void
+}
+
+/** The score as the PadelPop watch app shows it (the watch's WatchScore): Blue is "us", Red is "them". */
+function watchScore(s: S, v: View) {
+  const L = s.lineup ?? {}
+  const word = (t: Team) => v.defaultNames ? (t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
+  const title = (t: Team) => (t === 'US' ? [L.usLeft, L.usRight] : [L.themLeft, L.themRight]).map(n => (n ?? '').trim()).filter(Boolean).join(' · ').toUpperCase() || word(t)
+  const team = (t: string | null | undefined) => t === 'US' ? 'us' : t === 'THEM' ? 'them' : null
+  const server: Team = v.server === 'THEM' ? 'THEM' : 'US'
+  const short = (n: string) => { const u = n.trim().toUpperCase(); return u.length > 8 ? u.slice(0, 8).trimEnd() : u }
+  return {
+    matchId: v.id, nameA: title('US'), nameB: title('THEM'),
+    pointsA: v.pointsUs, pointsB: v.pointsThem, gamesA: v.gamesUs, gamesB: v.gamesThem,
+    setsA: v.setsUs, setsB: v.setsThem, setNumber: v.setNumber,
+    server: v.winner ? null : team(server),
+    serverName: v.winner ? '' : short(v.serverName || word(server)),
+    box: v.box === 'LEFT' ? 'L' : v.box === 'RIGHT' ? 'R' : null,
+    badge: v.winner ? '' : badgeOf(s, v),
+    winner: team(v.winner),
+    sets: (v.completedSets ?? []).map((c: any) => c.label).join(' '),
+    rallies: v.rallies,
+    lang: String(s.language ?? 'EN').toLowerCase(),
+  }
 }
 
 function badgeOf(s: S, v: View, court?: boolean) {
@@ -1524,9 +1565,34 @@ function Report(p: { s: S; id: string; back: () => void }) {
         <div class="cards">
           <Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} />
           <pre class="report-pop">{text}</pre>
+          <WatchStats s={p.s} id={p.id} />
           {'share' in navigator && <button class="slant it" onClick={() => navigator.share({ title: 'PadelPop match', text })}><span>{tr(p.s, 'SHARE', 'COMPARTIR')}</span><small>{tr(p.s, 'SEND THE REPORT', 'ENVIAR')}</small></button>}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** What the PadelPop watch measured in this match (sent by the watch when the match ends): swings, power, heart rate. */
+function WatchStats(p: { s: S; id: string }) {
+  const { s } = p
+  let m: any = null
+  try { m = JSON.parse(localStorage.getItem('pp.watch.' + p.id) ?? 'null') } catch {}
+  const shots: any[] = m?.shots ?? [], heart: any[] = m?.heart ?? []
+  if (!shots.length && !heart.length) return null
+  const power = (sh: any) => Math.max(0, Math.min(100, Math.floor((sh.swing?.peakGyro ?? 0) / 30 * 100)))
+  const sets = [...new Set([...shots.map(x => x.set), ...heart.map(h => h.set)])].sort((a, b) => a - b)
+  const line = (label: string, list: any[], hr?: any) => {
+    const parts = [`${list.length} ${tr(s, 'swings', 'golpes')}`]
+    if (list.length) parts.push(`${tr(s, 'top power', 'potencia máx.')} ${Math.max(...list.map(power))}`)
+    if (hr?.count) parts.push(`♥ ${Math.round(hr.sum / hr.count)} ${tr(s, 'avg', 'media')} · ${hr.max} ${tr(s, 'max', 'máx.')}`)
+    return <p key={label}><b>{label}</b> · {parts.join(' · ')}</p>
+  }
+  return (
+    <div class="pcard watch-stats">
+      <h3 class="it">{tr(s, 'FROM YOUR WATCH', 'DE TU RELOJ')}</h3>
+      {line(tr(s, 'MATCH', 'PARTIDO'), shots)}
+      {sets.map(n => line(`${tr(s, 'SET', 'SET')} ${n}`, shots.filter(x => x.set === n), heart.find(h => h.set === n)))}
     </div>
   )
 }

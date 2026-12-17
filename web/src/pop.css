@@ -537,3 +537,5 @@
 .cs-sheet .start-btn { margin-left: 0; height: 48px; font-size: 20px; }
 @keyframes cs-pulse { 50% { box-shadow: 0 0 0 4px #FFFFFF40, 0 2px 0 #0006; } }
 .cs-arena.tall .cs-plus { width: 58px; height: 58px; }
+.watch-stats { display: grid; gap: 6px; }
+.watch-stats h3 { margin: 0 0 2px; color: #E6FF1A; font-size: 18px; }

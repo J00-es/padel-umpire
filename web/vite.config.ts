@@ -14,6 +14,9 @@ const androidApk = {
     if (!hasApk) { console.log('android-apk: no APK found, the Android button stays hidden'); return }
     copyFileSync(apk, fileURLToPath(new URL('./dist/PadelPop.apk', import.meta.url)))
     console.log(`android-apk: served as PadelPop.apk (${Math.round(statSync(apk).size / 1048576)} MB)`)
+    // The watch app, for a computer to install on the watch (a watch can't install from a link itself).
+    const watchApk = fileURLToPath(new URL('../dist/PadelPopWatch-debug.apk', import.meta.url))
+    if (existsSync(watchApk)) copyFileSync(watchApk, fileURLToPath(new URL('./dist/PadelPopWatch.apk', import.meta.url)))
   },
 }
 

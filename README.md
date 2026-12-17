@@ -14,7 +14,7 @@ For **PadelPop** (V3, the esports look, below), install `dist/PadelPopV3-debug.a
 
 ### PadelPop on a Wear OS watch (Pixel Watch, Galaxy Watch…)
 
-`dist/PadelPopWatch-debug.apk` is PadelPop for the watch. It works with PadelPop on the phone (update the phone app too: the watch link is new):
+`dist/PadelPopWatch-debug.apk` is PadelPop for the watch. It works with **PadelPop 4** on the phone (`dist/PadelPop4-debug.apk`, the app that matches the website), which keeps the match while the watch shows the score and sends taps. Keep PadelPop 4 open on the phone while you play: the watch's taps score there. (Earlier watch builds paired with PadelPop V3 instead.)
 
 * **Score from the wrist**: tap the top half for Blue, the bottom half for Red; press and hold to undo. Swipe up for the menu: who serves, undo, shot counting, teach me, this match.
 * **The score on the wrist**: points, games, sets, a volt dot for the server and the box they serve from (L / R), deuce, tiebreak and other badges. In always-on mode the score stays on screen in white on black.
@@ -25,10 +25,10 @@ For **PadelPop** (V3, the esports look, below), install `dist/PadelPopV3-debug.a
 **Installing it** (once): a watch cannot install an app from a download link, so it is installed from a computer over Wi-Fi with Google's free `adb` tool:
 
 1. On the watch: Settings > System > About > Versions, tap **Build number** 7 times. Then Settings > Developer options: turn on **ADB debugging** and **Wireless debugging** (watch and computer on the same Wi-Fi).
-2. On the computer: install Android SDK Platform-Tools (developer.android.com/tools/releases/platform-tools) and download `dist/PadelPopWatch-debug.apk`.
+2. On the computer: install Android SDK Platform-Tools (developer.android.com/tools/releases/platform-tools) and download the watch app from https://gopadelpop.vercel.app/PadelPopWatch.apk (the same file as `dist/PadelPopWatch-debug.apk`).
 3. On the watch, Wireless debugging > **Pair new device** shows an address and a 6-digit code. On the computer run `adb pair <address>` and type the code.
-4. Then `adb connect <address shown on the Wireless debugging screen>` and `adb install PadelPopWatch-debug.apk`.
-5. Turn Wireless debugging off again (it uses battery). Open PadelPop on the watch, allow heart rate, and start a match on the phone.
+4. Then `adb connect <address shown on the Wireless debugging screen>` and `adb install PadelPopWatch.apk`.
+5. Turn Wireless debugging off again (it uses battery). Open PadelPop on the watch, allow heart rate, and start a match in PadelPop 4 on the phone. The shots and heart rate show under the match's report ("From your watch").
 
 The watch app has the same app id and signing key as PadelPop on the phone (`app.padelumpire.v3`, `app/debug.keystore`): Wear OS only lets an app talk to its own phone app. Built with `./gradlew :wear:assembleDebug`.
 

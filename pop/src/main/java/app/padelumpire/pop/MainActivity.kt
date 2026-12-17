@@ -102,6 +102,7 @@ class MainActivity : ComponentActivity() {
         }
         bridge = Bridge(this, web)
         web.addJavascriptInterface(bridge, "PadelNative")
+        WatchLink.attach(web)
         setContentView(web)
         web.requestFocus()
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
@@ -161,6 +162,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        WatchLink.attach(null)
         bridge.destroy()
         web.destroy()
         super.onDestroy()

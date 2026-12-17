@@ -5,18 +5,18 @@ plugins {
 }
 
 // PadelPop for Wear OS watches (Pixel Watch, Galaxy Watch…). It is a remote and a score display for PadelPop on
-// the phone, plus shot counting from the watch's motion sensors. It must share the phone app's id and signing
+// the phone, plus shot counting from the watch's motion sensors. It must share the phone app's id (PadelPop 4, app.padelumpire.pop) and signing
 // key: Wear OS only lets an app talk to its own phone app.
 android {
     namespace = "app.padelumpire.wear"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "app.padelumpire.v3"
+        applicationId = "app.padelumpire.pop"
         minSdk = 30
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0-watch"
+        versionCode = 2
+        versionName = "2.0-watch"
     }
 
     signingConfigs {
