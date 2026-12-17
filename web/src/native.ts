@@ -10,6 +10,8 @@ type Bridge = {
   srStop(): void
   srAbort(): void
   share(text: string): void
+  /** Sends the score to the PadelPop watch app (Wear OS), if a watch is paired. Older app builds lack it. */
+  watchScore?(json: string): void
 }
 
 const bridge = (): Bridge | undefined => (window as any).PadelNative
@@ -35,6 +37,8 @@ export function installNative() {
   ;(window as any).__pp = {
     ttsEnd(id: number) { const f = cb.tts.get(id); cb.tts.delete(id); f?.() },
     sr(id: number, type: string, data: any) { cb.sr.get(id)?.(type, data) },
+    watch(cmd: string) { watch.cmd?.(cmd) },
+    watchStats(json: string) { watch.stats?.(json) },
   }
 
   // ---- Text to speech: the phone's own voices ----
@@ -93,4 +97,21 @@ export function installNative() {
     b.share([d.text, d.url].filter(Boolean).join('\n'))
     return Promise.resolve()
   }
+}
+
+// ---- The PadelPop watch app (Wear OS): the phone owns the match, the watch shows the score and sends taps ----
+
+const watch: { cmd?: (c: string) => void; stats?: (json: string) => void; last: string } = { last: '' }
+
+/** Handles the watch's taps ("point:us", "point:them", "undo", "serve:us", "serve:them", "hello") and its shot stats. */
+export function onWatch(cmd: (c: string) => void, stats: (json: string) => void) { watch.cmd = cmd; watch.stats = stats }
+
+/** Publishes the score to the watch when it changed (or always, when the watch asks for it). */
+export function publishWatch(score: object, force = false) {
+  const b = bridge()
+  if (!inApp || !b?.watchScore) return
+  const json = JSON.stringify(score)
+  if (!force && json === watch.last) return
+  watch.last = json
+  b.watchScore(json)
 }

@@ -31,6 +31,10 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
     @JavascriptInterface
     fun clicker(on: Boolean) { clickerOn = on }
 
+    /** The score for the PadelPop watch app. */
+    @JavascriptInterface
+    fun watchScore(json: String) = WatchLink.publish(activity, json)
+
     @JavascriptInterface
     fun share(text: String) = main.post { activity.share(text) }.let {}
 
