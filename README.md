@@ -20,6 +20,8 @@ For **PadelPop** (V3, the esports look, below), install `dist/PadelPopV3-debug.a
 * **The score on the wrist**: points, games, sets, a volt dot for the server and the box they serve from (L / R), deuce, tiebreak and other badges. In always-on mode the score stays on screen in white on black.
 * **Buzzes**: a short tick when your tap is sent, one buzz for a point scored on the phone, two for a game, a long pattern for a set and a longer one for the match.
 * **Shots and heart rate** (wear the watch on your racket arm): the watch counts every swing from its motion sensors, rates its power (0 to 100: how fast the wrist turned), and reads your heart rate. **Teach me** learns your own forehand, backhand, volley, bandeja, smash, lob and serve: pick a shot, play it at least 4 times, and once two shots are taught the watch names your shots. The phone shows it all per set under the match in Your matches ("From your watch"), with **Share watch data** to send the numbers to someone if you choose. Swings are statistics only: they never score a point.
+* **Stays on screen for the whole match** (2.1): while a match is on, PadelPop is an ongoing activity, so the watch no longer drops back to the watch face mid-match; if you go to the watch face yourself, the PadelPop icon there brings it back in one tap.
+* **Speaks your language**: the watch follows the phone app's language, English, Español, Català or 한국어.
 * Everything stays on the watch and the phone, over Bluetooth. No account, no internet, no Fitbit.
 
 **Installing it** (once): a watch cannot install an app from a download link, so it is installed from a computer over Wi-Fi with Google's free `adb` tool:

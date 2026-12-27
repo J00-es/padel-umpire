@@ -180,6 +180,20 @@ class WatchScreensTest {
         rule.onNodeWithText("3 shots · hardest 90").assertExists()
     }
 
+    @Test fun catalanAndKorean() {
+        PhoneLink.show(score.copy(lang = "ca", rallies = 0))
+        app()
+        shot("score_ca")
+        rule.onNodeWithText("DRETA").assertExists()
+        rule.onNodeWithText("TOCA UNA MEITAT PER PUNTUAR").assertExists()
+        PhoneLink.show(score.copy(lang = "ko", rallies = 0))
+        shot("score_ko")
+        rule.onNodeWithText("오른쪽").assertExists()
+        assertEquals("12번 스윙 · 최고 80", Lang.translate("12 shots · hardest 80", "ko"))
+        assertEquals("Punt BLAUS", Lang.translate("Point BLAUS", "ca"))
+        assertEquals("Something new", Lang.translate("Something new", "ca"))
+    }
+
     @Test fun ambientAndNoPhone() {
         PhoneLink.show(score)
         app(ambient = true)

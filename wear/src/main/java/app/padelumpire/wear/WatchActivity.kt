@@ -23,7 +23,7 @@ class WatchActivity : ComponentActivity() {
     private var ambient by mutableStateOf(false)
     private lateinit var store: MotionStore
 
-    private val askHeart = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startCounting() }
+    private val askHeart = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startMatch(force = Motion.teach != null) }
 
     private val ambientObserver = AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
         override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { ambient = true }
@@ -35,13 +35,13 @@ class WatchActivity : ComponentActivity() {
         lifecycle.addObserver(ambientObserver)
         store = MotionStore(this)
         PhoneLink.start(this)
-        // A match can start on the phone while the watch app is open: start counting then.
+        // A match can start on the phone while the watch app is open: keep PadelPop on screen (and count) then.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 var wasLive = false
                 PhoneLink.score.collect { sc ->
                     val live = sc != null && sc.winner == null
-                    if (live && !wasLive && store.tracking && !Motion.view.value.running) startCounting()
+                    if (live && !wasLive) startMatch()
                     wasLive = live
                 }
             }
@@ -50,15 +50,15 @@ class WatchActivity : ComponentActivity() {
             WatchApp(
                 ambient = ambient,
                 tracking = store.tracking,
-                onTracking = { on -> store.tracking = on; if (on) startCounting() else MotionService.stop(this) },
+                onTracking = { on -> store.tracking = on; if (live() || Motion.teach != null) startMatch() },
                 onCommand = { cmd -> PhoneLink.command(cmd) },
                 stats = { id -> store.match(id) },
                 teachCounts = { store.classifier().let { c -> app.padelumpire.watch.ShotType.entries.associateWith { c.count(it) } } },
                 onTeach = { type ->
                     Motion.teach = type
                     Motion.view.value = Motion.view.value.copy(teaching = type, taught = 0)
-                    if (type != null) startCounting(force = true)
-                    else if (PhoneLink.score.value?.let { it.winner == null } != true || !store.tracking) MotionService.stop(this)
+                    if (type != null) startMatch(force = true)
+                    else if (live()) startMatch() else MotionService.stop(this)
                 },
                 onForget = { type -> store.classifier().also { it.clear(type) }.let { store.save(it) } },
             )
@@ -68,14 +68,18 @@ class WatchActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         PhoneLink.start(this)
-        if (store.tracking) startCounting()
+        if (live()) startMatch()
     }
 
-    /** Starts shot counting when a match is on (or when teaching). Asks once for heart rate; works without it. */
-    private fun startCounting(force: Boolean = false) {
-        val live = PhoneLink.score.value?.let { it.winner == null } == true
-        if (!force && !live) return
-        if (checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED &&
+    private fun live() = PhoneLink.score.value?.let { it.winner == null } == true
+
+    /**
+     * While a match is on (or when teaching): keeps PadelPop on screen for the match, and counts shots when shot
+     * counting is on. Asks once for heart rate when counting; works without it.
+     */
+    private fun startMatch(force: Boolean = false) {
+        if (!force && !live()) return
+        if ((store.tracking || Motion.teach != null) && checkSelfPermission(Manifest.permission.BODY_SENSORS) != PackageManager.PERMISSION_GRANTED &&
             !getSharedPreferences("motion", MODE_PRIVATE).getBoolean("askedHeart", false)
         ) {
             getSharedPreferences("motion", MODE_PRIVATE).edit().putBoolean("askedHeart", true).apply()

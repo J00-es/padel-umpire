@@ -167,8 +167,9 @@ fun WatchApp(
     var colours by remember { mutableStateOf(prefs.getString("colours", null) ?: "phone") }
     val phoneTheme = score?.theme?.let { if (it == "aerial") "court" else it }
     P.cur = PALETTES[if (colours == "phone") phoneTheme ?: "pop" else colours] ?: PALETTES.getValue("pop")
-    val es = score?.lang == "es"
-    val tr: Tr = { en, sp -> if (es) sp else en }
+    val lang = score?.lang ?: "en"
+    Lang.cur = lang
+    val tr: Tr = Lang.tr(lang)
     val home = { page = Page.MAIN }
     BackHandler(page != Page.MAIN) { page = if (page == Page.LANG) Page.VOICE else if (page == Page.TEACH || page == Page.THIS_MATCH) Page.STATS else Page.MAIN }
 
@@ -186,7 +187,7 @@ fun WatchApp(
                     onTracking = { track = it; onTracking(it) },
                     onThisMatch = { page = Page.THIS_MATCH }, onTeach = { page = Page.TEACH }, onBack = home)
                 Page.TEACH -> TeachScreen(tr, motion, teachCounts, onTeach, onForget) { onTeach(null); page = Page.STATS }
-                Page.THIS_MATCH -> StatsScreen(tr, s?.let { stats(it.matchId) }, es) { page = Page.STATS }
+                Page.THIS_MATCH -> StatsScreen(tr, s?.let { stats(it.matchId) }, lang) { page = Page.STATS }
                 Page.THEME -> ThemeScreen(tr, look, colours,
                     onLook = { look = it; prefs.edit().putString("layout", it.name).apply() },
                     onColours = { colours = it; prefs.edit().putString("colours", it).apply() }, onBack = home)
@@ -492,7 +493,7 @@ private fun SideFace(s: WatchScore, tr: Tr) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             MiniCourt(s.box)
                             Spacer(Modifier.width(3.dp))
-                            T(when (s.side) { "LEFT" -> tr("LEFT", "IZQ."); "RIGHT" -> tr("RIGHT", "DER."); else -> "" }, 10.sp, P.ball)
+                            T(when (s.side) { "LEFT" -> if (Lang.cur == "ca") "ESQ." else tr("LEFT", "IZQ."); "RIGHT" -> tr("RIGHT", "DER."); else -> "" }, 10.sp, P.ball)
                         }
                     } else Spacer(Modifier.height(34.dp))
                 }
@@ -922,7 +923,7 @@ fun TeachScreen(
     onForget: (ShotType?) -> Unit,
     onDone: () -> Unit,
 ) {
-    val es = tr("en", "es")
+    val lang = Lang.cur
     var now by remember { mutableStateOf(counts()) }
     val teaching = motion.teaching
     LaunchedEffect(motion.taught) { now = counts() }
@@ -931,7 +932,7 @@ fun TeachScreen(
             Modifier.fillMaxSize().padding(20.dp).pointerInput(Unit) { detectTapGestures { onTeach(null); now = counts() } },
             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            T(teaching.label(es).uppercase(), 22.sp, W.Volt)
+            T(teaching.label(lang).uppercase(), 22.sp, W.Volt)
             T("${motion.taught}", 48.sp)
             Text(
                 tr("Play this shot, at least ${ShotClassifier.MIN_PER_TYPE} times. Tap when done.", "Haz este golpe, al menos ${ShotClassifier.MIN_PER_TYPE} veces. Toca al terminar."),
@@ -954,7 +955,7 @@ fun TeachScreen(
             val n = now[t] ?: 0
             item {
                 MenuChip(
-                    t.label(es), if (n == 0) tr("Not taught yet", "Sin enseñar") else tr("$n examples", "$n ejemplos"),
+                    t.label(lang), if (n == 0) tr("Not taught yet", "Sin enseñar") else tr("$n examples", "$n ejemplos"),
                     color = if (n >= ShotClassifier.MIN_PER_TYPE) W.Volt else W.Chip, ink = if (n >= ShotClassifier.MIN_PER_TYPE) W.VoltInk else Color.White,
                 ) { onTeach(t) }
             }
@@ -966,8 +967,7 @@ fun TeachScreen(
 
 /** This match's shots and heart rate, per set. */
 @Composable
-fun StatsScreen(tr: (String, String) -> String, m: MatchMotion?, es: Boolean, onBack: () -> Unit) {
-    val lang = if (es) "es" else "en"
+fun StatsScreen(tr: (String, String) -> String, m: MatchMotion?, lang: String, onBack: () -> Unit) {
     ScalingLazyColumn(Modifier.fillMaxSize().testTag("list").pointerInput(Unit) { detectTapGestures(onLongPress = { onBack() }) }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         item { T(tr("THIS MATCH", "ESTE PARTIDO"), 16.sp, W.Volt) }
         if (m == null || (m.shots.isEmpty() && m.heart.isEmpty())) {
@@ -975,11 +975,11 @@ fun StatsScreen(tr: (String, String) -> String, m: MatchMotion?, es: Boolean, on
         } else {
             val all = m.summary()
             item { T(tr("${all.shots} shots · hardest ${all.maxPower}", "${all.shots} golpes · máx ${all.maxPower}"), 15.sp) }
-            if (all.maxHeart > 0) item { T("♥ ${all.avgHeart} · max ${all.maxHeart}", 13.sp, W.Red) }
+            if (all.maxHeart > 0) item { T("♥ ${all.avgHeart} · ${tr("max", "máx")} ${all.maxHeart}", 13.sp, W.Red) }
             all.byType.entries.sortedByDescending { it.value }.forEach { (t, n) -> item { T("${t.label(lang)}  $n", 13.sp, W.Muted) } }
             m.setSummaries().forEach { (set, s) ->
                 item {
-                    T("SET $set  ·  ${s.shots}  ·  ${tr("avg", "media")} ${s.avgPower}" + (if (s.avgHeart > 0) "  ·  ♥ ${s.avgHeart}" else ""), 13.sp, W.Muted)
+                    T("${tr("SET", "SET")} $set  ·  ${s.shots}  ·  ${tr("avg", "media")} ${s.avgPower}" + (if (s.avgHeart > 0) "  ·  ♥ ${s.avgHeart}" else ""), 13.sp, W.Muted)
                 }
             }
         }

@@ -87,12 +87,19 @@ object PhoneLink {
 
     suspend fun sendStats(json: String) = sendTo(WatchProtocol.STATS_PATH, json.toByteArray())
 
-    private suspend fun sendTo(path: String, data: ByteArray): Boolean = runCatching {
-        val nodes = Wearable.getNodeClient(app).connectedNodes.await()
-        if (nodes.isEmpty()) { _status.value = Status.NO_PHONE; return false }
-        nodes.forEach { Wearable.getMessageClient(app).sendMessage(it.id, path, data).await() }
-        true
-    }.getOrElse { _status.value = Status.NO_PHONE; false }
+    /** The phone, once found: looking it up again on every tap made each tap slower. Found again if a send fails. */
+    @Volatile private var phones: List<String> = emptyList()
+
+    private suspend fun findPhones(): List<String> =
+        Wearable.getNodeClient(app).connectedNodes.await().map { it.id }.also { phones = it }
+
+    private suspend fun sendTo(path: String, data: ByteArray): Boolean {
+        val client = Wearable.getMessageClient(app)
+        suspend fun to(ids: List<String>) = ids.isNotEmpty() && ids.map { runCatching { client.sendMessage(it, path, data).await(); true }.getOrDefault(false) }.any { it }
+        val ok = runCatching { to(phones) || to(findPhones()) }.getOrDefault(false)
+        if (!ok) _status.value = Status.NO_PHONE
+        return ok
+    }
 
     fun command(cmd: String) = scope.launch { send(cmd) }
 

@@ -3,36 +3,43 @@ package app.padelumpire.watch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.addJsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The padel shots the watch can learn. Shot type is only ever a statistic: it never scores a point. */
-enum class ShotType(val en: String, val es: String) {
-    FOREHAND("Forehand", "Derecha"),
-    BACKHAND("Backhand", "Revés"),
-    VOLLEY("Volley", "Volea"),
-    BANDEJA("Bandeja", "Bandeja"),
-    SMASH("Smash", "Remate"),
-    LOB("Lob", "Globo"),
-    SERVE("Serve", "Saque");
+enum class ShotType(val en: String, val es: String, val ca: String, val ko: String) {
+    FOREHAND("Forehand", "Derecha", "Dreta", "포핸드"),
+    BACKHAND("Backhand", "Revés", "Revés", "백핸드"),
+    VOLLEY("Volley", "Volea", "Volea", "발리"),
+    BANDEJA("Bandeja", "Bandeja", "Safata", "반데하"),
+    SMASH("Smash", "Remate", "Rematada", "스매시"),
+    LOB("Lob", "Globo", "Globus", "로브"),
+    SERVE("Serve", "Saque", "Servei", "서브");
 
-    fun label(lang: String) = if (lang == "es") es else en
+    fun label(lang: String) = when (lang) { "es" -> es; "ca" -> ca; "ko" -> ko; else -> en }
 }
 
 /** One swing the watch felt, described by a few numbers (no raw sensor stream is kept). */
 @Serializable
 data class Swing(
     /** Milliseconds since the match started on the watch. */
-    val t: Long,
+    val t: Long = 0,
     /** Fastest wrist rotation in the swing, rad/s. */
     val peakGyro: Float,
     /** Direction of that rotation (unit vector, watch axes). */
-    val gx: Float, val gy: Float, val gz: Float,
+    val gx: Float = 0f, val gy: Float = 0f, val gz: Float = 0f,
     /** Which way gravity pointed just before the swing (unit vector): tells a low swing from an overhead one. */
-    val ax: Float, val ay: Float, val az: Float,
+    val ax: Float = 0f, val ay: Float = 0f, val az: Float = 0f,
     /** Strongest push of the arm, m/s² with gravity removed. */
-    val linAcc: Float,
+    val linAcc: Float = 0f,
     /** How long the swing lasted, ms. */
-    val durationMs: Int,
+    val durationMs: Int = 0,
 ) {
     /** 0 to 100: how fast the wrist turned, 30 rad/s (a hard smash) or more being 100. */
     val power: Int get() = (peakGyro / 30f * 100f).toInt().coerceIn(0, 100)
@@ -169,6 +176,26 @@ data class MatchMotion(
     val heart: List<SetHeart> = emptyList(),
 ) {
     fun encode(): String = WatchProtocol.json.encodeToString(this)
+
+    /**
+     * What the phone needs, small enough for one Bluetooth message (the data layer drops anything over 100 KB, which
+     * the full file passes after about 500 shots; this copy holds about 1,800): per shot only its set, type and peak wrist speed (the phone
+     * works out power from it), and the heart rate per set. Reads back with [decode].
+     */
+    fun encodeForPhone(): String = buildJsonObject {
+        put("matchId", matchId)
+        put("startedAt", startedAt)
+        putJsonArray("shots") {
+            shots.forEach { sh ->
+                addJsonObject {
+                    putJsonObject("swing") { put("peakGyro", (sh.swing.peakGyro * 10).roundToInt() / 10f) }
+                    put("set", sh.set)
+                    sh.type?.let { put("type", it.name) }
+                }
+            }
+        }
+        put("heart", WatchProtocol.json.encodeToJsonElement(heart))
+    }.toString()
 
     fun withShot(s: Shot) = copy(shots = shots + s)
 
