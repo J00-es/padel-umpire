@@ -7,7 +7,7 @@ import { inApp } from '../native'
 import { Insights } from '../insights/report'
 import { shareOrCopy } from '../insights/share'
 import {
-  ApiError, addPasskey, call, openComposer, passkeysWork, postLink, profileLink, recover, refreshMe, setComposerHost, setSession,
+  ApiError, addPasskey, call, finishGoogle, googleButton, openComposer, signInGoogle, passkeysWork, postLink, profileLink, recover, refreshMe, setComposerHost, setSession,
   signIn, signOut, signUp, useMe,
 } from './api'
 import { cardFor, matchOf } from './cards'
@@ -23,7 +23,7 @@ export function errText(lg: Lg, e: unknown): string {
   const c = e instanceof ApiError ? e.code : (e as any)?.name === 'NotAllowedError' ? 'cancelled' : ''
   const map: Record<string, Row> = {
     offline: O.offline, auth: O.again, slow: O.slow, recover: O.badKey, unknown: O.unknownKey, setup: O.setup, taken: O.handleTaken,
-    handle: O.handleHint, cancelled: O.cancelled, nouser: O.noUser, nopost: O.noPost,
+    handle: O.handleHint, cancelled: O.cancelled, nouser: O.noUser, nopost: O.noPost, linked: O.linked, google: O.googleFail, expired: O.expired, nogoogle: O.setup,
   }
   return t(lg, map[c] ?? O.failed)
 }
@@ -119,7 +119,10 @@ type Nav = { user: (h: string) => void; post: (id: string) => void; report: (p: 
 
 function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k: string) => void }) {
   const { lg } = p
-  const [mode, setMode] = useState<'start' | 'new' | 'recover'>(p.compact ? 'start' : 'start')
+  const [mode, setMode] = useState<'start' | 'new' | 'recover' | 'gnew'>('start')
+  const [ticket, setTicket] = useState('')
+  const [hasGoogle, setHasGoogle] = useState(false)
+  const gBox = useRef<HTMLDivElement>(null)
   const [handle, setHandle] = useState(() => p.card.name.toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, 20))
   const [name, setName] = useState(p.card.name)
   const [key, setKey] = useState('')
@@ -129,7 +132,18 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
   const valid = /^[a-z0-9_]{3,20}$/.test(handle)
 
   useEffect(() => {
-    if (mode !== 'new' || !valid) { setFree(null); return }
+    if (mode !== 'start' || !gBox.current) return
+    googleButton(gBox.current, lg.toLowerCase(), credential => run(async () => {
+      const r = await signInGoogle(credential)
+      if ('me' in r) { p.say('@' + r.me.handle); return }
+      setTicket(r.ticket)
+      if (r.name && !name) setName(r.name)
+      setMode('gnew')
+    })).then(setHasGoogle).catch(() => setHasGoogle(false))
+  }, [mode])
+
+  useEffect(() => {
+    if ((mode !== 'new' && mode !== 'gnew') || !valid) { setFree(null); return }
     const id = setTimeout(() => call<{ ok: boolean }>('check', { handle }).then(r => setFree(r.ok)).catch(() => setFree(null)), 350)
     return () => clearTimeout(id)
   }, [handle, mode])
@@ -153,6 +167,8 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
       <h2 class="it">{t(lg, O.join)}</h2>
       {mode === 'start' && <>
         <p>{t(lg, O.joinIntro)}</p>
+        <div ref={gBox} class="sc-google" />
+        {hasGoogle && <p class="hint sc-or">{t(lg, O.orPasskey)}</p>}
         <VoltButton title={t(lg, O.create)} sub={t(lg, O.createSub)} height={64} size={22} onClick={() => setMode('new')} />
         <button class="slant it" disabled={busy} onClick={() => run(async () => {
           if (!passkeysWork()) throw new Error('nopk')
@@ -160,6 +176,7 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
           p.say('@' + u.handle)
         })}><span>{busy ? '…' : t(lg, O.haveAccount)}</span><small>{t(lg, O.haveAccountSub)}</small></button>
         <button class="plain sc-link" onClick={() => setMode('recover')}>{t(lg, O.lost)}</button>
+        <a class="sc-link" href="/privacy.html">{t(lg, O.privacy)}</a>
       </>}
       {mode === 'new' && <>
         <label class="sc-label it">{t(lg, O.handle)}
@@ -176,6 +193,24 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
           if (!passkeysWork()) throw new Error('nopk')
           const key = await signUp(handle, { name: name.trim() || handle, level: p.card.level, look: p.card.look })
           p.onKey(key)
+        })} />
+        <button class="plain sc-link" onClick={() => setMode('start')}>{t(lg, O.cancel)}</button>
+      </>}
+      {mode === 'gnew' && <>
+        <p>{t(lg, O.pickHandle)}</p>
+        <label class="sc-label it">{t(lg, O.handle)}
+          <span class="sc-at"><b>@</b><input class="sc-in" value={handle} maxLength={20} autocapitalize="off" autocomplete="username" spellcheck={false}
+            onInput={e => setHandle((e.target as HTMLInputElement).value.toLowerCase().replace(/[^a-z0-9_]/g, ''))} /></span>
+        </label>
+        <p class={`sc-check ${free === false ? 'bad' : free ? 'ok' : ''}`}>{!valid ? t(lg, O.handleHint) : free === false ? t(lg, O.handleTaken) : free ? t(lg, O.handleFree) : ' '}</p>
+        <label class="sc-label it">{t(lg, O.yourName)}
+          <input class="sc-in" value={name} maxLength={40} autocomplete="name" onInput={e => setName((e.target as HTMLInputElement).value)} />
+        </label>
+        <p>{t(lg, O.joinPrivacy)}</p>
+        <VoltButton title={busy ? '…' : t(lg, O.create)} height={60} size={22} onClick={() => run(async () => {
+          if (!valid || free === false) throw new ApiError(!valid ? 'handle' : 'taken', 400)
+          const u = await finishGoogle(ticket, handle, { name: name.trim() || handle, level: p.card.level, look: p.card.look })
+          p.say('@' + u.handle)
         })} />
         <button class="plain sc-link" onClick={() => setMode('start')}>{t(lg, O.cancel)}</button>
       </>}
@@ -488,6 +523,7 @@ function EditProfile(p: { lg: Lg; back: () => void; say: Say; card: MyCard; newK
       </div>
       <div class="pcard sc-edit">
         <h2 class="it">{t(lg, O.account)}</h2>
+        <LinkGoogle lg={lg} say={p.say} />
         {passkeysWork() && <button class="slant it" onClick={() => run(async () => { await addPasskey(); p.say(t(lg, O.keyAdded)) })}><span>{t(lg, O.addKey)}</span></button>}
         <button class="slant it" onClick={() => run(async () => { const r = await call<{ recovery: string }>('newrecovery', {}); p.newKey(r.recovery) })}><span>{t(lg, O.newKey)}</span></button>
         <button class="slant it" onClick={() => run(async () => {
@@ -506,6 +542,21 @@ function EditProfile(p: { lg: Lg; back: () => void; say: Say; card: MyCard; newK
       </div>
     </div>
   )
+}
+
+/** Lets a passkey account also sign in with Google. Hidden when Google sign-in is not set up or already linked. */
+function LinkGoogle(p: { lg: Lg; say: Say }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [show, setShow] = useState(false)
+  useEffect(() => {
+    call<{ google?: boolean }>('me').then(r => {
+      if (r.google || !box.current) return
+      return googleButton(box.current, p.lg.toLowerCase(), async credential => {
+        try { await call('linkgoogle', { credential }); p.say(t(p.lg, O.googleLinked)); setShow(false) } catch (e) { p.say(errText(p.lg, e)) }
+      }).then(setShow)
+    }).catch(() => {})
+  }, [])
+  return <div style={{ display: show ? 'flex' : 'none' }} class="sc-linkg"><span class="sc-label it">{t(p.lg, O.linkGoogle)}</span><div ref={box} class="sc-google" /></div>
 }
 
 // ---------- Post to feed ----------

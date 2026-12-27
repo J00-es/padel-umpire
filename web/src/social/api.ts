@@ -92,6 +92,49 @@ export async function recover(handle: string, key: string): Promise<User> {
   return r.me
 }
 
+// ---------- Google ----------
+
+let config: Promise<{ google: string | null }> | null = null
+/** What the server has switched on (the Google client ID, when set). */
+export const serverConfig = () => (config ??= call<{ google: string | null }>('config').catch(() => { config = null; return { google: null } }))
+
+let gis: Promise<void> | null = null
+function loadGis(): Promise<void> {
+  if ((window as any).google?.accounts?.id) return Promise.resolve()
+  return (gis ??= new Promise((res, rej) => {
+    const s = document.createElement('script')
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true
+    s.onload = () => res(); s.onerror = () => { gis = null; rej(new ApiError('offline', 0)) }
+    document.head.appendChild(s)
+  }))
+}
+
+/** Draws Google's own "Continue with Google" button in el. False when Google sign-in is not set up. */
+export async function googleButton(el: HTMLElement, lang: string, onCredential: (credential: string) => void): Promise<boolean> {
+  if (inApp) return false
+  const { google: id } = await serverConfig()
+  if (!id) return false
+  await loadGis()
+  const g = (window as any).google.accounts.id
+  g.initialize({ client_id: id, callback: (r: any) => r?.credential && onCredential(r.credential), ux_mode: 'popup', auto_select: false })
+  el.innerHTML = ''
+  g.renderButton(el, { theme: 'filled_black', size: 'large', shape: 'pill', text: 'continue_with', width: Math.min(360, el.clientWidth || 320), locale: lang })
+  return true
+}
+
+/** Signs in with Google. A new Google user gets a ticket and picks a handle next (finishGoogle). */
+export async function signInGoogle(credential: string): Promise<{ me: User } | { ticket: string; name: string }> {
+  const r = await call<any>('google', { credential })
+  if (r.token) { setSession(r.token, r.me); return { me: r.me } }
+  return { ticket: r.ticket, name: r.name }
+}
+
+export async function finishGoogle(ticket: string, handle: string, profile: Partial<User>): Promise<User> {
+  const r = await call<{ token: string; me: User }>('google2', { ticket, handle, profile })
+  setSession(r.token, r.me)
+  return r.me
+}
+
 export async function addPasskey() {
   const { ch, options } = await call('addkey', {})
   const response = await startRegistration({ optionsJSON: options })

@@ -17,6 +17,8 @@ import { isoBase64URL, isoUint8Array } from '@simplewebauthn/server/helpers'
 const url = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL
 const token = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN
 
+/** Google sign-in: the OAuth client ID from Google Cloud (free). Without it the Google button is hidden. */
+const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID ?? process.env.VITE_GOOGLE_CLIENT_ID ?? ''
 const SESSION_DAYS = 180
 const FEED_CAP = 500
 const PUB_CAP = 1000
@@ -53,6 +55,8 @@ const K = {
   session: (hash: string) => `pp:s:${hash}`,
   sessions: (uid: string) => `pp:us:${uid}`,
   challenge: (id: string) => `pp:ch:${id}`,
+  google: (subHash: string) => `pp:g:${subHash}`,
+  googleTicket: (t: string) => `pp:gt:${t}`,
   post: (id: string) => `pp:p:${id}`,
   posts: (uid: string) => `pp:posts:${uid}`,
   feed: (uid: string) => `pp:feed:${uid}`,
@@ -106,9 +110,11 @@ async function limit(req: Request, bucket: string, max: number) {
 type User = {
   id: string; handle: string; name: string; bio: string; level: string; club: string; side: '' | 'left' | 'right' | 'both'
   look: { skin: number; hair: number; kit: number; style: number } | null; at: number; recov: string
+  /** SHA-256 of the Google account id, when signed in with Google (no email is kept). */
+  g?: string
 }
-type PublicUser = Omit<User, 'recov'>
-const pub = (u: User): PublicUser => { const { recov: _r, ...rest } = u; return rest }
+type PublicUser = Omit<User, 'recov' | 'g'>
+const pub = (u: User): PublicUser => { const { recov: _r, g: _g, ...rest } = u; return rest }
 
 async function getUser(uid: string): Promise<User | null> {
   const s = await redis(['GET', K.user(uid)])
@@ -179,6 +185,18 @@ async function takeChallenge(ch: unknown): Promise<{ c: string; uid?: string; ha
   const [s] = await pipe([['GET', K.challenge(ch as string)], ['DEL', K.challenge(ch as string)]])
   if (!s) fail('expired')
   return JSON.parse(s)
+}
+
+// ---------- Google ----------
+
+/** Checks a Google sign-in token with Google and returns the account id (hashed) and first name. */
+async function googleAccount(credential: unknown): Promise<{ sub: string; name: string }> {
+  if (!GOOGLE_ID) fail('nogoogle', 503)
+  if (typeof credential !== 'string' || credential.length > 4096 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(credential)) fail('google', 401)
+  const r = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential as string)}`)
+  const t = await r.json().catch(() => ({})) as Record<string, string>
+  if (!r.ok || t.aud !== GOOGLE_ID || !['accounts.google.com', 'https://accounts.google.com'].includes(t.iss) || !t.sub || Number(t.exp) * 1000 < Date.now()) fail('google', 401)
+  return { sub: sha('google:' + t.sub), name: clean(t.given_name || t.name, 40) }
 }
 
 // ---------- Posts ----------
@@ -271,6 +289,7 @@ async function get(req: Request, q: URLSearchParams): Promise<Response> {
   const op = q.get('op')
   const me = await who(req)
   switch (op) {
+    case 'config': return json({ google: GOOGLE_ID || null })
     case 'me': {
       if (!me) return json({ me: null })
       const u = await getUser(me)
@@ -278,7 +297,7 @@ async function get(req: Request, q: URLSearchParams): Promise<Response> {
       const [fing, fers, unseen] = await pipe([['ZCARD', K.following(me)], ['ZCARD', K.followers(me)], ['GET', K.seen(me)]])
       const notes = await redis(['LRANGE', K.notes(me), 0, 19]) as string[]
       const fresh = notes.map(n => JSON.parse(n)).filter((n: any) => n.at > Number(unseen ?? 0)).length
-      return json({ me: pub(u), following: fing, followers: fers, unread: fresh })
+      return json({ me: pub(u), following: fing, followers: fers, unread: fresh, google: !!u.g })
     }
     case 'feed': case 'explore': {
       const before = Number(q.get('before')) || '+inf'
@@ -423,13 +442,41 @@ async function post(req: Request, b: any): Promise<Response> {
       if (!u) fail('unknown', 401)
       return json({ token: await newSession(u!.id), me: pub(u!) })
     }
+    case 'google': {
+      await limit(req, 'auth', 30)
+      const g = await googleAccount(b.credential)
+      const uid = await redis(['GET', K.google(g.sub)])
+      const u = uid ? await getUser(uid) : null
+      if (u) return json({ token: await newSession(u.id), me: pub(u) })
+      // New here: pick a handle first. The ticket holds the Google account for 10 minutes.
+      const ticket = rand(16)
+      await redis(['SET', K.googleTicket(ticket), JSON.stringify(g), 'EX', 600])
+      return json({ ticket, name: g.name })
+    }
+    case 'google2': {
+      await limit(req, 'auth', 20)
+      const tk = typeof b.ticket === 'string' && /^[a-z0-9]{16}$/.test(b.ticket) ? b.ticket : fail('expired')
+      const [raw] = await pipe([['GET', K.googleTicket(tk as string)]])
+      if (!raw) fail('expired')
+      const g = JSON.parse(raw) as { sub: string; name: string }
+      const h = String(b.handle ?? '').toLowerCase()
+      if (!HANDLE.test(h)) fail('handle')
+      const uid = rand(12)
+      if (!(await redis(['SET', K.handle(h), uid, 'NX']))) fail('taken', 409)
+      if (!(await redis(['SET', K.google(g.sub), uid, 'NX']))) { await redis(['DEL', K.handle(h)]); fail('linked', 409) }
+      await redis(['DEL', K.googleTicket(tk as string)])
+      const u: User = { id: uid, handle: h, name: '', bio: '', level: '', club: '', side: '', look: null, at: Date.now(), recov: '', g: g.sub, ...profileFields(b.profile ?? {}, { handle: h }) }
+      if (!u.name) u.name = g.name || h
+      await pipe([['SET', K.user(uid), JSON.stringify(u)], ['ZADD', K.handles, 0, h]])
+      return json({ token: await newSession(uid), me: pub(u) })
+    }
     case 'recover': {
       await limit(req, 'recover', 5)
       const h = String(b.handle ?? '').toLowerCase().replace(/^@/, '')
       const uid = HANDLE.test(h) ? await redis(['GET', K.handle(h)]) : null
       const u = uid ? await getUser(uid) : null
       const key = String(b.key ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
-      if (!u || !key || sha(key) !== u.recov) fail('recover', 401)
+      if (!u || !key || !u.recov || sha(key) !== u.recov) fail('recover', 401)
       return json({ token: await newSession(u!.id), me: pub(u!) })
     }
   }
@@ -456,6 +503,15 @@ async function post(req: Request, b: any): Promise<Response> {
       if (!v?.verified || !v.registrationInfo) fail('passkey', 401)
       const c = v!.registrationInfo!.credential
       await saveCred(me!, { id: c.id, publicKey: c.publicKey, counter: c.counter, transports: c.transports })
+      return json({ ok: true })
+    }
+    case 'linkgoogle': {
+      const g = await googleAccount(b.credential)
+      const owner = await redis(['GET', K.google(g.sub)])
+      if (owner && owner !== me) fail('linked', 409)
+      const cmds: Cmd[] = [['SET', K.google(g.sub), me!], ['SET', K.user(me!), JSON.stringify({ ...u!, g: g.sub })]]
+      if (u!.g && u!.g !== g.sub) cmds.push(['DEL', K.google(u!.g)])
+      await pipe(cmds)
       return json({ ok: true })
     }
     case 'newrecovery': {
@@ -552,6 +608,7 @@ async function post(req: Request, b: any): Promise<Response> {
       for (const f of fers as string[]) cmds.push(['ZREM', K.following(f), me!])
       for (const c of creds as string[]) cmds.push(['DEL', K.cred(c)])
       for (const s of sessions as string[]) cmds.push(['DEL', K.session(s)])
+      if (u!.g) cmds.push(['DEL', K.google(u!.g)])
       cmds.push(['DEL', K.user(me!), K.handle(u!.handle), K.creds(me!), K.sessions(me!), K.following(me!), K.followers(me!), K.feed(me!), K.posts(me!), K.blocks(me!), K.notes(me!), K.seen(me!)], ['ZREM', K.handles, u!.handle])
       await pipe(cmds)
       return json({ ok: true })
