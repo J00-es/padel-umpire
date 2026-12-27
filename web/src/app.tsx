@@ -88,7 +88,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const [screen, setScreen] = useState<Screen>(() => {
     // Straight back to the home screen after the app reloads to update itself.
     if (sessionStorage.getItem('pp.skipIntro')) { sessionStorage.removeItem('pp.skipIntro'); return 'home' }
-    return 'intro'
+    // On the web, get players straight to the match hub. Keep the native intro.
+    return inApp ? 'intro' : 'home'
   })
   const [reportId, setReportId] = useState<string | null>(null)
   const [mic, setMic] = useState<'off' | 'listening' | 'paused' | 'error'>('off')
@@ -257,7 +258,13 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   let body: ComponentChildren = null
   switch (screen) {
     case 'intro': body = <Intro done={() => { announcer.unlock(); go('home') }} />; break
-    case 'home': body = <Home {...common} live={live} mic={mic} update={props.onUpdate} quick={() => {
+    case 'home': body = <Home {...common} live={live} mic={mic} update={props.onUpdate} newMatch={() => {
+      if (live) {
+        if (!confirm(tr(settings, 'This match stops here and is saved to Your matches as unfinished.', 'Este partido se para aquí y se guarda en Tus partidos como sin terminar.'))) return
+        act.quit()
+      }
+      go('add')
+    }} quick={() => {
       if (live) go('score')
       else { act.settings({ usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
     }} />; break
@@ -288,39 +295,57 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 
 /** The card avatar shrinks on short landscape phones. */
 
-function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; update: { ready: boolean; apply: () => void } }) {
+function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; newMatch: () => void; update: { ready: boolean; apply: () => void } }) {
   const { s, go } = p
-  const v = useViewport()
-  const micLine = (p.mic !== 'off' ? tr(s, 'LISTENING', 'ESCUCHANDO') : !s.voiceEnabled ? tr(s, 'VOICE OFF', 'VOZ APAGADA') : tr(s, 'MIC READY', 'MICRO LISTO'))
-    + (s.needWakeWord && s.voiceEnabled ? tr(s, ' · SAY “UMPIRE”', ' · DI “ÁRBITRO”') : '')
-  // Everything in one column in the middle of the screen, in both orientations.
+  const micLine = p.mic === 'listening' ? tr(s, 'LISTENING', 'ESCUCHANDO')
+    : p.mic === 'paused' ? tr(s, 'MIC PAUSED', 'MICRO EN PAUSA')
+    : p.mic === 'error' ? tr(s, 'CHECK MICROPHONE', 'REVISAR MICRÓFONO')
+    : !s.voiceEnabled ? tr(s, 'VOICE OFF', 'VOZ APAGADA') : tr(s, 'MIC READY', 'MICRO LISTO')
   return (
     <div class="pop">
-      <Bg />
-      <div class={`pop-scroll center-col ${v.portrait ? 'tall' : 'wide'}`}>
-        <div class="mid-col">
-          <div class="logo-row center"><button class="logo-btn" onClick={() => go('home')} aria-label="PadelPop"><Logo width={v.portrait ? Math.min(300, v.w - 140) : Math.min(260, v.h * 0.6)} /></button><SoundToggle s={s} /></div>
+      <Bg still />
+      <main class="pop-scroll hub-scroll">
+        <div class="hub">
+          <header class="hub-header">
+            <Logo width={250} />
+            <div class="hub-header-actions">
+              <button class="status it" onClick={() => go('controls')}><i class={p.mic === 'listening' ? 'ok' : ''} />{micLine}</button>
+              <SoundToggle s={s} />
+            </div>
+          </header>
           {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s, 'A NEW VERSION IS READY · TAP TO UPDATE', 'HAY UNA VERSIÓN NUEVA · TOCA PARA ACTUALIZAR')}</button>}
-          <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={v.portrait ? 74 : 56} onClick={() => go('add')} />
-          <button class="slant it" onClick={p.quick}>
-            <span>{p.live ? tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO') : tr(s, 'QUICK MATCH', 'PARTIDO RÁPIDO')}</span>
-            <small>{p.live ? tr(s, 'BACK TO THE SCOREBOARD', 'AL MARCADOR') : tr(s, 'TEAM A VS TEAM B', 'EQUIPO A VS EQUIPO B')}</small>
-          </button>
-          <div class="tiles2">
-            <Tile height={v.portrait ? 64 : 48} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
-            <Tile height={v.portrait ? 64 : 48} title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
+          <div class="hub-grid">
+            <section class="hub-play">
+              <div class="court-lines" aria-hidden="true" />
+              <div class="hub-play-content">
+                <h1 class="it">{p.live ? tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO') : tr(s, 'READY TO PLAY?', '¿LISTO PARA JUGAR?')}</h1>
+                <p>{p.live ? tr(s, 'BACK TO THE SCOREBOARD', 'AL MARCADOR') : tr(s, 'Your score. Your court.', 'Tu marcador. Tu pista.')}</p>
+                <VoltButton title={p.live ? tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO') : tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={p.live ? undefined : tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} size={26} height={78} onClick={p.live ? p.quick : p.newMatch} />
+                <button class="hub-quick" onClick={p.live ? p.newMatch : p.quick}>
+                  <span>{p.live ? tr(s, 'NEW MATCH', 'NUEVO PARTIDO') : tr(s, 'QUICK MATCH', 'PARTIDO RÁPIDO')}</span>
+                  <small>{p.live ? tr(s, 'ENDS THIS ONE', 'TERMINA ESTE') : tr(s, 'TEAM A VS TEAM B', 'EQUIPO A VS EQUIPO B')}</small>
+                  <span aria-hidden="true">›</span>
+                </button>
+              </div>
+            </section>
+            <section class="hub-tools">
+              <h2>{tr(s, 'YOUR GAME', 'TU JUEGO')}</h2>
+              <div class="hub-tools-grid">
+                <Tile height={76} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
+                <Tile height={76} title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
+                <Tile height={76} title={tr(s, 'CONTROLS', 'CONTROLES')} sub={tr(s, 'TAP · SWIPE · VOICE', 'TOQUE · DESLIZAR · VOZ')} onClick={() => go('controls')} />
+                <Tile height={76} title={tr(s, 'ANNOUNCER', 'LOCUTOR')} sub={announcerName(s)} onClick={() => go('announcer')} />
+              </div>
+              <div class="hub-devices">
+                <h2>{tr(s, 'PLAY ON YOUR DEVICES', 'JUEGA EN TUS DISPOSITIVOS')}</h2>
+                <InstallButton s={s} />
+                <AndroidAppButton s={s} />
+                <WatchAppButton s={s} />
+              </div>
+            </section>
           </div>
-          <div class="chips center">
-            <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
-            {!v.portrait && <InstallButton s={s} />}
-            {!v.portrait && <AndroidAppButton s={s} />}
-            {!v.portrait && <WatchAppButton s={s} />}
-          </div>
-          {v.portrait && <InstallButton s={s} />}
-          {v.portrait && <AndroidAppButton s={s} />}
-          {v.portrait && <WatchAppButton s={s} />}
         </div>
-      </div>
+      </main>
     </div>
   )
 }
@@ -613,6 +638,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         </div>
         {rules}
         <div class="add-foot">
+          <p class="hint">{tr(s, 'Player names are optional.', 'Los nombres son opcionales.')}</p>
           <button class="start-btn it" onClick={start}>{tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
         </div>
       </div>
@@ -1189,7 +1215,7 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
           <div class="logo-row center">
             <button class="pback" onClick={resume} aria-label="Back">{backIcon}</button>
             <button class="logo-btn" onClick={() => go('home')} aria-label={tr(s, 'PadelPop home', 'Inicio de PadelPop')}><Logo width={vp.portrait ? Math.min(190, vp.w - 200) : 190} /></button>
-            <span class="ptag it">{tr(s, 'PAUSED', 'EN PAUSA')}</span>
+            <span class="ptag it">{fromScore || live ? tr(s, 'PAUSED', 'EN PAUSA') : tr(s, 'SETTINGS', 'AJUSTES')}</span>
             <SoundToggle s={s} />
           </div>
           {live || fromScore ? (
@@ -1363,7 +1389,7 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
             <ClickerTest s={s} />
           </div>
           <div class="pcard">
-            <div class="row"><h2 class="it">{tr(s, 'VOICE', 'VOZ')}</h2><Switch on={p.mic !== 'off'} label="Voice" set={() => p.toggleMic()} /></div>
+            <div class="row"><h2 class="it">{tr(s, 'VOICE', 'VOZ')}</h2><Switch on={p.mic === 'listening' || p.mic === 'paused'} label="Voice" set={() => p.toggleMic()} /></div>
             {!voiceOk && <p>{tr(s, 'This browser cannot listen. Chrome on Android or Safari on iPhone can.', 'Este navegador no puede escuchar. Chrome en Android o Safari en iPhone sí.')}</p>}
             <p><b>{tr(s, 'Give a point:', 'Dar un punto:')}</b> {tr(s, '“Point blue”, “Point red”', '“Punto azul”, “Punto rojo”')}</p>
             <p><b>{tr(s, 'Or say the score:', 'O di el marcador:')}</b> {tr(s, '“Fifteen love”, “Deuce”, “Advantage blue”', '“Quince cero”, “Iguales”, “Ventaja azul”')}</p>
@@ -1492,7 +1518,7 @@ function Rules(p: { s: S; go: (s: Screen) => void; v: View; act: any; back: () =
           [tr(s, 'NUMBER OF SETS', 'NÚMERO DE SETS'), setsLabel(s, s.setsToWin), () => act.settings({ setsToWin: (s.setsToWin ?? 2) % 3 + 1 })],
           [tr(s, 'SCORING', 'PUNTUACIÓN'), ruleLabel(s, s.deuceRule), () => act.settings({ deuceRule: s.deuceRule === 'GOLDEN_POINT' ? 'ADVANTAGE' : 'GOLDEN_POINT' })],
           [tr(s, 'FINAL SET', 'ÚLTIMO SET'), s.finalSetMatchTiebreak ? tr(s, 'SUPER TIEBREAK', 'SÚPER TIE-BREAK') : tr(s, 'FULL SET', 'SET COMPLETO'), () => act.settings({ finalSetMatchTiebreak: !s.finalSetMatchTiebreak })],
-          [tr(s, 'PLAYERS', 'JUGADORES'), tr(s, 'NAMES & FORMAT', 'NOMBRES Y FORMATO'), () => go('add')],
+          [tr(s, 'PLAYERS', 'JUGADORES'), tr(s, 'NAMES & FORMAT', 'NOMBRES Y FORMATO'), () => live ? go('paused') : go('add')],
         ])}
         <div class="section it">{tr(s, 'SOUND & LANGUAGE', 'SONIDO E IDIOMA')}</div>
         <div class="pcard" style={{ maxWidth: 560 }}>
@@ -1798,3 +1824,4 @@ function MyVoice(p: { s: S; act: any; back: () => void; say: (m: string) => void
     </div>
   )
 }
+

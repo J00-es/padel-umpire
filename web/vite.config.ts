@@ -43,7 +43,7 @@ export default defineConfig({
     VitePWA({
       // The page decides when to switch to a new version (straight away unless a match is being scored).
       registerType: 'prompt',
-      includeAssets: ['fonts/*.ttf', 'icons/*.png'],
+      includeAssets: ['fonts/*.ttf', 'icons/*.png', 'icons/*.webp'],
       manifest: {
         name: 'PadelPop',
         short_name: 'PadelPop',
@@ -51,8 +51,8 @@ export default defineConfig({
         lang: 'en',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#0B0A16',
-        theme_color: '#0B0A16',
+        background_color: '#06162D',
+        theme_color: '#06162D',
         start_url: '.',
         scope: '.',
         icons: [
@@ -62,7 +62,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,ttf,woff2,m4a,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,ttf,woff2,m4a,png,webp,svg,webmanifest}'],
         globIgnores: ['voice/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
@@ -77,3 +77,4 @@ export default defineConfig({
     }),
   ],
 })
+

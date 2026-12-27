@@ -145,7 +145,7 @@ export function Frame(p: { w?: number; h?: number; children: ComponentChildren; 
 export const Bg = (p: { still?: boolean }) => <div class={`pop-bg ${p.still ? 'still' : ''}`} aria-hidden="true"><i /></div>
 
 export const Logo = (p: { width: number }) => (
-  <img class="logo" src={img('padelpop-logo.png')} alt="PadelPop" style={{ width: p.width, height: p.width * 274 / 1258 }} />
+  <img class="logo" src={`${BASE}icons/padelpop-lockup.webp`} alt="PadelPop" style={{ width: p.width, maxWidth: '100%', height: 'auto', aspectRatio: '1000 / 333' }} />
 )
 
 export const Play = (p: { size?: number; color?: string }) => (
@@ -193,3 +193,4 @@ export function Header(p: { title: string; back: () => void; children?: Componen
 }
 
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
