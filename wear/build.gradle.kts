@@ -9,13 +9,14 @@ plugins {
 // key: Wear OS only lets an app talk to its own phone app.
 android {
     namespace = "app.padelumpire.wear"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.padelumpire.pop"
         minSdk = 30
-        targetSdk = 34
-        versionCode = 2
+        targetSdk = 35
+        // Same app id as the phone app, so Play needs its own numbers: 1,000,000 + the phone's.
+        versionCode = 1_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 3)
         versionName = "2.0-watch"
     }
 
@@ -26,10 +27,23 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Store builds (Google Play): the upload key comes from the environment, never from the repo.
+        // See STORE.md. Without it, release builds are left unsigned.
+        System.getenv("PP_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { path ->
+            create("upload") {
+                storeFile = file(path)
+                storePassword = System.getenv("PP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PP_KEY_ALIAS") ?: "upload"
+                keyPassword = System.getenv("PP_KEY_PASSWORD") ?: System.getenv("PP_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("debug") }
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
