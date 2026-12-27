@@ -1,7 +1,9 @@
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { registerSW } from 'virtual:pwa-register'
-import { App } from './app'
+import { App, SharedReport } from './app'
+import { readLink } from './insights/share'
+import type { Lg } from './i18n'
 import { inApp, installNative } from './native'
 import './styles.css'
 import './pop.css'
@@ -28,9 +30,23 @@ const update = inApp ? async () => {} : registerSW({
   },
 })
 
+/** The viewer's language for a shared report: their own PadelPop setting if they have one, else the browser's. */
+function viewerLang(): Lg {
+  try { const l = JSON.parse(localStorage.getItem('pp.settings') ?? 'null')?.language; if (l) return l } catch {}
+  const n = (navigator.language || 'en').slice(0, 2).toLowerCase()
+  return n === 'es' ? 'ES' : n === 'ca' ? 'CA' : n === 'ko' ? 'KO' : 'EN'
+}
+
 function Root() {
   const [ready, setReady] = useState(false)
+  const [shared, setShared] = useState<any>(location.hash.startsWith('#r=') ? 'loading' : null)
   useEffect(() => { notify = setReady }, [])
+  useEffect(() => {
+    if (!shared) return
+    readLink(location.hash).then(d => setShared(d ?? null)).catch(() => setShared('bad'))
+  }, [])
+  if (shared === 'loading') return null
+  if (shared) return <SharedReport lg={viewerLang()} data={shared} close={() => { history.replaceState(null, '', location.pathname); setShared(null) }} />
   return <App onUpdate={{ ready, apply: () => applyUpdate() }} />
 }
 

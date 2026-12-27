@@ -580,6 +580,57 @@ object WebHistory {
         return MatchAnalyzer.report(r, MatchAnalyzer.analyze(r, lang), lang)
     }
 
+    /**
+     * Every point of the match for the insights report: {"config","names","lineup","sets","winner","points":[...]}.
+     * Each point: w (US/THEM), t (ms), r (reason), e (filled in by Edit score), s (set), gu/gt (games before), l (points
+     * before), sv (server team), ss (server side), tb, mtb, bp, gp, du (deuce), pr (pressure), sp (set point), mp (match
+     * point), gpu/gpt (game point for US/THEM), bx (serve box), gw/sw/mw (game, set, match won by).
+     */
+    fun timeline(recordJson: String, langCode: String): String {
+        val r = json.decodeFromString(MatchRecord.serializer(), recordJson)
+        val lang = Lang.of(langCode)
+        val end = PadelScoring.replay(r.config, r.rallies)
+        return buildJsonObject {
+            put("id", r.id)
+            put("startedAt", r.startedAt.toDouble())
+            r.endedAt?.let { put("endedAt", it.toDouble()) }
+            put("quit", r.quit)
+            put("undos", r.undoCount)
+            put("nameUs", r.names.label(Team.US, lang)); put("nameThem", r.names.label(Team.THEM, lang))
+            put("lineup", buildJsonObject {
+                put("usLeft", r.lineup.usLeft); put("usRight", r.lineup.usRight)
+                put("themLeft", r.lineup.themLeft); put("themRight", r.lineup.themRight)
+            })
+            put("bestOf", r.config.bestOf ?: 0)
+            put("golden", r.config.deuceRule == DeuceRule.GOLDEN_POINT)
+            put("winner", end.winner?.name)
+            put("setsUs", end.setsUs); put("setsThem", end.setsThem)
+            put("gamesUs", end.gamesUs); put("gamesThem", end.gamesThem)
+            put("now", ScoreText.points(end))
+            put("sets", buildJsonArray {
+                end.completedSets.forEach { s -> add(buildJsonObject {
+                    put("us", s.us); put("them", s.them); put("label", s.label())
+                    s.tiebreakUs?.let { put("tbUs", it) }; s.tiebreakThem?.let { put("tbThem", it) }
+                    put("mtb", s.matchTiebreak)
+                }) }
+            })
+            put("points", buildJsonArray {
+                Timeline.of(r).forEach { p -> add(buildJsonObject {
+                    put("w", p.winner.name); put("t", p.atMillis.toDouble())
+                    p.reason?.let { put("r", it) }
+                    if (p.edited) put("e", true)
+                    put("s", p.set); put("gu", p.gamesUs); put("gt", p.gamesThem); put("l", p.label)
+                    put("sv", p.server.name); put("ss", p.serverSide.name)
+                    if (p.tiebreak) put("tb", true); if (p.matchTiebreak) put("mtb", true)
+                    if (p.breakPoint) put("bp", true); if (p.goldenPoint) put("gp", true); if (p.deuce) put("du", true)
+                    if (p.pressure) put("pr", true); if (p.setPoint) put("sp", true); if (p.matchPoint) put("mp", true)
+                    if (p.gamePointUs) put("gpu", true); if (p.gamePointThem) put("gpt", true); put("bx", p.box.name)
+                    p.gameWinner?.let { put("gw", it.name) }; p.setWinner?.let { put("sw", it.name) }; p.matchWinner?.let { put("mw", it.name) }
+                }) }
+            })
+        }.toString()
+    }
+
     /** The voice-command guide for the help screen: [[heading, [lines]]]. */
     fun commandGuide(langCode: String): String = JsonArray(CommandGuide.sections(Lang.of(langCode)).map { (h, lines) ->
         JsonArray(listOf(JsonPrimitive(h), JsonArray(lines.map { JsonPrimitive(it) })))
