@@ -67,8 +67,9 @@ class WatchScreensTest {
         PhoneLink.show(score)
         app()
         shot("score")
-        rule.onNodeWithTag("score").performTouchInput { click(Offset(width / 2f, height * 0.25f)) }
-        rule.onNodeWithTag("score").performTouchInput { click(Offset(width / 2f, height * 0.8f)) }
+        // Side by side (the default): left is Blue, right is Red.
+        rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.25f, height / 2f)) }
+        rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.8f, height / 2f)) }
         rule.onNodeWithTag("score").performTouchInput { longClick(Offset(width / 2f, height / 2f)) }
         rule.waitForIdle()
         assertEquals(listOf(WatchProtocol.POINT_US, WatchProtocol.POINT_THEM, WatchProtocol.UNDO), sent)
@@ -107,7 +108,7 @@ class WatchScreensTest {
     @Test fun themes() {
         PhoneLink.show(score)
         app()
-        for ((name, label) in listOf("pizza" to "Pizza", "big" to "Big numbers", "classic" to "Classic")) {
+        for ((name, label) in listOf("pizza" to "Pizza", "big" to "Big numbers", "classic" to "Top and bottom", "side" to "Side by side")) {
             rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
             rule.onNodeWithContentDescription("LOOK").performClick(); rule.waitForIdle()
             if (name == "pizza") shot("theme_menu")
@@ -125,7 +126,7 @@ class WatchScreensTest {
         PhoneLink.show(score.copy(theme = "court"))
         rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
         rule.onNodeWithContentDescription("LOOK").performClick(); rule.waitForIdle()
-        tap("Classic"); tap("Match the phone"); tap("Done")
+        tap("Top and bottom"); tap("Match the phone"); tap("Done")
         shot("theme_court")
     }
 
