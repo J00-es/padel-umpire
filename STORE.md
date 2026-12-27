@@ -26,7 +26,7 @@ Rules as of Dec 2026: new apps target Android 16 (API 36), Wear OS apps API 35. 
    opted in for 14 days. Testers who leave and rejoin restart their 14 days.
 7. **Store listing and forms:** app name, short and full description, 512 px icon, 1024x500 feature graphic, phone
    screenshots (and watch screenshots for Wear OS), privacy policy URL, Data safety (see below), content rating,
-   target audience (13+), ads: none, account deletion URL (`support.html#delete`).
+   target audience (14+, matching the privacy policy), ads: none, account deletion URL (`support.html#delete`).
 8. After 14 days: **Apply for production** (Dashboard), answer the questions about the test, and roll out.
 
 Data safety, in short: collected only with an account: name/handle, user content (posts, comments), optional
