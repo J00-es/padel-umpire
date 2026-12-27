@@ -17,8 +17,9 @@ import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
 import { inApp, nativeClicker, onWatch, publishWatch } from './native'
 import { avatarPng } from './watchav'
+import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
-type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
+type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
@@ -86,7 +87,10 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const match = useMemo(() => new WebMatch(store.active(), store.settings(), Date.now()), [])
   const [settings, setSettings] = useState<S>(() => JSON.parse(match.settingsJson()))
   const [view, setView] = useState<View>(() => JSON.parse(match.view()))
+  // Opened from a live score link (gopadelpop.vercel.app/live/CODE): straight to that match's score.
+  const [followCode, setFollowCode] = useState<string | null>(() => codeFromPath())
   const [screen, setScreen] = useState<Screen>(() => {
+    if (followCode) return 'follow'
     // Straight back to the home screen after the app reloads to update itself.
     if (sessionStorage.getItem('pp.skipIntro')) { sessionStorage.removeItem('pp.skipIntro'); return 'home' }
     return 'intro'
@@ -250,6 +254,20 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'hello': publishWatch(watchScore(s, v, avRef.current), true); break
     }
   }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }), [])
+  // Live score sharing: the score goes to the relay, and taps from other phones score here (with the rally count
+  // they saw, so a tap on a point that has already moved on is dropped).
+  const [share, setShareState] = useState<Share | null>(() => shareStore.get())
+  const setShare = (x: Share | null) => { shareStore.set(x); setShareState(x) }
+  const liveSnap = useMemo(() => { const { avatars: _a, theme: _t, ...rest } = watchScore(settings, view); return rest }, [view, settings])
+  const watchers = useHostRelay(share, liveSnap, cmd => {
+    const a = actRef.current, v = viewRef.current
+    const [verb, x, n] = cmd.split(':')
+    const at = Number(verb === 'undo' ? x : n)
+    if (at !== v.rallies) return
+    if (verb === 'point' && !v.winner && !v.askServe) a.tap(x === 'them' ? 'THEM' : 'US')
+    if (verb === 'undo' && v.rallies > 0) a.undo()
+  }, () => { setShare(null); say(tr(sRef.current, 'Live sharing stopped: the link expired.', 'Se dejó de compartir: el enlace caducó.')) })
+
   // The phone voice is gone: anyone who had it gets George.
   useEffect(() => { if (settings.voice === 'system') act.settings({ voice: 'george' }) }, [])
 
@@ -257,6 +275,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3500) }
 
   const go = (to: Screen, from: Screen = screen) => {
+    // Leaving a followed match: the address goes back to the app's own.
+    if (from === 'follow' && to !== 'follow' && codeFromPath()) window.history.replaceState(null, '', import.meta.env.BASE_URL)
     if (to === 'paused' && (from === 'score' || from === 'home')) { setPausedFrom(from); if (from === 'score') setPausedAt(Date.now()) }
     if (to === 'theme' && from !== 'theme') setThemeFrom(from)
     if (to === 'home' || to === 'paused') setHub(to)
@@ -272,6 +292,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'theme': return themeFrom
       case 'report': return 'history'
       case 'myvoice': return 'announcer'
+      case 'follow': return 'home'
       default: return hub
     }
   }
@@ -279,7 +300,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 
   // The phone's back button / swipe goes to the previous PadelPop screen instead of leaving the app.
   useEffect(() => {
-    if (screen !== 'home' && screen !== 'intro' && window.history.state?.screen !== screen) window.history.pushState({ screen }, '')
+    if (screen !== 'home' && screen !== 'intro' && screen !== 'follow' && window.history.state?.screen !== screen) window.history.pushState({ screen }, '')
   }, [screen])
   const backRef = useRef(goBack); backRef.current = goBack
   useEffect(() => {
@@ -299,14 +320,20 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   let body: ComponentChildren = null
   switch (screen) {
     case 'intro': body = <Intro done={() => { announcer.unlock(); go('home') }} />; break
-    case 'home': body = <Home {...common} live={live} mic={mic} update={props.onUpdate} quick={() => {
+    case 'home': body = <Home {...common} live={live} mic={mic} update={props.onUpdate} follow={c => {
+      setFollowCode(c)
+      if (!inApp) window.history.replaceState(null, '', `${import.meta.env.BASE_URL}live/${c}`)
+      go('follow')
+    }} quick={() => {
       if (live) go('score')
       else { act.settings({ usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
     }} />; break
     case 'add': body = <AddPlayers {...common} act={act} back={goBack} />; break
     case 'vs': body = <Vs s={settings} play={startMatch} />; break
     case 'score': body = <Score s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
-    case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} />; break
+    case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} />; break
+    case 'share': body = <ShareScreen s={settings} share={share} setShare={setShare} watchers={watchers} back={goBack} say={say} />; break
+    case 'follow': body = followCode && <LiveView s={settings} code={followCode} back={() => go('home')} />; break
     case 'announcer': body = <Announcer s={settings} act={act} back={goBack} go={go} />; break
     case 'myvoice': body = <MyVoice s={settings} act={act} back={goBack} say={say} stopMic={() => { if (listener.on) { listener.stop(); say(tr(settings, 'Listening paused while you record.', 'Escucha en pausa mientras grabas.')) } }} />; break
     case 'controls': body = <Controls {...common} act={act} theme={theme} mic={mic} toggleMic={toggleMic} back={goBack} />; break
@@ -330,7 +357,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 
 /** The card avatar shrinks on short landscape phones. */
 
-function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; update: { ready: boolean; apply: () => void } }) {
+function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } }) {
   const { s, go } = p
   const v = useViewport()
   const micLine = (p.mic !== 'off' ? tr(s, 'LISTENING', 'ESCUCHANDO') : !s.voiceEnabled ? tr(s, 'VOICE OFF', 'VOZ APAGADA') : tr(s, 'MIC READY', 'MICRO LISTO'))
@@ -354,10 +381,12 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
           </div>
           <div class="chips center">
             <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
+            {!v.portrait && <FollowButton s={s} open={p.follow} />}
             {!v.portrait && <InstallButton s={s} />}
             {!v.portrait && <AndroidAppButton s={s} />}
             {!v.portrait && <WatchAppButton s={s} />}
           </div>
+          {v.portrait && <FollowButton s={s} open={p.follow} />}
           {v.portrait && <InstallButton s={s} />}
           {v.portrait && <AndroidAppButton s={s} />}
           {v.portrait && <WatchAppButton s={s} />}
@@ -1244,7 +1273,7 @@ const defaultName = (s: S, t: Team, court = false) => {
 
 // ---------- Paused settings (SettingsPop.dc.html) ----------
 
-function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number }) {
+function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number; sharing: string | null }) {
   const { s, v, go, live } = p
   const vp = useViewport()
   const [askQuit, setAskQuit] = useState(false)
@@ -1279,6 +1308,10 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <Tile height={58} title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
             <Tile height={58} title={tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
           </div>
+          <button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></svg>
+            {p.sharing ? tr(s, `LIVE SCORE · ON · ${p.sharing}`, `EN DIRECTO · ACTIVO · ${p.sharing}`) : tr(s, 'SHARE THE LIVE SCORE', 'COMPARTIR EL MARCADOR')}
+          </button>
         </div>
       </div>
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { p.act.quit(); setAskQuit(false); go('home') }} />}

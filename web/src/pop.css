@@ -539,3 +539,31 @@
 .cs-arena.tall .cs-plus { width: 58px; height: 58px; }
 .watch-stats { display: grid; gap: 6px; }
 .watch-stats h3 { margin: 0 0 2px; color: #E6FF1A; font-size: 18px; }
+
+/* ---------- Live score: sharing (QR and code) and following someone else's match ---------- */
+.install-btn.on { border-color: #7BE33D; color: #7BE33D; }
+.live-share { align-items: center; text-align: center; }
+.live-qr { border-radius: 10px; display: block; }
+.live-code { font-size: 44px; letter-spacing: 6px; color: #E6FF1A; line-height: 1; }
+.pcard p.live-link { color: #fff; word-break: break-all; }
+.live-in { text-align: center; letter-spacing: 6px; font-size: 26px; height: 52px; margin-bottom: 16px; }
+.live-board { gap: 6px; }
+.live-head { display: flex; justify-content: space-between; align-items: center; color: #B9B2DA; font-size: 15px; letter-spacing: .5px; }
+.live-head b { color: #E6FF1A; }
+.live-row { display: grid; grid-template-columns: 1fr 40px 40px 76px; align-items: center; gap: 6px; border-radius: 12px; padding: 8px 10px; }
+.live-row.blue { background: linear-gradient(90deg, #2F8BFF, #132A66); }
+.live-row.red { background: linear-gradient(90deg, #FF3550, #5A0F22); }
+.live-row.won { box-shadow: 0 0 0 3px #E6FF1A; }
+.live-name { font-size: 18px; line-height: 1.1; display: flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.live-ball { flex: 0 0 auto; width: 14px; height: 14px; border-radius: 50%; background: #E6FF1A; box-shadow: 0 0 8px #E6FF1A; }
+.live-n { text-align: center; font-size: 26px; background: #0B0A1666; border-radius: 8px; padding: 2px 0; }
+.live-p { text-align: center; font-size: 40px; line-height: 1; background: #0B0A16; border-radius: 10px; padding: 6px 0; color: #E6FF1A; }
+.live-p:empty { background: transparent; }
+.pcard p.live-sets { color: #fff; text-align: center; }
+.live-taps { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.live-tap { min-height: 96px; border-radius: 16px; color: #fff; font-size: 17px; line-height: 1.1; padding: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; overflow-wrap: anywhere; }
+.live-tap small { font-size: 13px; opacity: .85; letter-spacing: 1px; }
+.live-tap.blue { background: #2F8BFF; }
+.live-tap.red { background: #FF3550; }
+.live-tap:active { transform: scale(.97); }
+.live-tap:disabled { opacity: .5; }
