@@ -1,6 +1,17 @@
 package app.padelumpire.pop
 
+import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ContentValues
 import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import android.provider.MediaStore
+import android.util.Base64
+import android.widget.Toast
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.OutputStream
 import android.media.AudioAttributes
 import android.os.Build
 import android.os.Bundle
@@ -37,6 +48,82 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
 
     @JavascriptInterface
     fun share(text: String) = main.post { activity.share(text) }.let {}
+
+    /** Opens a page in the phone's browser (signing in with a passkey happens there). */
+    @JavascriptInterface
+    fun openUrl(url: String) = main.post {
+        val u = Uri.parse(url)
+        if (u.scheme == "https") try { activity.startActivity(Intent(Intent.ACTION_VIEW, u).addCategory(Intent.CATEGORY_BROWSABLE)) } catch (_: ActivityNotFoundException) {}
+    }.let {}
+
+    // ---------- Files from the web app (match cards, training cards, video shorts): share sheet or gallery ----------
+
+    private class Incoming(val file: File, val name: String, val mime: String, val out: OutputStream)
+    private val incoming = mutableMapOf<Int, Incoming>()
+    private var nextFile = 1
+
+    @JavascriptInterface
+    fun fileBegin(name: String, mime: String): Int = synchronized(incoming) {
+        val dir = File(activity.cacheDir, "shared")
+        if (incoming.isEmpty()) dir.deleteRecursively() // last time's files
+        dir.mkdirs()
+        val safe = name.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(80).ifEmpty { "padelpop" }
+        val id = nextFile++
+        val f = File(dir, "$id-$safe")
+        incoming[id] = Incoming(f, safe, mime.ifEmpty { "application/octet-stream" }, f.outputStream().buffered())
+        id
+    }
+
+    @JavascriptInterface
+    fun fileChunk(id: Int, b64: String) {
+        val inc = synchronized(incoming) { incoming[id] } ?: return
+        inc.out.write(Base64.decode(b64, Base64.DEFAULT))
+    }
+
+    @JavascriptInterface
+    fun fileEnd(id: Int, action: String, title: String) {
+        val inc = synchronized(incoming) { incoming.remove(id) } ?: run { done(id, false); return }
+        inc.out.close()
+        main.post {
+            val ok = try {
+                if (action == "save") save(inc) else { shareFile(inc, title); true }
+            } catch (e: Exception) { false }
+            done(id, ok)
+        }
+    }
+
+    private fun shareFile(inc: Incoming, title: String) {
+        val uri = FileProvider.getUriForFile(activity, "${activity.packageName}.files", inc.file)
+        val send = Intent(Intent.ACTION_SEND).setType(inc.mime).putExtra(Intent.EXTRA_STREAM, uri)
+            .putExtra(Intent.EXTRA_TITLE, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(inc.name, uri)
+        activity.startActivity(Intent.createChooser(send, title.ifEmpty { null }))
+    }
+
+    /** Pictures to Pictures/PadelPop, videos to Movies/PadelPop, anything else to Download. Older phones: share sheet. */
+    private fun save(inc: Incoming): Boolean {
+        if (Build.VERSION.SDK_INT < 29) { shareFile(inc, inc.name); return true }
+        val (collection, dir) = when {
+            inc.mime.startsWith("image/") -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to Environment.DIRECTORY_PICTURES
+            inc.mime.startsWith("video/") -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to Environment.DIRECTORY_MOVIES
+            else -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) to Environment.DIRECTORY_DOWNLOADS
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, inc.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, inc.mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, "$dir/PadelPop")
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val r = activity.contentResolver
+        val uri = r.insert(collection, values) ?: return false
+        r.openOutputStream(uri)?.use { o -> inc.file.inputStream().use { it.copyTo(o) } } ?: return false
+        r.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+        inc.file.delete()
+        Toast.makeText(activity, "$dir/PadelPop", Toast.LENGTH_SHORT).show()
+        return true
+    }
+
+    private fun done(id: Int, ok: Boolean) = js("window.__pp&&__pp.fileDone&&__pp.fileDone($id,$ok)")
 
     // ---------- Text to speech: the phone's own voices, for names and lines without a recorded clip ----------
 
@@ -165,6 +252,7 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
     }
 
     fun destroy() {
+        synchronized(incoming) { incoming.values.forEach { runCatching { it.out.close() } }; incoming.clear() }
         rec?.destroy(); rec = null
         tts?.shutdown(); tts = null
     }

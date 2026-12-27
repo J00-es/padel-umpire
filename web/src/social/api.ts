@@ -4,7 +4,7 @@
 //   call(op, body?)      the API itself (web/api/social.ts)
 import { useEffect, useState } from 'preact/hooks'
 import { startAuthentication, startRegistration, browserSupportsWebAuthn } from '@simplewebauthn/browser'
-import { inApp } from '../native'
+import { inApp, onBrowserSignin, openInBrowser } from '../native'
 import type { Draft, User } from './types'
 
 /** Inside the Android app the files are local, so the API is the live site's. */
@@ -141,6 +141,39 @@ export async function addPasskey() {
   await call('addkey2', { ch, response })
 }
 
+// ---------- Signing in the Android app through the browser (passkeys don't work in its WebView) ----------
+
+const HANDOFF = 'pp.handoff'
+
+/** In the app: opens the site in the browser to sign in there. The session comes back through onBrowserSignin. */
+export function signInWithBrowser() {
+  const state = rand()
+  localStorage.setItem(HANDOFF, state)
+  openInBrowser(`${SITE}/app-signin?s=${state}`)
+}
+
+/** In the browser, signed in: makes a separate session for the app and opens the app with it. */
+export async function sendToApp(state: string) {
+  const r = await call<{ token: string }>('handoff', {})
+  location.href = `padelpop://signin?s=${encodeURIComponent(state)}&t=${encodeURIComponent(r.token)}`
+}
+
+const rand = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), x => x.toString(16).padStart(2, '0')).join('')
+const signinWaiters = new Set<(u: User) => void>()
+/** Runs f when the app gets signed in from the browser. */
+export const onAppSignin = (f: (u: User) => void) => { signinWaiters.add(f); return () => { signinWaiters.delete(f) } }
+
+if (inApp) onBrowserSignin(async (state, t) => {
+  const want = localStorage.getItem(HANDOFF)
+  if (!want || state !== want || !/^[A-Za-z0-9]{20,64}$/.test(t)) return
+  localStorage.removeItem(HANDOFF)
+  localStorage.setItem(TOKEN, t)
+  try {
+    const r = await refreshMe()
+    if (r && me) for (const f of signinWaiters) f(me)
+  } catch { localStorage.removeItem(TOKEN) }
+})
+
 export async function signOut() {
   try { await call('signout', {}) } catch {}
   setSession(null, null)
@@ -160,8 +193,12 @@ export const SITE = 'https://gopadelpop.vercel.app'
 export const profileLink = (handle: string) => `${SITE}/u/${handle}`
 export const postLink = (id: string) => `${SITE}/p/${id}`
 
-/** /u/handle or /p/id in the address bar. */
-export function routeFromPath(path = location.pathname): { user?: string; post?: string } | null {
+/** /u/handle or /p/id in the address bar, or /app-signin?s=... when the Android app sent someone to sign in. */
+export function routeFromPath(path = location.pathname, search = location.search): { user?: string; post?: string; app?: string } | null {
+  if (/^\/app-signin\/?$/.test(path)) {
+    const s = new URLSearchParams(search).get('s') ?? ''
+    if (/^[a-f0-9]{32}$/.test(s)) return { app: s }
+  }
   const u = /^\/u\/([a-z0-9_]{3,20})\/?$/i.exec(path)
   if (u) return { user: u[1].toLowerCase() }
   const p = /^\/p\/([a-z0-9]{6,24})\/?$/.exec(path)

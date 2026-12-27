@@ -8,7 +8,7 @@ import { Insights } from '../insights/report'
 import { shareOrCopy } from '../insights/share'
 import {
   ApiError, addPasskey, call, finishGoogle, googleButton, openComposer, signInGoogle, passkeysWork, postLink, profileLink, recover, refreshMe, setComposerHost, setSession,
-  signIn, signOut, signUp, useMe,
+  onAppSignin, sendToApp, signIn, signInWithBrowser, signOut, signUp, useMe,
 } from './api'
 import { cardFor, matchOf } from './cards'
 import { f, O, type Row } from './copy'
@@ -56,7 +56,7 @@ type Route =
 
 export type MyCard = { name: string; level: string; look: Look }
 
-export function Social(p: { lg: Lg; back: () => void; start?: { user?: string; post?: string } | null; say: Say; card: MyCard }) {
+export function Social(p: { lg: Lg; back: () => void; start?: { user?: string; post?: string; app?: string } | null; say: Say; card: MyCard }) {
   const { lg } = p
   const me = useMe()
   const [tab, setTab] = useState<Tab>(me ? 'following' : 'everyone')
@@ -69,7 +69,9 @@ export function Social(p: { lg: Lg; back: () => void; start?: { user?: string; p
 
   useEffect(() => { refreshMe().then(r => setUnread(r?.unread ?? 0)).catch(() => {}) }, [me?.id])
   // Back from a /u/ or /p/ link goes to the app's own address.
-  useEffect(() => () => { if (/^\/(u|p)\//.test(location.pathname)) history.replaceState(null, '', import.meta.env.BASE_URL) }, [])
+  useEffect(() => () => { if (/^\/(u|p|app-signin)\b/.test(location.pathname)) history.replaceState(null, '', import.meta.env.BASE_URL) }, [])
+  // In the app: signed in from the browser.
+  useEffect(() => onAppSignin(u => { setTab('following'); p.say(t(lg, O.signedInApp, u.handle)) }), [lg])
 
   let body: ComponentChildren
   switch (route.v) {
@@ -95,6 +97,7 @@ export function Social(p: { lg: Lg; back: () => void; start?: { user?: string; p
               {t(lg, O.tabs[x])}{x === 'alerts' && unread > 0 && <i class="sc-dot">{unread}</i>}
             </button>)}
         </div>
+        {p.start?.app && <ToApp lg={lg} state={p.start.app} say={p.say} />}
         {tab === 'everyone' ? <>
           {!me && <Join lg={lg} card={p.card} say={p.say} compact onKey={k => push({ v: 'key', key: k })} />}
           <FeedList lg={lg} op="explore" nav={nav} say={p.say} />
@@ -129,6 +132,7 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
   const [free, setFree] = useState<boolean | null>(null)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const [waiting, setWaiting] = useState(false)
   const valid = /^[a-z0-9_]{3,20}$/.test(handle)
 
   useEffect(() => {
@@ -154,11 +158,15 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
     try { await fn() } catch (e) { setErr(errText(lg, e)) } finally { setBusy(false) }
   }
 
-  if (inApp) return (
-    <div class="pcard">
+  // In the Android app passkeys need the browser: sign in there and it sends the session back. The recovery key
+  // works right here.
+  if (inApp && mode !== 'recover') return (
+    <div class="pcard sc-join">
       <h2 class="it">{t(lg, O.join)}</h2>
-      <p>{t(lg, O.inApp)}</p>
-      <VoltButton title={t(lg, O.openWeb)} height={56} size={20} onClick={() => window.open('https://gopadelpop.vercel.app/', '_blank')} />
+      <p>{t(lg, O.joinIntro)}</p>
+      <p>{t(lg, waiting ? O.waitWeb : O.inApp)}</p>
+      <VoltButton title={t(lg, O.openWeb)} sub={t(lg, O.openWebSub)} height={64} size={22} onClick={() => { signInWithBrowser(); setWaiting(true) }} />
+      <button class="plain sc-link" onClick={() => setMode('recover')}>{t(lg, O.lost)}</button>
     </div>
   )
 
@@ -225,6 +233,26 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
         <button class="plain sc-link" onClick={() => setMode('start')}>{t(lg, O.cancel)}</button>
       </>}
       {err && <p class="sc-err">{err === t(lg, O.failed) && !passkeysWork() ? t(lg, O.noPasskeys) : err}</p>}
+    </div>
+  )
+}
+
+/** On the website, opened from the Android app's "sign in with the browser": sends a session back to the app. */
+function ToApp(p: { lg: Lg; state: string; say: Say }) {
+  const { lg } = p
+  const me = useMe()
+  const [busy, setBusy] = useState(false)
+  const [sent, setSent] = useState(false)
+  if (inApp) return null
+  return (
+    <div class="pcard sc-join">
+      <h2 class="it">PADELPOP APP</h2>
+      <p>{t(lg, sent ? O.toAppDone : O.toAppIntro)}</p>
+      {me && <VoltButton title={busy ? '…' : t(lg, O.toApp)} sub={t(lg, O.toAppSub, me.handle)} height={64} size={22} onClick={async () => {
+        if (busy) return
+        setBusy(true)
+        try { await sendToApp(p.state); setSent(true) } catch (e) { p.say(errText(lg, e)) } finally { setBusy(false) }
+      }} />}
     </div>
   )
 }
