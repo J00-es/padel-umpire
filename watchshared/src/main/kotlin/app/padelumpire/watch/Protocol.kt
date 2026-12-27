@@ -22,6 +22,28 @@ object WatchProtocol {
     const val SERVE_THEM = "serve:them"
     /** Asks the phone to publish the score again (the watch app just opened). */
     const val HELLO = "hello"
+    /** A new match with the same players (the phone then asks who serves first). */
+    const val NEW_MATCH = "new"
+    /** One more set after the match ended. */
+    const val ONE_MORE_SET = "more"
+    /** Ends the match now. */
+    const val END_MATCH = "quit"
+    /** The phone says the score out loud. */
+    const val READ = "read"
+    /** Start without choosing who serves first. */
+    const val SKIP_SERVE = "skipserve"
+    const val VOICE_ON = "voice:on"
+    const val VOICE_OFF = "voice:off"
+    const val LOUDER = "vol:+"
+    const val SOFTER = "vol:-"
+    /** The umpire's language: "lang:EN", "lang:ES", "lang:CA", "lang:KO". */
+    fun lang(code: String) = "lang:$code"
+    /** Who serves first: the team and the player, by the side they play ("first:us:LEFT"). */
+    fun first(team: String, side: String) = "first:$team:$side"
+    /** One step on a number: kind is points, games or sets; team us or them; delta +1 or -1 ("edit:games:us:-1"). */
+    fun edit(kind: String, team: String, delta: Int) = "edit:$kind:$team:${if (delta > 0) "+1" else "-1"}"
+
+    val LANGUAGES = listOf("EN" to "English", "ES" to "Español", "CA" to "Català", "KO" to "한국어")
 
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 }
@@ -53,7 +75,26 @@ data class WatchScore(
     val sets: String = "",
     val rallies: Int = 0,
     val lang: String = "en",
+    /** The phone is waiting for who serves first. */
+    val askServe: Boolean = false,
+    /** Blue's players by side: left, then right ("" when not named). */
+    val playersA: List<String> = emptyList(),
+    val playersB: List<String> = emptyList(),
+    /** The umpire's voice is on, and its language ("EN", "ES", "CA", "KO"). */
+    val voiceOn: Boolean = true,
+    val voiceLang: String = "EN",
+    /** The umpire's voice, for example "GEORGE". */
+    val voiceName: String = "",
+    /** The teams' own names: BLUE and RED unless renamed on the phone. */
+    val teamA: String = "BLUE",
+    val teamB: String = "RED",
+    /** Before the first point: the four players' avatars as small PNGs in base64 (Blue left, Blue right, Red left, Red right). */
+    val avatars: List<String> = emptyList(),
+    /** The phone's scoreboard theme (court, aerial, midnight, sunlight, clash, arcade): the watch can use the same colours. */
+    val theme: String = "",
 ) {
+    /** "LEFT" or "RIGHT", spelled out, for the serve pill. */
+    val side: String? get() = when (box) { "L" -> "LEFT"; "R" -> "RIGHT"; else -> null }
     fun encode(): String = WatchProtocol.json.encodeToString(this)
 
     companion object {

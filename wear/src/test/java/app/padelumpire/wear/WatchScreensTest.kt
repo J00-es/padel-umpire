@@ -6,6 +6,8 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onChild
@@ -78,7 +80,7 @@ class WatchScreensTest {
         shot("deuce")
         PhoneLink.show(score.copy(winner = "us", setsA = 2, server = null, sets = "6-4 6-3"))
         shot("won")
-        rule.onNodeWithTag("score").performTouchInput { click(Offset(width / 2f, height * 0.25f)) }
+        rule.onNodeWithTag("score").performTouchInput { click(Offset(width / 2f, height * 0.12f)) }
         rule.waitForIdle()
         assertEquals("no scoring once the match is over", emptyList<String>(), sent)
     }
@@ -89,20 +91,89 @@ class WatchScreensTest {
         rule.waitForIdle()
     }
 
-    @Test fun menuTeachAndStats() {
+    @Test fun serveFirstTeamThenPlayer() {
+        PhoneLink.show(score.copy(askServe = true, pointsA = "0", pointsB = "0", rallies = 0, server = null, box = null,
+            playersA = listOf("LILY", "KIM"), playersB = listOf("DANI", "ANA")))
+        app()
+        shot("serve_first")
+        rule.onNodeWithText("BLUE").performClick()
+        rule.waitForIdle()
+        shot("serve_player")
+        rule.onNodeWithText("KIM").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(WatchProtocol.first("us", "RIGHT")), sent)
+    }
+
+    @Test fun themes() {
+        PhoneLink.show(score)
+        app()
+        for ((name, label) in listOf("pizza" to "Pizza", "big" to "Big numbers", "classic" to "Classic")) {
+            rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+            rule.onNodeWithContentDescription("LOOK").performClick(); rule.waitForIdle()
+            if (name == "pizza") shot("theme_menu")
+            tap(label)
+            tap("Done")
+            shot("theme_$name")
+        }
+        PhoneLink.show(score.copy(server = "them", box = "L", pointsA = "40", pointsB = "AD", badge = "AD RED"))
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("LOOK").performClick(); rule.waitForIdle()
+        tap("Pizza")
+        tap("Sunlight")
+        tap("Done")
+        shot("theme_pizza_red_left")
+        PhoneLink.show(score.copy(theme = "court"))
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("LOOK").performClick(); rule.waitForIdle()
+        tap("Classic"); tap("Match the phone"); tap("Done")
+        shot("theme_court")
+    }
+
+    @Test fun renamedTeams() {
+        PhoneLink.show(score.copy(teamA = "TIGERS", teamB = "WOLVES"))
+        app()
+        shot("renamed")
+        rule.onNodeWithContentDescription("TIGERS", substring = true).assertExists()
+    }
+
+    @Test fun controlsEditVoiceMatch() {
         PhoneLink.show(score)
         app()
         rule.onRoot().performTouchInput { swipeUp() }
         rule.waitForIdle()
-        shot("menu")
-        rule.onNodeWithText("Red serves").performClick()
-        assertEquals(listOf(WatchProtocol.SERVE_THEM), sent)
-        rule.waitForIdle()
-        rule.onRoot().performTouchInput { swipeUp() }
+        shot("controls")
+        rule.onNodeWithContentDescription("EDIT").performClick(); rule.waitForIdle()
+        shot("edit")
+        rule.onNodeWithText("GAMES").performClick(); rule.waitForIdle()
+        rule.onAllNodesWithContentDescription("Less")[0].performClick()
+        rule.onNodeWithText("DONE").performClick(); rule.waitForIdle()
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("VOICE").performClick(); rule.waitForIdle()
+        shot("voice")
+        tap("Language")
+        shot("language")
+        tap("Català")
+        tap("Back")
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("SERVER").performClick(); rule.waitForIdle()
+        shot("server")
+        rule.onNodeWithText("RED").performClick(); rule.waitForIdle()
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("MATCH").performClick(); rule.waitForIdle()
+        shot("match")
+        tap("New match")
+        assertEquals(listOf(WatchProtocol.edit("games", "us", -1), WatchProtocol.lang("CA"), WatchProtocol.SERVE_THEM, WatchProtocol.NEW_MATCH), sent)
+    }
+
+    @Test fun statsAndTeach() {
+        PhoneLink.show(score)
+        app()
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("STATS").performClick(); rule.waitForIdle()
+        shot("stats_menu")
         tap("Teach me your shots")
         shot("teach")
         tap("Done")
-        rule.onRoot().performTouchInput { swipeUp() }
         tap("This match")
         shot("stats")
         rule.onNodeWithText("3 shots · hardest 90").assertExists()
