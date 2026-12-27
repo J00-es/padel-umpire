@@ -18,8 +18,8 @@ const update = inApp ? async () => {} : registerSW({
   onNeedRefresh() {
     // The reload that switches versions skips the intro, so it never plays twice.
     applyUpdate = () => { sessionStorage.setItem('pp.skipIntro', '1'); void update(true) }
-    // Never reload during the intro or a match: show the banner on the home screen instead.
-    if (!document.querySelector('.board, .intro, .press-start')) applyUpdate()
+    // Never reload during the intro, a match, while filming or making a short: show the banner on the home screen instead.
+    if (!document.querySelector('.board, .intro, .press-start, .shorts, .sh-pill')) applyUpdate()
     else notify(true)
   },
   onRegisteredSW(_url, reg) {

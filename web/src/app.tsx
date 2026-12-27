@@ -22,11 +22,16 @@ import { inApp, nativeClicker, onWatch, publishWatch } from './native'
 import { avatarPng } from './watchav'
 import { Insights } from './insights/report'
 import { f, W, type Row } from './insights/copy'
+import { Studio } from './shorts/studio'
+import { CourtCamScreen, RecPill } from './shorts/cam'
+import { useCourtCam } from './shorts/courtcam'
+import { V as SV } from './shorts/copy'
+
 import { Training, trainingNav } from './training/train'
 import { f as tf, W as TW } from './training/copy'
 import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
-type Screen = 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social'
+type Screen = 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
@@ -303,6 +308,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'report': return 'history'
       case 'myvoice': return 'announcer'
       case 'follow': return 'home'
+      case 'shorts': return 'report'
+      case 'courtcam': return 'paused'
       case 'train': return trainingNav.back() ? null : 'home'
       case 'social': return 'home'
       default: return hub
@@ -352,7 +359,9 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'theme': body = <ThemePicker s={settings} theme={theme} setTheme={setTheme} back={goBack} />; break
     case 'rules': body = <Rules {...common} v={view} act={act} back={goBack} say={say} />; break
     case 'history': body = <History s={settings} open={id => { setReportId(id); go('report') }} back={goBack} />; break
-    case 'report': body = reportId && <Report s={settings} id={reportId} back={goBack} say={say} />; break
+    case 'report': body = reportId && <Report s={settings} id={reportId} back={goBack} say={say} shorts={() => go('shorts')} />; break
+    case 'shorts': body = reportId && store.history()[reportId] && <div class="pop"><Bg still /><div class="pop-scroll"><Studio lg={settings.language ?? 'EN'} record={store.history()[reportId]} back={goBack} say={say} /></div></div>; break
+    case 'courtcam': body = <CourtCamScreen lg={settings.language ?? 'EN'} voiceOn={listener.on} back={goBack} started={() => go(live || pausedFrom === 'score' ? 'score' : 'paused')} />; break
     case 'help': body = <Help s={settings} back={goBack} />; break
     case 'card': body = <PlayerCard s={settings} back={goBack} />; break
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
@@ -362,6 +371,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   return (
     <div class={`app ${themeClass(theme)}`}>
       {body}
+      <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
       <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
       {toast && <div class="toast">{toast}</div>}
     </div>
@@ -1331,6 +1341,7 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <Tile height={58} title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
             <Tile height={58} title={tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
           </div>
+          <CamButton s={s} go={go} />
           <button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></svg>
             {p.sharing ? tr(s, `LIVE SCORE · ON · ${p.sharing}`, `EN DIRECTO · ACTIVO · ${p.sharing}`) : tr(s, 'SHARE THE LIVE SCORE', 'COMPARTIR EL MARCADOR')}
@@ -1351,6 +1362,16 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
         </div>
       )}
     </div>
+  )
+}
+
+function CamButton(p: { s: S; go: (s: Screen) => void }) {
+  const cam = useCourtCam()
+  return (
+    <button class={`install-btn it ${cam.on ? 'on' : ''}`} onClick={() => p.go('courtcam')}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="13" height="12" rx="2.5" /><path d="m15.5 10.5 6-3.5v10l-6-3.5z" />{cam.on && <circle cx="9" cy="12" r="2.6" fill="currentColor" />}</svg>
+      {f(p.s.language, cam.on ? SV.camStop : SV.cam)}
+    </button>
   )
 }
 
@@ -1715,7 +1736,7 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
   )
 }
 
-function Report(p: { s: S; id: string; back: () => void; say: (m: string) => void }) {
+function Report(p: { s: S; id: string; back: () => void; say: (m: string) => void; shorts: () => void }) {
   const r = store.history()[p.id]
   const text = r ? history.report(JSON.stringify(r), code(p.s.language)) : ''
   const pr = profileOf()
@@ -1724,7 +1745,8 @@ function Report(p: { s: S; id: string; back: () => void; say: (m: string) => voi
       <Bg still />
       <div class="pop-scroll">
         {r ? <Insights lg={p.s.language ?? 'EN'} record={r} level={pr.level} me={pr.name} say={p.say} textReport={text}
-          header={<Header title={f(p.s.language, W.title as Row)} back={p.back} />} /> : <div class="cards"><Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} /></div>}
+          header={<><Header title={f(p.s.language, W.title as Row)} back={p.back} />
+            <VoltButton title={f(p.s.language, SV.open)} sub={f(p.s.language, SV.openSub)} height={64} size={22} onClick={p.shorts} /></>} /> : <div class="cards"><Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} /></div>}
       </div>
     </div>
   )
