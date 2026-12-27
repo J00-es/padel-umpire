@@ -22,13 +22,14 @@ val copyWeb by tasks.registering(Sync::class) {
 
 android {
     namespace = "app.padelumpire.pop"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "app.padelumpire.pop"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 3
+        targetSdk = 36
+        // Play needs a higher number for every upload: CI passes PP_VERSION_CODE (the watch adds 1,000,000).
+        versionCode = System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 3
         versionName = "4.2"
     }
 
@@ -40,10 +41,23 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // Store builds (Google Play): the upload key comes from the environment, never from the repo.
+        // See STORE.md. Without it, release builds are left unsigned.
+        System.getenv("PP_KEYSTORE")?.takeIf { it.isNotBlank() }?.let { path ->
+            create("upload") {
+                storeFile = file(path)
+                storePassword = System.getenv("PP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("PP_KEY_ALIAS") ?: "upload"
+                keyPassword = System.getenv("PP_KEY_PASSWORD") ?: System.getenv("PP_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug { signingConfig = signingConfigs.getByName("debug") }
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
+        }
     }
     sourceSets["main"].assets.srcDir(webAssets)
     // The umpire clips are already compressed.
@@ -61,6 +75,8 @@ dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-ktx:1.10.1")
     implementation("androidx.webkit:webkit:1.12.1")
+    // Play services pulls in an old Fragment; release lint needs 1.3+ for the permission prompts.
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
     // The PadelPop watch app (Wear OS): score to the wrist, taps from it.
     implementation(project(":watchshared"))
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
