@@ -52,7 +52,8 @@ Profiles and posts have links: `/u/handle` and `/p/id`.
 - Server: `api/social.ts` (one Vercel Function), stored in the same free Upstash Redis as live score sharing.
 - Client: `src/social/`. Other features post with `openComposer(draft)` (`api.ts`) and draw their card with
   `registerCard(kind, Component)` (`cards.tsx`).
-- A recovery key is shown once at sign-up for a lost phone. Account → Download my data / Delete account.
+- Google sign-in shows when `GOOGLE_CLIENT_ID` is set on Vercel (the same web client ID as `VITE_GOOGLE_CLIENT_ID`). Only a hash of the Google account id is kept, no email. Passkey accounts can link Google in Edit profile.
+- A recovery key is shown once at passkey sign-up for a lost phone. Account → Download my data / Delete account.
 - Inside the Android app, accounts open the web version (WebView passkeys need extra Android work).
 
 ## Google sign-in setup (once, free)

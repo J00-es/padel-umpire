@@ -81,3 +81,7 @@
 .sc-sheet { position: fixed; inset: 0; z-index: 50; background: #0B0A16D9; overflow-y: auto; padding: max(14px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); backdrop-filter: blur(6px); }
 .sc-sheet-in { padding-bottom: 24px; }
 .tiles2 .span2 { grid-column: 1 / -1; }
+.sc-google { display: flex; justify-content: center; min-height: 0; }
+.sc-google:not(:empty) { min-height: 44px; }
+.sc-or { text-align: center; }
+.sc-linkg { flex-direction: column; gap: 8px; }
