@@ -22,9 +22,11 @@ import { inApp, nativeClicker, onWatch, publishWatch } from './native'
 import { avatarPng } from './watchav'
 import { Insights } from './insights/report'
 import { f, W, type Row } from './insights/copy'
+import { Training, trainingNav } from './training/train'
+import { f as tf, W as TW } from './training/copy'
 import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
-type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social'
+type Screen = 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
@@ -301,6 +303,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'report': return 'history'
       case 'myvoice': return 'announcer'
       case 'follow': return 'home'
+      case 'train': return trainingNav.back() ? null : 'home'
       case 'social': return 'home'
       default: return hub
     }
@@ -353,6 +356,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'help': body = <Help s={settings} back={goBack} />; break
     case 'card': body = <PlayerCard s={settings} back={goBack} />; break
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
+    case 'train': body = <Training lg={settings.language ?? 'EN'} back={() => go('home')} say={say} />; break
     case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
@@ -392,6 +396,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
             <span>{p.live ? tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO') : tr(s, 'QUICK MATCH', 'PARTIDO RÁPIDO')}</span>
             <small>{p.live ? tr(s, 'BACK TO THE SCOREBOARD', 'AL MARCADOR') : tr(s, 'TEAM A VS TEAM B', 'EQUIPO A VS EQUIPO B')}</small>
           </button>
+          <Tile class="tile-train" height={v.portrait ? 64 : 48} title={tf(s.language, TW.tile)} sub={tf(s.language, TW.tileSub)} subColor="#7BE33D" onClick={() => go('train')} />
           <div class="tiles2">
             <Tile height={v.portrait ? 64 : 48} title={sf(s.language, SO.feed)} sub={sf(s.language, SO.tile)} onClick={() => go('social')} class="span2" />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
