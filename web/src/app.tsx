@@ -9,6 +9,9 @@ import { Listener, speechSupported } from './listen'
 import { store } from './store'
 import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
+import { ComposerHost, Social, type MyCard } from './social/screens'
+import { routeFromPath } from './social/api'
+import { O as SO, f as sf } from './social/copy'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
@@ -21,7 +24,7 @@ import { Insights } from './insights/report'
 import { f, W, type Row } from './insights/copy'
 import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
-type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow'
+type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
@@ -91,8 +94,11 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const [view, setView] = useState<View>(() => JSON.parse(match.view()))
   // Opened from a live score link (gopadelpop.vercel.app/live/CODE): straight to that match's score.
   const [followCode, setFollowCode] = useState<string | null>(() => codeFromPath())
+  // Opened from a profile or post link (/u/handle, /p/id): straight to it.
+  const [socialStart] = useState(() => routeFromPath())
   const [screen, setScreen] = useState<Screen>(() => {
     if (followCode) return 'follow'
+    if (socialStart) return 'social'
     // Straight back to the home screen after the app reloads to update itself.
     if (sessionStorage.getItem('pp.skipIntro')) { sessionStorage.removeItem('pp.skipIntro'); return 'home' }
     return 'intro'
@@ -295,6 +301,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'report': return 'history'
       case 'myvoice': return 'announcer'
       case 'follow': return 'home'
+      case 'social': return 'home'
       default: return hub
     }
   }
@@ -302,7 +309,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 
   // The phone's back button / swipe goes to the previous PadelPop screen instead of leaving the app.
   useEffect(() => {
-    if (screen !== 'home' && screen !== 'intro' && screen !== 'follow' && window.history.state?.screen !== screen) window.history.pushState({ screen }, '')
+    if (screen !== 'home' && screen !== 'intro' && screen !== 'follow' && screen !== 'social' && window.history.state?.screen !== screen) window.history.pushState({ screen }, '')
   }, [screen])
   const backRef = useRef(goBack); backRef.current = goBack
   useEffect(() => {
@@ -346,13 +353,21 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'help': body = <Help s={settings} back={goBack} />; break
     case 'card': body = <PlayerCard s={settings} back={goBack} />; break
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
+    case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
     <div class={`app ${themeClass(theme)}`}>
       {body}
+      <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
       {toast && <div class="toast">{toast}</div>}
     </div>
   )
+}
+
+/** The Player card, to start an online profile from. */
+function myCard(): MyCard {
+  const p = profileOf()
+  return { name: p.name, level: p.level, look: { skin: p.skin, hair: p.hair, kit: p.kit, style: p.style } }
 }
 
 // ---------- Home (HomePop.dc.html) ----------
@@ -378,6 +393,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
             <small>{p.live ? tr(s, 'BACK TO THE SCOREBOARD', 'AL MARCADOR') : tr(s, 'TEAM A VS TEAM B', 'EQUIPO A VS EQUIPO B')}</small>
           </button>
           <div class="tiles2">
+            <Tile height={v.portrait ? 64 : 48} title={sf(s.language, SO.feed)} sub={sf(s.language, SO.tile)} onClick={() => go('social')} class="span2" />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
           </div>

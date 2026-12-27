@@ -28,9 +28,10 @@ export function localWatch(id: string): WatchSum | null {
 
 // ---------- The link ----------
 
-type Packed = { v: 1; s: number; e?: number; q?: 1; c: any; n: any; l: any; w: string; d: number[]; r?: Record<number, string>; x?: number[]; lv?: string; wt?: WatchSum; u?: number }
+export type Packed = { v: 1; s: number; e?: number; q?: 1; c: any; n: any; l: any; w: string; d: number[]; r?: Record<number, string>; x?: number[]; lv?: string; wt?: WatchSum; u?: number }
 
-function pack(rec: any, level: string, watch: WatchSum | null): Packed {
+/** The match as the compact object that travels in links and feed posts. */
+export function pack(rec: any, level: string, watch: WatchSum | null): Packed {
   const ra: any[] = rec.rallies ?? []
   let last = rec.startedAt
   const d = ra.map(r => { const g = Math.max(0, Math.round((r.atMillis - last) / 1000)); last = r.atMillis; return g })
@@ -47,7 +48,7 @@ function pack(rec: any, level: string, watch: WatchSum | null): Packed {
   return out
 }
 
-function unpack(p: Packed): { record: any; level: string; watch: WatchSum | null } {
+export function unpack(p: Packed): { record: any; level: string; watch: WatchSum | null } {
   let t = p.s
   const rallies = [...p.w].map((c, i) => {
     t += (p.d[i] ?? 0) * 1000

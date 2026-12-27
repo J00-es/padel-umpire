@@ -27,6 +27,19 @@ Sharing needs no server: **Share image** draws a 1080 × 1350 card on the phone;
 inside the link after `#r=` (compressed, never sent to the web host), and anyone opening it gets the same interactive
 report. What people said during the match is never put in a link or a card.
 
+## PadelPop online (accounts and feed)
+
+Home → **FEED**. Players make an account with a passkey (Face ID, fingerprint or screen lock: no password, no email),
+follow each other, and post matches from the insights report ("POST TO FEED"). Posts get kudos and comments, and each
+one is shown to everyone, followers or only you. The club, a ~1 km area and heart rate go with a post only when ticked.
+Profiles and posts have links: `/u/handle` and `/p/id`.
+
+- Server: `api/social.ts` (one Vercel Function), stored in the same free Upstash Redis as live score sharing.
+- Client: `src/social/`. Other features post with `openComposer(draft)` (`api.ts`) and draw their card with
+  `registerCard(kind, Component)` (`cards.tsx`).
+- A recovery key is shown once at sign-up for a lost phone. Account → Download my data / Delete account.
+- Inside the Android app, accounts open the web version (WebView passkeys need extra Android work).
+
 ## Google sign-in setup (once, free)
 
 1. In Google Cloud Console, create a project, then an OAuth client of type "Web application".
