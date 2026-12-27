@@ -27,6 +27,26 @@ Sharing needs no server: **Share image** draws a 1080 × 1350 card on the phone;
 inside the link after `#r=` (compressed, never sent to the web host), and anyone opening it gets the same interactive
 report. What people said during the match is never put in a link or a card.
 
+## Video shorts
+
+Film a match and turn it into a 9:16 short with a TV-style score bug (`src/shorts/`), all on the phone:
+
+- **Court cam** (Paused menu): films with the back camera while the match is scored by voice, clicker or watch. The
+  recording keeps going across screens (a small REC picture shows it) and is saved in two-second pieces to IndexedDB,
+  so a crash loses at most the last piece. Or pick a video filmed with the phone's camera app.
+- **Cuts from the score**: each point's scoring time marks the end of its rally, so every rally is found without
+  looking at the pictures (`plan.ts`). Court cam videos line up from the clock; an imported file is guessed from its
+  save time and can be lined up by pausing on the end of one rally ("Point N ended here"). Each clip can be trimmed.
+- **Best moments** picks the points that mattered (match, set and break points, games, long rallies), about 45 s.
+- **Looks** (`templates.ts`): Prime, Pop, Clean and Arcade, all original. Score bug with sets, games, points and
+  server; banners for break, set, match and golden points; who won the point; title and final cards; slow-motion
+  replay of the last rally; an original synthesised beat (`beat.ts`) and/or the court sound.
+- **Follow the play** (`follow.ts`) pans a 4:5 window towards what moves in the frame, leaning on small yellow-green
+  moving spots that look like the ball. It is a smart pan from motion, not a trained ball tracker; for real ball
+  tracking use `analyzer/`.
+- **Export** (`render.ts`): the canvas and the sound are recorded with MediaRecorder in real time, MP4 where the
+  browser can (Chrome 126+ and Safari), else WebM; shared through the phone's share sheet or saved. Nothing is uploaded.
+
 ## Google sign-in setup (once, free)
 
 1. In Google Cloud Console, create a project, then an OAuth client of type "Web application".

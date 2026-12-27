@@ -1,0 +1,33 @@
+.shorts { padding-bottom: 40px; }
+.shorts .slant span { font-size: 17px; }
+.shorts .slant { height: 56px; }
+.shorts b.it { font-size: 15px; }
+.shorts .row .grow, .shorts .grow { flex: 1; min-width: 0; }
+.sh-hide { display: none !important; }
+.sh-warn { color: #FFD24A !important; }
+.sh-src .pchip { text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.sh-src .x { width: 36px; height: 36px; border-radius: 18px; background: #241C45; color: #fff; flex: none; }
+.sh-player, .sh-result { width: 100%; max-height: 52vh; border-radius: 10px; background: #000; }
+.sh-result { max-height: 70vh; aspect-ratio: 9 / 16; object-fit: contain; }
+.sh-shift { color: #E6FF1A; font-size: 15px; margin-left: 6px; }
+.sh-select, .sh-input { flex: 1; min-width: 0; height: 40px; border-radius: 10px; background: #241C45; color: #fff; border: 1px solid #3A2F66; padding: 0 10px; font: 600 14px Rubik, system-ui, sans-serif; }
+.sh-list { display: flex; flex-direction: column; gap: 6px; max-height: 46vh; overflow-y: auto; }
+.sh-clip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 10px; background: #1E1938; opacity: .65; }
+.sh-clip.on { opacity: 1; background: #241C45; }
+.sh-clip .plain { display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 2px; color: #fff; background: none; padding: 0; min-width: 0; }
+.sh-clip .plain span { color: #B9B2DA; font: 600 12px Rubik, system-ui, sans-serif; }
+.sh-tick { width: 30px; height: 30px; border-radius: 8px; border: 2px solid #7BE33D; color: #0E2A05; background: transparent; font-weight: 900; flex: none; }
+.sh-clip.on .sh-tick { background: #7BE33D; }
+.sh-trim { width: 100%; }
+.sh-trim .pchip { font-size: 12px; height: 32px; }
+.sh-stage { display: flex; justify-content: center; }
+.sh-canvas { width: min(100%, 300px); aspect-ratio: 9 / 16; border-radius: 12px; background: #0B0A16; box-shadow: 0 8px 30px #0008; }
+.sh-bar { height: 12px; border-radius: 6px; background: #241C45; overflow: hidden; }
+.sh-bar i { display: block; height: 100%; background: #7BE33D; transition: width .3s; }
+.sh-hidden { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: 0.01; pointer-events: none; }
+.sh-aim { position: relative; border-radius: 14px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; }
+.sh-live { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sh-rec { position: absolute; top: 10px; left: 10px; background: #FF3550; color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 14px; }
+.sh-pill { position: fixed; z-index: 60; top: calc(env(safe-area-inset-top, 0px) + 8px); right: 8px; display: flex; flex-direction: column; align-items: stretch; width: 92px; padding: 3px; border-radius: 10px; background: #FF3550; color: #fff; font-size: 12px; box-shadow: 0 4px 14px #0008; }
+.sh-pill-v { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 7px; background: #000; }
+.sh-pill span { padding: 2px 0 1px; text-align: center; }
