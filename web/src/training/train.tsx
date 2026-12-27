@@ -608,9 +608,13 @@ function ShareSession(p: { lg: Lg; st: State; id: string; header: ComponentChild
   if (!x) return <div class="cards tr">{p.header}</div>
   const title = sessionTitle(lg, x)
   const text = x.rpe ? t(W.shareLine, title, x.minutes, x.rpe) : t(W.shareLineNoRpe, title, x.minutes)
+  // Place and heart rate are offered in the composer, unticked; they leave the post's data unless ticked there.
+  const { place: _place, ...data } = { ...toPost(x), fig }
   const post = socialApi && (() => socialApi!().then(m => m.openComposer?.({
-    kind: 'training', title, text, data: { ...toPost(x), fig },
+    kind: 'training', title, text, data,
     vitals: { mins: x.minutes, ...(x.hr ? { hrAvg: x.hr } : {}) }, ...(x.place ? { place: { name: x.place } } : {}),
+    stripVitals: (d: any) => { const { hr: _hr, ...rest } = d; return rest },
+    preview: () => <TrainingPost data={data} lg={lg} />,
   })).catch(() => {}))
   return (
     <div class="cards tr">
