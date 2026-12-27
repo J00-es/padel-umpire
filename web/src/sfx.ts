@@ -162,7 +162,12 @@ function stopVs() {
   window.setTimeout(() => b.disconnect(), 250)
 }
 
-export const sfx = { click, tick, nope, logo, loadLogo, stopLogo, vs, stopVs }
+/** Training timer: a short pip for the last seconds, a longer, higher one for go and for switching sides. */
+function beep(high = false) {
+  play((c, out, t) => tone(c, env(c, out, t, high ? 0.32 : 0.22, 0.005, high ? 0.35 : 0.12), 'sine', high ? 1320 : 880, t, high ? 0.4 : 0.15))
+}
+
+export const sfx = { beep, click, tick, nope, logo, loadLogo, stopLogo, vs, stopVs }
 
 /** Every button press makes a click, except on the scoreboard's scoring areas, which have their own sounds. */
 export function buttonClicks() {

@@ -27,6 +27,21 @@ Sharing needs no server: **Share image** draws a 1080 × 1350 card on the phone;
 inside the link after `#r=` (compressed, never sent to the web host), and anyone opening it gets the same interactive
 report. What people said during the match is never put in a link or a card.
 
+## Training
+
+Home → **Train** (`src/training/`): five programs built for padel and tennis (Court Ready, Fast Feet, Smash Power,
+Injury Shield, Baseline Engine), each with three sessions. You pick the sport, sessions a week (2 to 5), level,
+intensity and length (4, 6 or 8 weeks); each week adds a little and every fourth week is lighter. A session is
+warm-up, a circuit for 2 or 3 rounds, then stretches, guided step by step with a timer, beeps and an original moving
+figure for every exercise (`poses.ts`). There is also a 10 minute match warm-up, an after-match stretch, a library of
+all 33 exercises, and a log for matches, classes and other activity. After a session you log effort (1 to 10), and
+optionally where and your average heart rate; the hub shows this week, your week streak and minutes per week.
+**Share image** draws a 1080 × 1350 card on the phone, **Share text** shares a line with the link. Training is saved in
+this browser (`pp.training`) and in the Google Drive backup. When the accounts feature (`src/social/`) is in the app,
+a **Post to feed** button appears and training posts get their own card in the feed.
+
+General fitness guidance, not medical advice: a safety note is shown before the first program.
+
 ## Google sign-in setup (once, free)
 
 1. In Google Cloud Console, create a project, then an OAuth client of type "Web application".
