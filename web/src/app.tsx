@@ -17,6 +17,8 @@ import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
 import { inApp, nativeClicker, onWatch, publishWatch } from './native'
 import { avatarPng } from './watchav'
+import { Insights } from './insights/report'
+import { f, W, type Row } from './insights/copy'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
@@ -313,7 +315,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'theme': body = <ThemePicker s={settings} theme={theme} setTheme={setTheme} back={goBack} />; break
     case 'rules': body = <Rules {...common} v={view} act={act} back={goBack} say={say} />; break
     case 'history': body = <History s={settings} open={id => { setReportId(id); go('report') }} back={goBack} />; break
-    case 'report': body = reportId && <Report s={settings} id={reportId} back={goBack} />; break
+    case 'report': body = reportId && <Report s={settings} id={reportId} back={goBack} say={say} />; break
     case 'help': body = <Help s={settings} back={goBack} />; break
     case 'card': body = <PlayerCard s={settings} back={goBack} />; break
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
@@ -1659,20 +1661,39 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
   )
 }
 
-function Report(p: { s: S; id: string; back: () => void }) {
+function Report(p: { s: S; id: string; back: () => void; say: (m: string) => void }) {
   const r = store.history()[p.id]
   const text = r ? history.report(JSON.stringify(r), code(p.s.language)) : ''
+  const pr = profileOf()
   return (
     <div class="pop">
       <Bg still />
       <div class="pop-scroll">
-        <div class="cards">
-          <Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} />
-          <pre class="report-pop">{text}</pre>
-          <WatchStats s={p.s} id={p.id} />
-          {'share' in navigator && <button class="slant it" onClick={() => navigator.share({ title: 'PadelPop match', text })}><span>{tr(p.s, 'SHARE', 'COMPARTIR')}</span><small>{tr(p.s, 'SEND THE REPORT', 'ENVIAR')}</small></button>}
+        {r ? <Insights lg={p.s.language ?? 'EN'} record={r} level={pr.level} me={pr.name} say={p.say} textReport={text}
+          header={<Header title={f(p.s.language, W.title as Row)} back={p.back} />} /> : <div class="cards"><Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} /></div>}
+      </div>
+    </div>
+  )
+}
+
+/** A report someone shared as a link (#r=...): the match is inside the link, nothing is fetched. */
+export function SharedReport(p: { lg: Lg; data: { record: any; level: string; watch: any } | 'bad'; close: () => void }) {
+  const [toast, setToast] = useState('')
+  const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
+  const lg = p.lg
+  return (
+    <div class="app theme-court">
+      <div class="pop">
+        <Bg still />
+        <div class="pop-scroll">
+          {p.data === 'bad' ? <div class="cards"><Logo width={180} /><p class="hint">{f(lg, W.badLink as Row)}</p>
+            <VoltButton title={T(lg, 'OPEN PADELPOP', 'ABRIR PADELPOP')} onClick={p.close} /></div> :
+            <Insights lg={lg} record={p.data.record} level={p.data.level} watch={p.data.watch} shared say={say}
+              header={<div class="pop-head"><Logo width={150} /><span class="grow" /><span class="ptag it">{f(lg, W.sharedBy as Row)}</span></div>} />}
+          {p.data !== 'bad' && <div class="cards" style={{ marginTop: 12 }}><VoltButton title={f(lg, W.getApp as Row)} sub={f(lg, W.getAppSub as Row)} onClick={p.close} /></div>}
         </div>
       </div>
+      {toast && <div class="toast">{toast}</div>}
     </div>
   )
 }

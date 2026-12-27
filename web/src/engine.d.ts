@@ -25,6 +25,7 @@ declare module '@engine' {
     getInstance(): {
       summary(recordJson: string, langCode: string): string
       report(recordJson: string, langCode: string): string
+      timeline(recordJson: string, langCode: string): string
       commandGuide(langCode: string): string
       sample(settingsJson: string): string
       recordList(langCode: string, short: boolean): string

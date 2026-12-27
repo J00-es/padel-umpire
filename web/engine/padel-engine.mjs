@@ -7068,6 +7068,184 @@ class Hype {
     return m;
   }
 }
+class TimelinePoint {
+  constructor(winner, atMillis, reason, edited, set, gamesUs, gamesThem, label, server, serverSide, tiebreak, matchTiebreak, breakPoint, goldenPoint, deuce, pressure, setPoint, matchPoint, gamePointUs, gamePointThem, box, gameWinner, setWinner, matchWinner) {
+    this.g29_1 = winner;
+    this.h29_1 = atMillis;
+    this.i29_1 = reason;
+    this.j29_1 = edited;
+    this.k29_1 = set;
+    this.l29_1 = gamesUs;
+    this.m29_1 = gamesThem;
+    this.n29_1 = label;
+    this.o29_1 = server;
+    this.p29_1 = serverSide;
+    this.q29_1 = tiebreak;
+    this.r29_1 = matchTiebreak;
+    this.s29_1 = breakPoint;
+    this.t29_1 = goldenPoint;
+    this.u29_1 = deuce;
+    this.v29_1 = pressure;
+    this.w29_1 = setPoint;
+    this.x29_1 = matchPoint;
+    this.y29_1 = gamePointUs;
+    this.z29_1 = gamePointThem;
+    this.a2a_1 = box;
+    this.b2a_1 = gameWinner;
+    this.c2a_1 = setWinner;
+    this.d2a_1 = matchWinner;
+  }
+  toString() {
+    return 'TimelinePoint(winner=' + this.g29_1.toString() + ', atMillis=' + this.h29_1.toString() + ', reason=' + this.i29_1 + ', edited=' + this.j29_1 + ', set=' + this.k29_1 + ', gamesUs=' + this.l29_1 + ', gamesThem=' + this.m29_1 + ', label=' + this.n29_1 + ', server=' + this.o29_1.toString() + ', serverSide=' + this.p29_1.toString() + ', tiebreak=' + this.q29_1 + ', matchTiebreak=' + this.r29_1 + ', breakPoint=' + this.s29_1 + ', goldenPoint=' + this.t29_1 + ', deuce=' + this.u29_1 + ', pressure=' + this.v29_1 + ', setPoint=' + this.w29_1 + ', matchPoint=' + this.x29_1 + ', gamePointUs=' + this.y29_1 + ', gamePointThem=' + this.z29_1 + ', box=' + this.a2a_1.toString() + ', gameWinner=' + toString_0(this.b2a_1) + ', setWinner=' + toString_0(this.c2a_1) + ', matchWinner=' + toString_0(this.d2a_1) + ')';
+  }
+  hashCode() {
+    var result = this.g29_1.hashCode();
+    result = imul(result, 31) + this.h29_1.hashCode() | 0;
+    result = imul(result, 31) + (this.i29_1 == null ? 0 : getStringHashCode(this.i29_1)) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.j29_1) | 0;
+    result = imul(result, 31) + this.k29_1 | 0;
+    result = imul(result, 31) + this.l29_1 | 0;
+    result = imul(result, 31) + this.m29_1 | 0;
+    result = imul(result, 31) + getStringHashCode(this.n29_1) | 0;
+    result = imul(result, 31) + this.o29_1.hashCode() | 0;
+    result = imul(result, 31) + this.p29_1.hashCode() | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.q29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.r29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.s29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.t29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.u29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.v29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.w29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.x29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.y29_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.z29_1) | 0;
+    result = imul(result, 31) + this.a2a_1.hashCode() | 0;
+    result = imul(result, 31) + (this.b2a_1 == null ? 0 : this.b2a_1.hashCode()) | 0;
+    result = imul(result, 31) + (this.c2a_1 == null ? 0 : this.c2a_1.hashCode()) | 0;
+    result = imul(result, 31) + (this.d2a_1 == null ? 0 : this.d2a_1.hashCode()) | 0;
+    return result;
+  }
+  equals(other) {
+    if (this === other)
+      return true;
+    if (!(other instanceof TimelinePoint))
+      return false;
+    var tmp0_other_with_cast = other instanceof TimelinePoint ? other : THROW_CCE();
+    if (!this.g29_1.equals(tmp0_other_with_cast.g29_1))
+      return false;
+    if (!this.h29_1.equals(tmp0_other_with_cast.h29_1))
+      return false;
+    if (!(this.i29_1 == tmp0_other_with_cast.i29_1))
+      return false;
+    if (!(this.j29_1 === tmp0_other_with_cast.j29_1))
+      return false;
+    if (!(this.k29_1 === tmp0_other_with_cast.k29_1))
+      return false;
+    if (!(this.l29_1 === tmp0_other_with_cast.l29_1))
+      return false;
+    if (!(this.m29_1 === tmp0_other_with_cast.m29_1))
+      return false;
+    if (!(this.n29_1 === tmp0_other_with_cast.n29_1))
+      return false;
+    if (!this.o29_1.equals(tmp0_other_with_cast.o29_1))
+      return false;
+    if (!this.p29_1.equals(tmp0_other_with_cast.p29_1))
+      return false;
+    if (!(this.q29_1 === tmp0_other_with_cast.q29_1))
+      return false;
+    if (!(this.r29_1 === tmp0_other_with_cast.r29_1))
+      return false;
+    if (!(this.s29_1 === tmp0_other_with_cast.s29_1))
+      return false;
+    if (!(this.t29_1 === tmp0_other_with_cast.t29_1))
+      return false;
+    if (!(this.u29_1 === tmp0_other_with_cast.u29_1))
+      return false;
+    if (!(this.v29_1 === tmp0_other_with_cast.v29_1))
+      return false;
+    if (!(this.w29_1 === tmp0_other_with_cast.w29_1))
+      return false;
+    if (!(this.x29_1 === tmp0_other_with_cast.x29_1))
+      return false;
+    if (!(this.y29_1 === tmp0_other_with_cast.y29_1))
+      return false;
+    if (!(this.z29_1 === tmp0_other_with_cast.z29_1))
+      return false;
+    if (!this.a2a_1.equals(tmp0_other_with_cast.a2a_1))
+      return false;
+    if (!equals(this.b2a_1, tmp0_other_with_cast.b2a_1))
+      return false;
+    if (!equals(this.c2a_1, tmp0_other_with_cast.c2a_1))
+      return false;
+    if (!equals(this.d2a_1, tmp0_other_with_cast.d2a_1))
+      return false;
+    return true;
+  }
+}
+class Timeline {
+  e2a(r) {
+    var ts = PadelScoring_instance.l1p(r.t1m_1, r.x1m_1);
+    var turnsUs = 0;
+    var turnsThem = 0;
+    var prev = null;
+    // Inline function 'kotlin.collections.mapIndexed' call
+    // Inline function 'kotlin.collections.mapIndexedTo' call
+    var destination = ArrayList.d1(collectionSizeOrDefault(ts, 10));
+    var index = 0;
+    var _iterator__ex2g4s = ts.x();
+    while (_iterator__ex2g4s.y()) {
+      var item = _iterator__ex2g4s.z();
+      var _unary__edvuaz = index;
+      index = _unary__edvuaz + 1 | 0;
+      var i = checkIndexOverflow(_unary__edvuaz);
+      var b = item.m1p_1;
+      var rally = r.x1m_1.e1(i);
+      var server = b.n1m_1;
+      if (!server.equals(prev)) {
+        if (server.equals(Team_US_getInstance())) {
+          turnsUs = turnsUs + 1 | 0;
+        } else {
+          turnsThem = turnsThem + 1 | 0;
+        }
+      }
+      prev = server;
+      var turn = (server.equals(Team_US_getInstance()) ? turnsUs : turnsThem) - 1 | 0;
+      var first = r.w1m_1.v21(server);
+      var side = (turn % 2 | 0) === 0 ? first : Companion_getInstance_4().k21(first);
+      var tmp;
+      if (b.l1m_1) {
+        var tmp0 = b.e1m_1;
+        // Inline function 'kotlin.comparisons.maxOf' call
+        var b_0 = b.f1m_1;
+        tmp = Math.max(tmp0, b_0) >= (b.m1m_1 ? 8 : 5);
+      } else {
+        tmp = b.e1m_1 >= 2 && b.f1m_1 >= 2 || b.c1q(Team_US_getInstance()) || b.c1q(Team_THEM_getInstance());
+      }
+      var pressure = tmp;
+      var tmp_0;
+      var tmp_1 = Team_US_getInstance();
+      if (of$_anonymous_$closes_otnl1b(b, tmp_1, Timeline$of$lambda)) {
+        tmp_0 = true;
+      } else {
+        var tmp_2 = Team_THEM_getInstance();
+        tmp_0 = of$_anonymous_$closes_otnl1b(b, tmp_2, Timeline$of$lambda_0);
+      }
+      var setPoint = tmp_0;
+      var tmp_3;
+      var tmp_4 = Team_US_getInstance();
+      if (of$_anonymous_$closes_otnl1b(b, tmp_4, Timeline$of$lambda_1)) {
+        tmp_3 = true;
+      } else {
+        var tmp_5 = Team_THEM_getInstance();
+        tmp_3 = of$_anonymous_$closes_otnl1b(b, tmp_5, Timeline$of$lambda_2);
+      }
+      var matchPoint = tmp_3;
+      var tmp$ret$1 = new TimelinePoint(item.o1p_1, rally.k1n_1, rally.m1n_1, rally.l1n_1.equals(RallySource_EDIT_getInstance()), b.v1p(), b.g1m_1, b.h1m_1, ScoreText_instance.y24(b), server, side, b.l1m_1, b.m1m_1, b.z1p(), b.b1q(), b.a1q(), pressure, setPoint, matchPoint, b.c1q(Team_US_getInstance()), b.c1q(Team_THEM_getInstance()), ((b.e1m_1 + b.f1m_1 | 0) % 2 | 0) === 0 ? Side_RIGHT_getInstance() : Side_LEFT_getInstance(), item.p1p_1, item.q1p_1, item.r1p_1);
+      destination.k(tmp$ret$1);
+    }
+    return destination;
+  }
+}
 class Platform {
   constructor() {
     Platform_instance = this;
@@ -7096,13 +7274,13 @@ class Companion_16 {
     this.CONFIRM_WINDOW_MS = new Long(30000, 0);
     this.SAY_AGAIN_EVERY_MS = new Long(6000, 0);
   }
-  c2b() {
+  b2c() {
     return this.ARM_WINDOW_MS;
   }
-  d2b() {
+  c2c() {
     return this.CONFIRM_WINDOW_MS;
   }
-  e2b() {
+  d2c() {
     return this.SAY_AGAIN_EVERY_MS;
   }
 }
@@ -7144,8 +7322,8 @@ class WebMatch {
       tmp_0 = tmp_3;
     }
     var tmp1_elvis_lhs = tmp_0;
-    tmp.g29_1 = tmp1_elvis_lhs == null ? new WebSettings() : tmp1_elvis_lhs;
-    this.h29_1 = numberToLong(nowMs);
+    tmp.f2a_1 = tmp1_elvis_lhs == null ? new WebSettings() : tmp1_elvis_lhs;
+    this.g2a_1 = numberToLong(nowMs);
     var tmp_5 = this;
     var tmp_6;
     if (activeJson == null) {
@@ -7181,29 +7359,29 @@ class WebMatch {
       tmp_6 = tmp_9;
     }
     var tmp1_elvis_lhs_0 = tmp_6;
-    tmp_5.i29_1 = new MatchSession(tmp1_elvis_lhs_0 == null ? freshRecord(this) : tmp1_elvis_lhs_0);
-    this.j29_1 = new CommandGate(this.g29_1.n2a_1);
-    this.k29_1 = buildParser(this);
-    this.l29_1 = new Long(0, 0);
-    this.m29_1 = new Long(0, 0);
-    this.n29_1 = new Long(0, 0);
-    this.o29_1 = null;
-    this.p29_1 = '';
-    this.q29_1 = '';
-    this.r29_1 = false;
-    this.s29_1 = (this.i29_1.t22_1.x1m_1.f1() && !this.i29_1.u22_1.j1y());
+    tmp_5.h2a_1 = new MatchSession(tmp1_elvis_lhs_0 == null ? freshRecord(this) : tmp1_elvis_lhs_0);
+    this.i2a_1 = new CommandGate(this.f2a_1.m2b_1);
+    this.j2a_1 = buildParser(this);
+    this.k2a_1 = new Long(0, 0);
+    this.l2a_1 = new Long(0, 0);
+    this.m2a_1 = new Long(0, 0);
+    this.n2a_1 = null;
+    this.o2a_1 = '';
+    this.p2a_1 = '';
+    this.q2a_1 = false;
+    this.r2a_1 = (this.h2a_1.t22_1.x1m_1.f1() && !this.h2a_1.u22_1.j1y());
     var tmp_11 = this;
     // Inline function 'kotlin.collections.mutableListOf' call
-    tmp_11.t29_1 = ArrayList.h();
+    tmp_11.s2a_1 = ArrayList.h();
     var tmp_12 = this;
     // Inline function 'kotlin.collections.mutableListOf' call
-    tmp_12.u29_1 = ArrayList.h();
-    this.v29_1 = false;
-    this.w29_1 = false;
-    this.x29_1 = 0;
+    tmp_12.t2a_1 = ArrayList.h();
+    this.u2a_1 = false;
+    this.v2a_1 = false;
+    this.w2a_1 = 0;
   }
   settingsJson() {
-    return get_json().b17(Companion_getInstance_17().g1r(), this.g29_1);
+    return get_json().b17(Companion_getInstance_17().g1r(), this.f2a_1);
   }
   applySettings(settingsJson, nowMs) {
     at(this, nowMs);
@@ -7241,47 +7419,47 @@ class WebMatch {
       tmp_3 = tmp0_elvis_lhs;
     }
     var n = tmp_3;
-    var old = this.g29_1;
-    this.g29_1 = n;
-    if (!old.z2a().equals(n.z2a())) {
-      this.i29_1.o23(n.z2a());
+    var old = this.f2a_1;
+    this.f2a_1 = n;
+    if (!old.y2b().equals(n.y2b())) {
+      this.h2a_1.o23(n.y2b());
     }
-    if (!old.r2a_1.equals(n.r2a_1)) {
-      this.i29_1.p23(n.r2a_1);
+    if (!old.q2b_1.equals(n.q2b_1)) {
+      this.h2a_1.p23(n.q2b_1);
     }
-    var c = this.i29_1.t22_1.t1m_1;
-    var tmp1_deuceRule = n.d2a_1;
-    var tmp2_setsToWin = n.e2a_1;
-    var tmp3_finalSetMatchTiebreak = n.f2a_1;
+    var c = this.h2a_1.t22_1.t1m_1;
+    var tmp1_deuceRule = n.c2b_1;
+    var tmp2_setsToWin = n.d2b_1;
+    var tmp3_finalSetMatchTiebreak = n.e2b_1;
     var want = c.i23(tmp2_setsToWin, tmp1_deuceRule, VOID, VOID, tmp3_finalSetMatchTiebreak);
     if (!want.equals(c)) {
-      this.i29_1.j23(want);
+      this.h2a_1.j23(want);
     }
-    if (!n.g2a_1.equals(c.o1q_1)) {
-      this.i29_1.k23(n.g2a_1);
+    if (!n.f2b_1.equals(c.o1q_1)) {
+      this.h2a_1.k23(n.f2b_1);
     }
     rebuild(this);
     persist(this);
   }
   tap(team, nowMs) {
     at(this, nowMs);
-    this.j29_1.h21(this.h29_1);
+    this.i2a_1.h21(this.g2a_1);
     point_0(this, valueOf(team), RallySource_TAP_getInstance(), null);
   }
   undo(nowMs) {
     at(this, nowMs);
-    this.j29_1.h21(this.h29_1);
+    this.i2a_1.h21(this.g2a_1);
     undoInternal(this);
   }
   undoQuiet(nowMs) {
     at(this, nowMs);
-    if (!(this.i29_1.c23() == null)) {
-      this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Score edit taken back (double tap)', this.h29_1);
+    if (!(this.h2a_1.c23() == null)) {
+      this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Score edit taken back (double tap)', this.g2a_1);
       persist(this);
-      this.p29_1 = '';
+      this.o2a_1 = '';
       return Unit_instance;
     }
-    var tmp0_elvis_lhs = this.i29_1.d23();
+    var tmp0_elvis_lhs = this.h2a_1.d23();
     var tmp;
     if (tmp0_elvis_lhs == null) {
       return Unit_instance;
@@ -7289,51 +7467,51 @@ class WebMatch {
       tmp = tmp0_elvis_lhs;
     }
     var e = tmp;
-    this.i29_1.g23(EntryKind_SYSTEM_getInstance(), e.d25_1.j1n_1.v2_1 + ' point taken back (a press or tap that joined the next one)', this.h29_1);
+    this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), e.d25_1.j1n_1.v2_1 + ' point taken back (a press or tap that joined the next one)', this.g2a_1);
     persist(this);
-    this.p29_1 = '';
+    this.o2a_1 = '';
   }
   readScore(nowMs) {
     at(this, nowMs);
-    answer(this, Calls_instance.i1y(this.i29_1.u22_1, _get_calls__j3yixw(this)));
+    answer(this, Calls_instance.i1y(this.h2a_1.u22_1, _get_calls__j3yixw(this)));
   }
   newMatch(nowMs) {
     at(this, nowMs);
     archive(this);
-    this.i29_1 = new MatchSession(freshRecord(this));
+    this.h2a_1 = new MatchSession(freshRecord(this));
     rebuild(this);
-    this.s29_1 = true;
-    this.m29_1 = new Long(0, 0);
-    this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'New match started', this.h29_1);
-    commit$default(this, new NewMatch(this.i29_1.u22_1), Calls_instance.l1y(this.i29_1.u22_1.d1m_1, _get_calls__j3yixw(this)));
+    this.r2a_1 = true;
+    this.l2a_1 = new Long(0, 0);
+    this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'New match started', this.g2a_1);
+    commit$default(this, new NewMatch(this.h2a_1.u22_1), Calls_instance.l1y(this.h2a_1.u22_1.d1m_1, _get_calls__j3yixw(this)));
   }
   quitMatch(nowMs) {
     at(this, nowMs);
-    this.j29_1.h21(this.h29_1);
-    this.i29_1.m23(this.h29_1);
-    this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Match quit at ' + ScoreText_instance.f23(this.i29_1.u22_1), this.h29_1);
+    this.i2a_1.h21(this.g2a_1);
+    this.h2a_1.m23(this.g2a_1);
+    this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Match quit at ' + ScoreText_instance.f23(this.h2a_1.u22_1), this.g2a_1);
     archive(this);
-    this.i29_1 = new MatchSession(freshRecord(this));
+    this.h2a_1 = new MatchSession(freshRecord(this));
     rebuild(this);
-    this.s29_1 = true;
-    this.p29_1 = '';
+    this.r2a_1 = true;
+    this.o2a_1 = '';
   }
   chooseFirstServer(team, nowMs) {
     at(this, nowMs);
-    this.s29_1 = false;
+    this.r2a_1 = false;
     var t = valueOf(team);
-    if (this.i29_1.k23(t)) {
-      this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'First server set to ' + t.v2_1, this.h29_1);
+    if (this.h2a_1.k23(t)) {
+      this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'First server set to ' + t.v2_1, this.g2a_1);
     }
     update(this, WebMatch$chooseFirstServer$lambda(t));
     persist(this);
   }
   dismissServe() {
-    this.s29_1 = false;
+    this.r2a_1 = false;
   }
   editStart() {
-    var c = this.i29_1.t22_1.t1m_1;
-    var s = this.i29_1.u22_1;
+    var c = this.h2a_1.t22_1.t1m_1;
+    var s = this.h2a_1.u22_1;
     // Inline function 'kotlinx.serialization.json.buildJsonObject' call
     var builder = new JsonObjectBuilder();
     put(builder, 'gamesPerSet', c.k1q_1);
@@ -7362,7 +7540,7 @@ class WebMatch {
     return builder.m18().toString();
   }
   editSet(us, them) {
-    return setJson(this, ScoreEdit_instance.x24(us, them, this.i29_1.t22_1.t1m_1)).toString();
+    return setJson(this, ScoreEdit_instance.x24(us, them, this.h2a_1.t22_1.t1m_1)).toString();
   }
   canReach(targetJson) {
     var tmp0_elvis_lhs = target(this, targetJson);
@@ -7373,7 +7551,7 @@ class WebMatch {
       tmp = tmp0_elvis_lhs;
     }
     var t = tmp;
-    return !(ScoreEdit_instance.b23(this.i29_1.t22_1.t1m_1, emptyList(), t, new Long(0, 0)) == null);
+    return !(ScoreEdit_instance.b23(this.h2a_1.t22_1.t1m_1, emptyList(), t, new Long(0, 0)) == null);
   }
   setScore(targetJson, nowMs) {
     at(this, nowMs);
@@ -7385,15 +7563,15 @@ class WebMatch {
       tmp = tmp0_elvis_lhs;
     }
     var t = tmp;
-    this.j29_1.h21(this.h29_1);
-    if (!this.i29_1.z22(t, this.h29_1))
+    this.i2a_1.h21(this.g2a_1);
+    if (!this.h2a_1.z22(t, this.g2a_1))
       return false;
-    this.s29_1 = false;
-    this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Score edited to ' + ScoreText_instance.f23(this.i29_1.u22_1), this.h29_1);
-    if (!this.g29_1.g2a_1.equals(this.i29_1.t22_1.t1m_1.o1q_1)) {
+    this.r2a_1 = false;
+    this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Score edited to ' + ScoreText_instance.f23(this.h2a_1.u22_1), this.g2a_1);
+    if (!this.f2a_1.f2b_1.equals(this.h2a_1.t22_1.t1m_1.o1q_1)) {
       update(this, WebMatch$setScore$lambda(this));
     }
-    commit$default(this, new Reset(this.i29_1.u22_1), Calls_instance.i1y(this.i29_1.u22_1, _get_calls__j3yixw(this)));
+    commit$default(this, new Reset(this.h2a_1.u22_1), Calls_instance.i1y(this.h2a_1.u22_1, _get_calls__j3yixw(this)));
     return true;
   }
   setServer(team, nowMs) {
@@ -7421,21 +7599,21 @@ class WebMatch {
     // Inline function 'kotlin.text.isEmpty' call
     if (charSequenceLength(top) === 0)
       return 'EMPTY';
-    var armed = this.h29_1.s1(this.l29_1) < 0;
-    var heard_0 = this.k29_1.w20(alts, armed);
+    var armed = this.g2a_1.s1(this.k2a_1) < 0;
+    var heard_0 = this.j2a_1.w20(alts, armed);
     if (equals(heard_0, Chatter_instance)) {
-      if (this.g29_1.m2a_1) {
-        this.i29_1.g23(EntryKind_SPEECH_getInstance(), top, this.h29_1);
+      if (this.f2a_1.l2b_1) {
+        this.h2a_1.g23(EntryKind_SPEECH_getInstance(), top, this.g2a_1);
         persist(this);
       }
       heard(this, top, false);
       return 'CONVERSATION';
     } else {
       if (equals(heard_0, WakeOnly_instance)) {
-        this.l29_1 = this.h29_1.c3(new Long(9000, 0));
-        this.i29_1.e23(EntryKind_COMMAND_getInstance(), top, this.h29_1, 'wake word');
+        this.k2a_1 = this.g2a_1.c3(new Long(9000, 0));
+        this.h2a_1.e23(EntryKind_COMMAND_getInstance(), top, this.g2a_1, 'wake word');
         persist(this);
-        var tmp3 = this.t29_1;
+        var tmp3 = this.s2a_1;
         // Inline function 'kotlin.collections.plusAssign' call
         var element = Calls_instance.y1y(_get_lang__d9okd9(this), _get_short__bfbz1n(this));
         tmp3.k(element);
@@ -7443,23 +7621,23 @@ class WebMatch {
         return 'WAKE';
       } else {
         if (heard_0 instanceof NotUnderstood) {
-          this.i29_1.e23(EntryKind_IGNORED_getInstance(), top, this.h29_1, 'not understood');
+          this.h2a_1.e23(EntryKind_IGNORED_getInstance(), top, this.g2a_1, 'not understood');
           persist(this);
           heard(this, top + ' (?)', false);
           sayAgain(this);
           return 'NOT_UNDERSTOOD';
         } else {
           if (heard_0 instanceof Cmd) {
-            this.l29_1 = new Long(0, 0);
+            this.k2a_1 = new Long(0, 0);
             var cmd = heard_0.g20_1;
-            var verdict = this.j29_1.g21(cmd, this.h29_1, numberToLong(sessionId));
+            var verdict = this.i2a_1.g21(cmd, this.g2a_1, numberToLong(sessionId));
             if (verdict instanceof Reject) {
-              this.i29_1.e23(EntryKind_IGNORED_getInstance(), top, this.h29_1, verdict.b21_1);
+              this.h2a_1.e23(EntryKind_IGNORED_getInstance(), top, this.g2a_1, verdict.b21_1);
               persist(this);
               heard(this, top + ' (ignored: ' + verdict.b21_1 + ')', false);
               return 'DUPLICATE';
             }
-            this.i29_1.g23(EntryKind_COMMAND_getInstance(), top, this.h29_1);
+            this.h2a_1.g23(EntryKind_COMMAND_getInstance(), top, this.g2a_1);
             heard(this, top, true);
             return run(this, cmd);
           } else {
@@ -7475,7 +7653,7 @@ class WebMatch {
     // Inline function 'kotlinx.serialization.json.buildJsonArray' call
     var builder_0 = new JsonArrayBuilder();
     // Inline function 'kotlin.collections.forEach' call
-    var _iterator__ex2g4s = this.t29_1.x();
+    var _iterator__ex2g4s = this.s2a_1.x();
     while (_iterator__ex2g4s.y()) {
       var element = _iterator__ex2g4s.z();
       // Inline function 'kotlinx.serialization.json.buildJsonArray' call
@@ -7496,9 +7674,9 @@ class WebMatch {
     }
     var tmp$ret$9 = builder_0.m18();
     builder.r19('speak', tmp$ret$9);
-    builder.r19('active', get_json().d17(Companion_getInstance_8().g1r(), this.i29_1.t22_1));
+    builder.r19('active', get_json().d17(Companion_getInstance_8().g1r(), this.h2a_1.t22_1));
     // Inline function 'kotlin.collections.associateBy' call
-    var this_0 = this.u29_1;
+    var this_0 = this.t2a_1;
     var capacity = coerceAtLeast(mapCapacity(collectionSizeOrDefault(this_0, 10)), 16);
     // Inline function 'kotlin.collections.associateByTo' call
     var destination = LinkedHashMap.ib(capacity);
@@ -7519,22 +7697,22 @@ class WebMatch {
       destination_0.k(tmp$ret$13);
     }
     builder.r19('archive', new JsonArray(destination_0));
-    builder.r19('settings', this.v29_1 ? get_json().d17(Companion_getInstance_17().g1r(), this.g29_1) : JsonNull_getInstance());
-    put_0(builder, 'stopListening', this.w29_1);
-    put(builder, 'volume', this.x29_1);
+    builder.r19('settings', this.u2a_1 ? get_json().d17(Companion_getInstance_17().g1r(), this.f2a_1) : JsonNull_getInstance());
+    put_0(builder, 'stopListening', this.v2a_1);
+    put(builder, 'volume', this.w2a_1);
     var out = builder.m18();
-    this.t29_1.c6();
-    this.u29_1.c6();
-    this.v29_1 = false;
-    this.w29_1 = false;
-    this.x29_1 = 0;
+    this.s2a_1.c6();
+    this.t2a_1.c6();
+    this.u2a_1 = false;
+    this.v2a_1 = false;
+    this.w2a_1 = 0;
     return out.toString();
   }
   view() {
-    var s = this.i29_1.u22_1;
-    var r = this.i29_1.t22_1;
+    var s = this.h2a_1.u22_1;
+    var r = this.h2a_1.t22_1;
     var names = r.u1m_1;
-    var serve = this.i29_1.q23();
+    var serve = this.h2a_1.q23();
     // Inline function 'kotlinx.serialization.json.buildJsonObject' call
     var builder = new JsonObjectBuilder();
     put_1(builder, 'id', r.r1m_1);
@@ -7600,34 +7778,34 @@ class WebMatch {
     put_0(builder, 'breakPoint', s.z1p());
     put(builder, 'setNumber', s.v1p());
     put(builder, 'rallies', r.x1m_1.c1());
-    put_1(builder, 'nameUs', names.j1p(Team_US_getInstance(), this.g29_1.y29_1));
-    put_1(builder, 'nameThem', names.j1p(Team_THEM_getInstance(), this.g29_1.y29_1));
+    put_1(builder, 'nameUs', names.j1p(Team_US_getInstance(), this.f2a_1.x2a_1));
+    put_1(builder, 'nameThem', names.j1p(Team_THEM_getInstance(), this.f2a_1.x2a_1));
     put_0(builder, 'defaultNames', names.n1r());
     put(builder, 'bestOf', r.t1m_1.p1q());
     put_1(builder, 'deuceRule', r.t1m_1.j1q_1.v2_1);
     put(builder, 'startedAt', r.s1m_1.r3());
-    put_1(builder, 'compact', ScoreText_instance.g1q(s, this.g29_1.y29_1));
-    put_1(builder, 'lastCall', this.p29_1);
-    put_1(builder, 'lastHeard', this.q29_1);
-    put_0(builder, 'lastHeardWasCommand', this.r29_1);
-    put_0(builder, 'canUndoEdit', this.i29_1.y22());
-    put_0(builder, 'askServe', this.s29_1 && r.x1m_1.f1() && !s.j1y());
+    put_1(builder, 'compact', ScoreText_instance.g1q(s, this.f2a_1.x2a_1));
+    put_1(builder, 'lastCall', this.o2a_1);
+    put_1(builder, 'lastHeard', this.p2a_1);
+    put_0(builder, 'lastHeardWasCommand', this.q2a_1);
+    put_0(builder, 'canUndoEdit', this.h2a_1.y22());
+    put_0(builder, 'askServe', this.r2a_1 && r.x1m_1.f1() && !s.j1y());
     put_1(builder, 'firstServer', r.t1m_1.o1q_1.v2_1);
     return builder.m18().toString();
   }
 }
 class sam$kotlin_Comparator$0_4 {
   constructor(function_0) {
-    this.h2b_1 = function_0;
+    this.g2c_1 = function_0;
   }
   wg(a, b) {
-    return this.h2b_1(a, b);
+    return this.g2c_1(a, b);
   }
   compare(a, b) {
     return this.wg(a, b);
   }
   s3() {
-    return this.h2b_1;
+    return this.g2c_1;
   }
   equals(other) {
     var tmp;
@@ -7681,6 +7859,159 @@ class WebHistory_0 {
     var r = get_json().c17(Companion_getInstance_8().g1r(), recordJson);
     var lang = Companion_getInstance().f1r(langCode);
     return MatchAnalyzer_getInstance().h1q(r, MatchAnalyzer_getInstance().k1p(r, lang), lang);
+  }
+  timeline(recordJson, langCode) {
+    var r = get_json().c17(Companion_getInstance_8().g1r(), recordJson);
+    var lang = Companion_getInstance().f1r(langCode);
+    var end = PadelScoring_instance.w22(r.t1m_1, r.x1m_1);
+    // Inline function 'kotlinx.serialization.json.buildJsonObject' call
+    var builder = new JsonObjectBuilder();
+    put_1(builder, 'id', r.r1m_1);
+    put(builder, 'startedAt', r.s1m_1.r3());
+    var tmp0_safe_receiver = r.a1n_1;
+    if (tmp0_safe_receiver == null)
+      null;
+    else {
+      // Inline function 'kotlin.let' call
+      put(builder, 'endedAt', tmp0_safe_receiver.r3());
+    }
+    put_0(builder, 'quit', r.c1n_1);
+    put(builder, 'undos', r.z1m_1);
+    put_1(builder, 'nameUs', r.u1m_1.j1p(Team_US_getInstance(), lang));
+    put_1(builder, 'nameThem', r.u1m_1.j1p(Team_THEM_getInstance(), lang));
+    // Inline function 'kotlinx.serialization.json.buildJsonObject' call
+    var builder_0 = new JsonObjectBuilder();
+    put_1(builder_0, 'usLeft', r.w1m_1.n21_1);
+    put_1(builder_0, 'usRight', r.w1m_1.o21_1);
+    put_1(builder_0, 'themLeft', r.w1m_1.p21_1);
+    put_1(builder_0, 'themRight', r.w1m_1.q21_1);
+    var tmp$ret$3 = builder_0.m18();
+    builder.r19('lineup', tmp$ret$3);
+    var tmp1_elvis_lhs = r.t1m_1.p1q();
+    put(builder, 'bestOf', tmp1_elvis_lhs == null ? 0 : tmp1_elvis_lhs);
+    put_0(builder, 'golden', r.t1m_1.j1q_1.equals(DeuceRule_GOLDEN_POINT_getInstance()));
+    var tmp2_safe_receiver = end.p1m_1;
+    put_1(builder, 'winner', tmp2_safe_receiver == null ? null : tmp2_safe_receiver.v2_1);
+    put(builder, 'setsUs', end.i1m_1);
+    put(builder, 'setsThem', end.j1m_1);
+    put(builder, 'gamesUs', end.g1m_1);
+    put(builder, 'gamesThem', end.h1m_1);
+    put_1(builder, 'now', ScoreText_instance.y24(end));
+    // Inline function 'kotlinx.serialization.json.buildJsonArray' call
+    var builder_1 = new JsonArrayBuilder();
+    // Inline function 'kotlin.collections.forEach' call
+    var _iterator__ex2g4s = end.k1m_1.x();
+    while (_iterator__ex2g4s.y()) {
+      var element = _iterator__ex2g4s.z();
+      // Inline function 'kotlinx.serialization.json.buildJsonObject' call
+      var builder_2 = new JsonObjectBuilder();
+      put(builder_2, 'us', element.q1q_1);
+      put(builder_2, 'them', element.r1q_1);
+      put_1(builder_2, 'label', element.v1q());
+      var tmp0_safe_receiver_0 = element.s1q_1;
+      if (tmp0_safe_receiver_0 == null)
+        null;
+      else {
+        // Inline function 'kotlin.let' call
+        put(builder_2, 'tbUs', tmp0_safe_receiver_0);
+      }
+      var tmp1_safe_receiver = element.t1q_1;
+      if (tmp1_safe_receiver == null)
+        null;
+      else {
+        // Inline function 'kotlin.let' call
+        put(builder_2, 'tbThem', tmp1_safe_receiver);
+      }
+      put_0(builder_2, 'mtb', element.u1q_1);
+      var tmp$ret$9 = builder_2.m18();
+      builder_1.t19(tmp$ret$9);
+    }
+    var tmp$ret$13 = builder_1.m18();
+    builder.r19('sets', tmp$ret$13);
+    // Inline function 'kotlinx.serialization.json.buildJsonArray' call
+    var builder_3 = new JsonArrayBuilder();
+    // Inline function 'kotlin.collections.forEach' call
+    var _iterator__ex2g4s_0 = Timeline_instance.e2a(r).x();
+    while (_iterator__ex2g4s_0.y()) {
+      var element_0 = _iterator__ex2g4s_0.z();
+      // Inline function 'kotlinx.serialization.json.buildJsonObject' call
+      var builder_4 = new JsonObjectBuilder();
+      put_1(builder_4, 'w', element_0.g29_1.v2_1);
+      put(builder_4, 't', element_0.h29_1.r3());
+      var tmp0_safe_receiver_1 = element_0.i29_1;
+      if (tmp0_safe_receiver_1 == null)
+        null;
+      else {
+        // Inline function 'kotlin.let' call
+        put_1(builder_4, 'r', tmp0_safe_receiver_1);
+      }
+      if (element_0.j29_1) {
+        put_0(builder_4, 'e', true);
+      }
+      put(builder_4, 's', element_0.k29_1);
+      put(builder_4, 'gu', element_0.l29_1);
+      put(builder_4, 'gt', element_0.m29_1);
+      put_1(builder_4, 'l', element_0.n29_1);
+      put_1(builder_4, 'sv', element_0.o29_1.v2_1);
+      put_1(builder_4, 'ss', element_0.p29_1.v2_1);
+      if (element_0.q29_1) {
+        put_0(builder_4, 'tb', true);
+      }
+      if (element_0.r29_1) {
+        put_0(builder_4, 'mtb', true);
+      }
+      if (element_0.s29_1) {
+        put_0(builder_4, 'bp', true);
+      }
+      if (element_0.t29_1) {
+        put_0(builder_4, 'gp', true);
+      }
+      if (element_0.u29_1) {
+        put_0(builder_4, 'du', true);
+      }
+      if (element_0.v29_1) {
+        put_0(builder_4, 'pr', true);
+      }
+      if (element_0.w29_1) {
+        put_0(builder_4, 'sp', true);
+      }
+      if (element_0.x29_1) {
+        put_0(builder_4, 'mp', true);
+      }
+      if (element_0.y29_1) {
+        put_0(builder_4, 'gpu', true);
+      }
+      if (element_0.z29_1) {
+        put_0(builder_4, 'gpt', true);
+      }
+      put_1(builder_4, 'bx', element_0.a2a_1.v2_1);
+      var tmp1_safe_receiver_0 = element_0.b2a_1;
+      if (tmp1_safe_receiver_0 == null)
+        null;
+      else {
+        // Inline function 'kotlin.let' call
+        put_1(builder_4, 'gw', tmp1_safe_receiver_0.v2_1);
+      }
+      var tmp2_safe_receiver_0 = element_0.c2a_1;
+      if (tmp2_safe_receiver_0 == null)
+        null;
+      else {
+        // Inline function 'kotlin.let' call
+        put_1(builder_4, 'sw', tmp2_safe_receiver_0.v2_1);
+      }
+      var tmp3_safe_receiver = element_0.d2a_1;
+      if (tmp3_safe_receiver == null)
+        null;
+      else {
+        // Inline function 'kotlin.let' call
+        put_1(builder_4, 'mw', tmp3_safe_receiver.v2_1);
+      }
+      var tmp$ret$23 = builder_4.m18();
+      builder_3.t19(tmp$ret$23);
+    }
+    var tmp$ret$27 = builder_3.m18();
+    builder.r19('points', tmp$ret$27);
+    return builder.m18().toString();
   }
   commandGuide(langCode) {
     // Inline function 'kotlin.collections.map' call
@@ -7765,9 +8096,9 @@ class WebHistory_0 {
     }
     var tmp0_elvis_lhs = tmp_1;
     var s = tmp0_elvis_lhs == null ? new WebSettings() : tmp0_elvis_lhs;
-    var st = PadelScoring_instance.w22(s.y2a(), listOf_0([new Rally(Team_US_getInstance(), new Long(0, 0)), new Rally(Team_US_getInstance(), new Long(0, 0)), new Rally(Team_THEM_getInstance(), new Long(0, 0))]));
+    var st = PadelScoring_instance.w22(s.x2b(), listOf_0([new Rally(Team_US_getInstance(), new Long(0, 0)), new Rally(Team_US_getInstance(), new Long(0, 0)), new Rally(Team_THEM_getInstance(), new Long(0, 0))]));
     // Inline function 'kotlin.collections.map' call
-    var this_1 = Calls_instance.i1y(st, s.w2a()).c1r_1;
+    var this_1 = Calls_instance.i1y(st, s.v2b()).c1r_1;
     // Inline function 'kotlin.collections.mapTo' call
     var destination = ArrayList.d1(collectionSizeOrDefault(this_1, 10));
     var _iterator__ex2g4s = this_1.x();
@@ -7806,7 +8137,7 @@ class Companion_17 {
     // Inline function 'kotlin.arrayOf' call
     // Inline function 'kotlin.js.unsafeCast' call
     // Inline function 'kotlin.js.asDynamic' call
-    tmp.g2b_1 = [tmp_1, tmp_3, tmp_5, null, null, tmp_7, null, null, tmp_9, lazy(tmp_10, WebSettings$Companion$$childSerializers$_anonymous__u4hadv_4), null, null, null, null, null, null, null, null, null, null, null, null, null];
+    tmp.f2c_1 = [tmp_1, tmp_3, tmp_5, null, null, tmp_7, null, null, tmp_9, lazy(tmp_10, WebSettings$Companion$$childSerializers$_anonymous__u4hadv_4), null, null, null, null, null, null, null, null, null, null, null, null, null];
   }
   g1r() {
     return $serializer_getInstance_6();
@@ -7839,88 +8170,88 @@ class $serializer_6 {
     tmp0_serialDesc.tx('shortCalls', true);
     tmp0_serialDesc.tx('shortServeCall', true);
     tmp0_serialDesc.tx('voiceEnabled', true);
-    this.i2b_1 = tmp0_serialDesc;
+    this.h2c_1 = tmp0_serialDesc;
   }
-  j2b(encoder, value) {
-    var tmp0_desc = this.i2b_1;
+  i2c(encoder, value) {
+    var tmp0_desc = this.h2c_1;
     var tmp1_output = encoder.nr(tmp0_desc);
-    var tmp2_cached = Companion_getInstance_17().g2b_1;
-    if (tmp1_output.lt(tmp0_desc, 0) ? true : !value.y29_1.equals(Lang_EN_getInstance())) {
-      tmp1_output.ft(tmp0_desc, 0, tmp2_cached[0].m2(), value.y29_1);
+    var tmp2_cached = Companion_getInstance_17().f2c_1;
+    if (tmp1_output.lt(tmp0_desc, 0) ? true : !value.x2a_1.equals(Lang_EN_getInstance())) {
+      tmp1_output.ft(tmp0_desc, 0, tmp2_cached[0].m2(), value.x2a_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 1) ? true : !(value.z29_1 == null)) {
-      tmp1_output.ht(tmp0_desc, 1, tmp2_cached[1].m2(), value.z29_1);
+    if (tmp1_output.lt(tmp0_desc, 1) ? true : !(value.y2a_1 == null)) {
+      tmp1_output.ht(tmp0_desc, 1, tmp2_cached[1].m2(), value.y2a_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 2) ? true : !(value.a2a_1 == null)) {
-      tmp1_output.ht(tmp0_desc, 2, tmp2_cached[2].m2(), value.a2a_1);
+    if (tmp1_output.lt(tmp0_desc, 2) ? true : !(value.z2a_1 == null)) {
+      tmp1_output.ht(tmp0_desc, 2, tmp2_cached[2].m2(), value.z2a_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 3) ? true : !(value.b2a_1 === 'Team A')) {
-      tmp1_output.dt(tmp0_desc, 3, value.b2a_1);
+    if (tmp1_output.lt(tmp0_desc, 3) ? true : !(value.a2b_1 === 'Team A')) {
+      tmp1_output.dt(tmp0_desc, 3, value.a2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 4) ? true : !(value.c2a_1 === 'Team B')) {
-      tmp1_output.dt(tmp0_desc, 4, value.c2a_1);
+    if (tmp1_output.lt(tmp0_desc, 4) ? true : !(value.b2b_1 === 'Team B')) {
+      tmp1_output.dt(tmp0_desc, 4, value.b2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 5) ? true : !value.d2a_1.equals(DeuceRule_ADVANTAGE_getInstance())) {
-      tmp1_output.ft(tmp0_desc, 5, tmp2_cached[5].m2(), value.d2a_1);
+    if (tmp1_output.lt(tmp0_desc, 5) ? true : !value.c2b_1.equals(DeuceRule_ADVANTAGE_getInstance())) {
+      tmp1_output.ft(tmp0_desc, 5, tmp2_cached[5].m2(), value.c2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 6) ? true : !(value.e2a_1 === 2)) {
-      tmp1_output.ys(tmp0_desc, 6, value.e2a_1);
+    if (tmp1_output.lt(tmp0_desc, 6) ? true : !(value.d2b_1 === 2)) {
+      tmp1_output.ys(tmp0_desc, 6, value.d2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 7) ? true : !(value.f2a_1 === false)) {
-      tmp1_output.vs(tmp0_desc, 7, value.f2a_1);
+    if (tmp1_output.lt(tmp0_desc, 7) ? true : !(value.e2b_1 === false)) {
+      tmp1_output.vs(tmp0_desc, 7, value.e2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 8) ? true : !value.g2a_1.equals(Team_US_getInstance())) {
-      tmp1_output.ft(tmp0_desc, 8, tmp2_cached[8].m2(), value.g2a_1);
+    if (tmp1_output.lt(tmp0_desc, 8) ? true : !value.f2b_1.equals(Team_US_getInstance())) {
+      tmp1_output.ft(tmp0_desc, 8, tmp2_cached[8].m2(), value.f2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 9) ? true : !value.h2a_1.equals(CallOrder_SERVER_FIRST_getInstance())) {
-      tmp1_output.ft(tmp0_desc, 9, tmp2_cached[9].m2(), value.h2a_1);
+    if (tmp1_output.lt(tmp0_desc, 9) ? true : !value.g2b_1.equals(CallOrder_SERVER_FIRST_getInstance())) {
+      tmp1_output.ft(tmp0_desc, 9, tmp2_cached[9].m2(), value.g2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 10) ? true : !(value.i2a_1 === true)) {
-      tmp1_output.vs(tmp0_desc, 10, value.i2a_1);
+    if (tmp1_output.lt(tmp0_desc, 10) ? true : !(value.h2b_1 === true)) {
+      tmp1_output.vs(tmp0_desc, 10, value.h2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 11) ? true : !(value.j2a_1 === true)) {
-      tmp1_output.vs(tmp0_desc, 11, value.j2a_1);
+    if (tmp1_output.lt(tmp0_desc, 11) ? true : !(value.i2b_1 === true)) {
+      tmp1_output.vs(tmp0_desc, 11, value.i2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 12) ? true : !(value.k2a_1 === true)) {
-      tmp1_output.vs(tmp0_desc, 12, value.k2a_1);
+    if (tmp1_output.lt(tmp0_desc, 12) ? true : !(value.j2b_1 === true)) {
+      tmp1_output.vs(tmp0_desc, 12, value.j2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 13) ? true : !(value.l2a_1 === 'george')) {
-      tmp1_output.dt(tmp0_desc, 13, value.l2a_1);
+    if (tmp1_output.lt(tmp0_desc, 13) ? true : !(value.k2b_1 === 'george')) {
+      tmp1_output.dt(tmp0_desc, 13, value.k2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 14) ? true : !(value.m2a_1 === false)) {
-      tmp1_output.vs(tmp0_desc, 14, value.m2a_1);
+    if (tmp1_output.lt(tmp0_desc, 14) ? true : !(value.l2b_1 === false)) {
+      tmp1_output.vs(tmp0_desc, 14, value.l2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 15) ? true : !value.n2a_1.equals(new Long(2500, 0))) {
-      tmp1_output.zs(tmp0_desc, 15, value.n2a_1);
+    if (tmp1_output.lt(tmp0_desc, 15) ? true : !value.m2b_1.equals(new Long(2500, 0))) {
+      tmp1_output.zs(tmp0_desc, 15, value.m2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 16) ? true : !(value.o2a_1 === false)) {
-      tmp1_output.vs(tmp0_desc, 16, value.o2a_1);
+    if (tmp1_output.lt(tmp0_desc, 16) ? true : !(value.n2b_1 === false)) {
+      tmp1_output.vs(tmp0_desc, 16, value.n2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 17) ? true : !(value.p2a_1 === '')) {
-      tmp1_output.dt(tmp0_desc, 17, value.p2a_1);
+    if (tmp1_output.lt(tmp0_desc, 17) ? true : !(value.o2b_1 === '')) {
+      tmp1_output.dt(tmp0_desc, 17, value.o2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 18) ? true : !(value.q2a_1 === 150)) {
-      tmp1_output.ys(tmp0_desc, 18, value.q2a_1);
+    if (tmp1_output.lt(tmp0_desc, 18) ? true : !(value.p2b_1 === 150)) {
+      tmp1_output.ys(tmp0_desc, 18, value.p2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 19) ? true : !value.r2a_1.equals(new Lineup())) {
-      tmp1_output.ft(tmp0_desc, 19, $serializer_getInstance_0(), value.r2a_1);
+    if (tmp1_output.lt(tmp0_desc, 19) ? true : !value.q2b_1.equals(new Lineup())) {
+      tmp1_output.ft(tmp0_desc, 19, $serializer_getInstance_0(), value.q2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 20) ? true : !(value.s2a_1 === true)) {
-      tmp1_output.vs(tmp0_desc, 20, value.s2a_1);
+    if (tmp1_output.lt(tmp0_desc, 20) ? true : !(value.r2b_1 === true)) {
+      tmp1_output.vs(tmp0_desc, 20, value.r2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 21) ? true : !(value.t2a_1 === false)) {
-      tmp1_output.vs(tmp0_desc, 21, value.t2a_1);
+    if (tmp1_output.lt(tmp0_desc, 21) ? true : !(value.s2b_1 === false)) {
+      tmp1_output.vs(tmp0_desc, 21, value.s2b_1);
     }
-    if (tmp1_output.lt(tmp0_desc, 22) ? true : !(value.u2a_1 === true)) {
-      tmp1_output.vs(tmp0_desc, 22, value.u2a_1);
+    if (tmp1_output.lt(tmp0_desc, 22) ? true : !(value.t2b_1 === true)) {
+      tmp1_output.vs(tmp0_desc, 22, value.t2b_1);
     }
     tmp1_output.or(tmp0_desc);
   }
   co(encoder, value) {
-    return this.j2b(encoder, value instanceof WebSettings ? value : THROW_CCE());
+    return this.i2c(encoder, value instanceof WebSettings ? value : THROW_CCE());
   }
   do(decoder) {
-    var tmp0_desc = this.i2b_1;
+    var tmp0_desc = this.h2c_1;
     var tmp1_flag = true;
     var tmp2_index = 0;
     var tmp3_bitMask0 = 0;
@@ -7948,7 +8279,7 @@ class $serializer_6 {
     var tmp25_local21 = false;
     var tmp26_local22 = false;
     var tmp27_input = decoder.nr(tmp0_desc);
-    var tmp28_cached = Companion_getInstance_17().g2b_1;
+    var tmp28_cached = Companion_getInstance_17().f2c_1;
     if (tmp27_input.ds()) {
       tmp4_local0 = tmp27_input.zr(tmp0_desc, 0, tmp28_cached[0].m2(), tmp4_local0);
       tmp3_bitMask0 = tmp3_bitMask0 | 1;
@@ -8100,13 +8431,13 @@ class $serializer_6 {
         }
       }
     tmp27_input.or(tmp0_desc);
-    return WebSettings.k2b(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, tmp17_local13, tmp18_local14, tmp19_local15, tmp20_local16, tmp21_local17, tmp22_local18, tmp23_local19, tmp24_local20, tmp25_local21, tmp26_local22, null);
+    return WebSettings.j2c(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, tmp17_local13, tmp18_local14, tmp19_local15, tmp20_local16, tmp21_local17, tmp22_local18, tmp23_local19, tmp24_local20, tmp25_local21, tmp26_local22, null);
   }
   bo() {
-    return this.i2b_1;
+    return this.h2c_1;
   }
   iy() {
-    var tmp0_cached = Companion_getInstance_17().g2b_1;
+    var tmp0_cached = Companion_getInstance_17().f2c_1;
     // Inline function 'kotlin.arrayOf' call
     // Inline function 'kotlin.js.unsafeCast' call
     // Inline function 'kotlin.js.asDynamic' call
@@ -8139,33 +8470,33 @@ class WebSettings {
     shortCalls = shortCalls === VOID ? true : shortCalls;
     shortServeCall = shortServeCall === VOID ? false : shortServeCall;
     voiceEnabled = voiceEnabled === VOID ? true : voiceEnabled;
-    this.y29_1 = language;
-    this.z29_1 = voiceLanguage;
-    this.a2a_1 = listenLanguage;
-    this.b2a_1 = usName;
-    this.c2a_1 = themName;
-    this.d2a_1 = deuceRule;
-    this.e2a_1 = setsToWin;
-    this.f2a_1 = finalSetMatchTiebreak;
-    this.g2a_1 = firstServer;
-    this.h2a_1 = scoreOrder;
-    this.i2a_1 = announceChangeEnds;
-    this.j2a_1 = announceServer;
-    this.k2a_1 = announceEveryPoint;
-    this.l2a_1 = voice;
-    this.m2a_1 = transcribeConversation;
-    this.n2a_1 = duplicateWindowMs;
-    this.o2a_1 = needWakeWord;
-    this.p2a_1 = extraWakeWords;
-    this.q2a_1 = umpireLoudness;
-    this.r2a_1 = lineup;
-    this.s2a_1 = shortCalls;
-    this.t2a_1 = shortServeCall;
-    this.u2a_1 = voiceEnabled;
+    this.x2a_1 = language;
+    this.y2a_1 = voiceLanguage;
+    this.z2a_1 = listenLanguage;
+    this.a2b_1 = usName;
+    this.b2b_1 = themName;
+    this.c2b_1 = deuceRule;
+    this.d2b_1 = setsToWin;
+    this.e2b_1 = finalSetMatchTiebreak;
+    this.f2b_1 = firstServer;
+    this.g2b_1 = scoreOrder;
+    this.h2b_1 = announceChangeEnds;
+    this.i2b_1 = announceServer;
+    this.j2b_1 = announceEveryPoint;
+    this.k2b_1 = voice;
+    this.l2b_1 = transcribeConversation;
+    this.m2b_1 = duplicateWindowMs;
+    this.n2b_1 = needWakeWord;
+    this.o2b_1 = extraWakeWords;
+    this.p2b_1 = umpireLoudness;
+    this.q2b_1 = lineup;
+    this.r2b_1 = shortCalls;
+    this.s2b_1 = shortServeCall;
+    this.t2b_1 = voiceEnabled;
   }
-  z2a() {
+  y2b() {
     // Inline function 'kotlin.text.ifBlank' call
-    var this_0 = this.b2a_1;
+    var this_0 = this.a2b_1;
     var tmp;
     if (isBlank(this_0)) {
       tmp = 'Team A';
@@ -8174,7 +8505,7 @@ class WebSettings {
     }
     var tmp_0 = tmp;
     // Inline function 'kotlin.text.ifBlank' call
-    var this_1 = this.c2a_1;
+    var this_1 = this.b2b_1;
     var tmp_1;
     if (isBlank(this_1)) {
       tmp_1 = 'Team B';
@@ -8184,23 +8515,23 @@ class WebSettings {
     var tmp$ret$3 = tmp_1;
     return new TeamNames(tmp_0, tmp$ret$3);
   }
-  v2a() {
-    var tmp0_elvis_lhs = this.z29_1;
-    return tmp0_elvis_lhs == null ? this.y29_1 : tmp0_elvis_lhs;
+  u2b() {
+    var tmp0_elvis_lhs = this.y2a_1;
+    return tmp0_elvis_lhs == null ? this.x2a_1 : tmp0_elvis_lhs;
   }
-  b2b() {
-    var tmp0_elvis_lhs = this.a2a_1;
-    return tmp0_elvis_lhs == null ? this.y29_1 : tmp0_elvis_lhs;
+  a2c() {
+    var tmp0_elvis_lhs = this.z2a_1;
+    return tmp0_elvis_lhs == null ? this.x2a_1 : tmp0_elvis_lhs;
   }
-  x2a() {
-    return this.s2a_1 || this.v2a().b1m_1;
+  w2b() {
+    return this.r2b_1 || this.u2b().b1m_1;
   }
-  w2a() {
-    return new CallSettings(new TeamNames(), this.h2a_1, this.i2a_1, this.x2a() ? this.t2a_1 : this.j2a_1, this.v2a(), this.x2a());
+  v2b() {
+    return new CallSettings(new TeamNames(), this.g2b_1, this.h2b_1, this.w2b() ? this.s2b_1 : this.i2b_1, this.u2b(), this.w2b());
   }
-  a2b() {
+  z2b() {
     // Inline function 'kotlin.collections.map' call
-    var this_0 = split(this.p2a_1, charArrayOf([_Char___init__impl__6a9atx(44)]));
+    var this_0 = split(this.o2b_1, charArrayOf([_Char___init__impl__6a9atx(44)]));
     // Inline function 'kotlin.collections.mapTo' call
     var destination = ArrayList.d1(collectionSizeOrDefault(this_0, 10));
     var _iterator__ex2g4s = this_0.x();
@@ -8223,65 +8554,65 @@ class WebSettings {
     }
     return destination_0;
   }
-  y2a() {
-    return new MatchConfig(this.e2a_1, this.d2a_1, VOID, VOID, this.f2a_1, VOID, this.g2a_1);
+  x2b() {
+    return new MatchConfig(this.d2b_1, this.c2b_1, VOID, VOID, this.e2b_1, VOID, this.f2b_1);
   }
-  l2b(language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled) {
+  k2c(language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled) {
     return new WebSettings(language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled);
   }
-  f2b(language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled, $super) {
-    language = language === VOID ? this.y29_1 : language;
-    voiceLanguage = voiceLanguage === VOID ? this.z29_1 : voiceLanguage;
-    listenLanguage = listenLanguage === VOID ? this.a2a_1 : listenLanguage;
-    usName = usName === VOID ? this.b2a_1 : usName;
-    themName = themName === VOID ? this.c2a_1 : themName;
-    deuceRule = deuceRule === VOID ? this.d2a_1 : deuceRule;
-    setsToWin = setsToWin === VOID ? this.e2a_1 : setsToWin;
-    finalSetMatchTiebreak = finalSetMatchTiebreak === VOID ? this.f2a_1 : finalSetMatchTiebreak;
-    firstServer = firstServer === VOID ? this.g2a_1 : firstServer;
-    scoreOrder = scoreOrder === VOID ? this.h2a_1 : scoreOrder;
-    announceChangeEnds = announceChangeEnds === VOID ? this.i2a_1 : announceChangeEnds;
-    announceServer = announceServer === VOID ? this.j2a_1 : announceServer;
-    announceEveryPoint = announceEveryPoint === VOID ? this.k2a_1 : announceEveryPoint;
-    voice = voice === VOID ? this.l2a_1 : voice;
-    transcribeConversation = transcribeConversation === VOID ? this.m2a_1 : transcribeConversation;
-    duplicateWindowMs = duplicateWindowMs === VOID ? this.n2a_1 : duplicateWindowMs;
-    needWakeWord = needWakeWord === VOID ? this.o2a_1 : needWakeWord;
-    extraWakeWords = extraWakeWords === VOID ? this.p2a_1 : extraWakeWords;
-    umpireLoudness = umpireLoudness === VOID ? this.q2a_1 : umpireLoudness;
-    lineup = lineup === VOID ? this.r2a_1 : lineup;
-    shortCalls = shortCalls === VOID ? this.s2a_1 : shortCalls;
-    shortServeCall = shortServeCall === VOID ? this.t2a_1 : shortServeCall;
-    voiceEnabled = voiceEnabled === VOID ? this.u2a_1 : voiceEnabled;
-    return $super === VOID ? this.l2b(language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled) : $super.l2b.call(this, language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled);
+  e2c(language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled, $super) {
+    language = language === VOID ? this.x2a_1 : language;
+    voiceLanguage = voiceLanguage === VOID ? this.y2a_1 : voiceLanguage;
+    listenLanguage = listenLanguage === VOID ? this.z2a_1 : listenLanguage;
+    usName = usName === VOID ? this.a2b_1 : usName;
+    themName = themName === VOID ? this.b2b_1 : themName;
+    deuceRule = deuceRule === VOID ? this.c2b_1 : deuceRule;
+    setsToWin = setsToWin === VOID ? this.d2b_1 : setsToWin;
+    finalSetMatchTiebreak = finalSetMatchTiebreak === VOID ? this.e2b_1 : finalSetMatchTiebreak;
+    firstServer = firstServer === VOID ? this.f2b_1 : firstServer;
+    scoreOrder = scoreOrder === VOID ? this.g2b_1 : scoreOrder;
+    announceChangeEnds = announceChangeEnds === VOID ? this.h2b_1 : announceChangeEnds;
+    announceServer = announceServer === VOID ? this.i2b_1 : announceServer;
+    announceEveryPoint = announceEveryPoint === VOID ? this.j2b_1 : announceEveryPoint;
+    voice = voice === VOID ? this.k2b_1 : voice;
+    transcribeConversation = transcribeConversation === VOID ? this.l2b_1 : transcribeConversation;
+    duplicateWindowMs = duplicateWindowMs === VOID ? this.m2b_1 : duplicateWindowMs;
+    needWakeWord = needWakeWord === VOID ? this.n2b_1 : needWakeWord;
+    extraWakeWords = extraWakeWords === VOID ? this.o2b_1 : extraWakeWords;
+    umpireLoudness = umpireLoudness === VOID ? this.p2b_1 : umpireLoudness;
+    lineup = lineup === VOID ? this.q2b_1 : lineup;
+    shortCalls = shortCalls === VOID ? this.r2b_1 : shortCalls;
+    shortServeCall = shortServeCall === VOID ? this.s2b_1 : shortServeCall;
+    voiceEnabled = voiceEnabled === VOID ? this.t2b_1 : voiceEnabled;
+    return $super === VOID ? this.k2c(language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled) : $super.k2c.call(this, language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled);
   }
   toString() {
-    return 'WebSettings(language=' + this.y29_1.toString() + ', voiceLanguage=' + toString_0(this.z29_1) + ', listenLanguage=' + toString_0(this.a2a_1) + ', usName=' + this.b2a_1 + ', themName=' + this.c2a_1 + ', deuceRule=' + this.d2a_1.toString() + ', setsToWin=' + this.e2a_1 + ', finalSetMatchTiebreak=' + this.f2a_1 + ', firstServer=' + this.g2a_1.toString() + ', scoreOrder=' + this.h2a_1.toString() + ', announceChangeEnds=' + this.i2a_1 + ', announceServer=' + this.j2a_1 + ', announceEveryPoint=' + this.k2a_1 + ', voice=' + this.l2a_1 + ', transcribeConversation=' + this.m2a_1 + ', duplicateWindowMs=' + this.n2a_1.toString() + ', needWakeWord=' + this.o2a_1 + ', extraWakeWords=' + this.p2a_1 + ', umpireLoudness=' + this.q2a_1 + ', lineup=' + this.r2a_1.toString() + ', shortCalls=' + this.s2a_1 + ', shortServeCall=' + this.t2a_1 + ', voiceEnabled=' + this.u2a_1 + ')';
+    return 'WebSettings(language=' + this.x2a_1.toString() + ', voiceLanguage=' + toString_0(this.y2a_1) + ', listenLanguage=' + toString_0(this.z2a_1) + ', usName=' + this.a2b_1 + ', themName=' + this.b2b_1 + ', deuceRule=' + this.c2b_1.toString() + ', setsToWin=' + this.d2b_1 + ', finalSetMatchTiebreak=' + this.e2b_1 + ', firstServer=' + this.f2b_1.toString() + ', scoreOrder=' + this.g2b_1.toString() + ', announceChangeEnds=' + this.h2b_1 + ', announceServer=' + this.i2b_1 + ', announceEveryPoint=' + this.j2b_1 + ', voice=' + this.k2b_1 + ', transcribeConversation=' + this.l2b_1 + ', duplicateWindowMs=' + this.m2b_1.toString() + ', needWakeWord=' + this.n2b_1 + ', extraWakeWords=' + this.o2b_1 + ', umpireLoudness=' + this.p2b_1 + ', lineup=' + this.q2b_1.toString() + ', shortCalls=' + this.r2b_1 + ', shortServeCall=' + this.s2b_1 + ', voiceEnabled=' + this.t2b_1 + ')';
   }
   hashCode() {
-    var result = this.y29_1.hashCode();
-    result = imul(result, 31) + (this.z29_1 == null ? 0 : this.z29_1.hashCode()) | 0;
-    result = imul(result, 31) + (this.a2a_1 == null ? 0 : this.a2a_1.hashCode()) | 0;
-    result = imul(result, 31) + getStringHashCode(this.b2a_1) | 0;
-    result = imul(result, 31) + getStringHashCode(this.c2a_1) | 0;
-    result = imul(result, 31) + this.d2a_1.hashCode() | 0;
-    result = imul(result, 31) + this.e2a_1 | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.f2a_1) | 0;
-    result = imul(result, 31) + this.g2a_1.hashCode() | 0;
-    result = imul(result, 31) + this.h2a_1.hashCode() | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.i2a_1) | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.j2a_1) | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.k2a_1) | 0;
-    result = imul(result, 31) + getStringHashCode(this.l2a_1) | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.m2a_1) | 0;
-    result = imul(result, 31) + this.n2a_1.hashCode() | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.o2a_1) | 0;
-    result = imul(result, 31) + getStringHashCode(this.p2a_1) | 0;
-    result = imul(result, 31) + this.q2a_1 | 0;
-    result = imul(result, 31) + this.r2a_1.hashCode() | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.s2a_1) | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.t2a_1) | 0;
-    result = imul(result, 31) + getBooleanHashCode(this.u2a_1) | 0;
+    var result = this.x2a_1.hashCode();
+    result = imul(result, 31) + (this.y2a_1 == null ? 0 : this.y2a_1.hashCode()) | 0;
+    result = imul(result, 31) + (this.z2a_1 == null ? 0 : this.z2a_1.hashCode()) | 0;
+    result = imul(result, 31) + getStringHashCode(this.a2b_1) | 0;
+    result = imul(result, 31) + getStringHashCode(this.b2b_1) | 0;
+    result = imul(result, 31) + this.c2b_1.hashCode() | 0;
+    result = imul(result, 31) + this.d2b_1 | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.e2b_1) | 0;
+    result = imul(result, 31) + this.f2b_1.hashCode() | 0;
+    result = imul(result, 31) + this.g2b_1.hashCode() | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.h2b_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.i2b_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.j2b_1) | 0;
+    result = imul(result, 31) + getStringHashCode(this.k2b_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.l2b_1) | 0;
+    result = imul(result, 31) + this.m2b_1.hashCode() | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.n2b_1) | 0;
+    result = imul(result, 31) + getStringHashCode(this.o2b_1) | 0;
+    result = imul(result, 31) + this.p2b_1 | 0;
+    result = imul(result, 31) + this.q2b_1.hashCode() | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.r2b_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.s2b_1) | 0;
+    result = imul(result, 31) + getBooleanHashCode(this.t2b_1) | 0;
     return result;
   }
   equals(other) {
@@ -8290,152 +8621,152 @@ class WebSettings {
     if (!(other instanceof WebSettings))
       return false;
     var tmp0_other_with_cast = other instanceof WebSettings ? other : THROW_CCE();
-    if (!this.y29_1.equals(tmp0_other_with_cast.y29_1))
+    if (!this.x2a_1.equals(tmp0_other_with_cast.x2a_1))
       return false;
-    if (!equals(this.z29_1, tmp0_other_with_cast.z29_1))
+    if (!equals(this.y2a_1, tmp0_other_with_cast.y2a_1))
       return false;
-    if (!equals(this.a2a_1, tmp0_other_with_cast.a2a_1))
+    if (!equals(this.z2a_1, tmp0_other_with_cast.z2a_1))
       return false;
-    if (!(this.b2a_1 === tmp0_other_with_cast.b2a_1))
+    if (!(this.a2b_1 === tmp0_other_with_cast.a2b_1))
       return false;
-    if (!(this.c2a_1 === tmp0_other_with_cast.c2a_1))
+    if (!(this.b2b_1 === tmp0_other_with_cast.b2b_1))
       return false;
-    if (!this.d2a_1.equals(tmp0_other_with_cast.d2a_1))
+    if (!this.c2b_1.equals(tmp0_other_with_cast.c2b_1))
       return false;
-    if (!(this.e2a_1 === tmp0_other_with_cast.e2a_1))
+    if (!(this.d2b_1 === tmp0_other_with_cast.d2b_1))
       return false;
-    if (!(this.f2a_1 === tmp0_other_with_cast.f2a_1))
+    if (!(this.e2b_1 === tmp0_other_with_cast.e2b_1))
       return false;
-    if (!this.g2a_1.equals(tmp0_other_with_cast.g2a_1))
+    if (!this.f2b_1.equals(tmp0_other_with_cast.f2b_1))
       return false;
-    if (!this.h2a_1.equals(tmp0_other_with_cast.h2a_1))
+    if (!this.g2b_1.equals(tmp0_other_with_cast.g2b_1))
       return false;
-    if (!(this.i2a_1 === tmp0_other_with_cast.i2a_1))
+    if (!(this.h2b_1 === tmp0_other_with_cast.h2b_1))
       return false;
-    if (!(this.j2a_1 === tmp0_other_with_cast.j2a_1))
+    if (!(this.i2b_1 === tmp0_other_with_cast.i2b_1))
       return false;
-    if (!(this.k2a_1 === tmp0_other_with_cast.k2a_1))
+    if (!(this.j2b_1 === tmp0_other_with_cast.j2b_1))
       return false;
-    if (!(this.l2a_1 === tmp0_other_with_cast.l2a_1))
+    if (!(this.k2b_1 === tmp0_other_with_cast.k2b_1))
       return false;
-    if (!(this.m2a_1 === tmp0_other_with_cast.m2a_1))
+    if (!(this.l2b_1 === tmp0_other_with_cast.l2b_1))
       return false;
-    if (!this.n2a_1.equals(tmp0_other_with_cast.n2a_1))
+    if (!this.m2b_1.equals(tmp0_other_with_cast.m2b_1))
       return false;
-    if (!(this.o2a_1 === tmp0_other_with_cast.o2a_1))
+    if (!(this.n2b_1 === tmp0_other_with_cast.n2b_1))
       return false;
-    if (!(this.p2a_1 === tmp0_other_with_cast.p2a_1))
+    if (!(this.o2b_1 === tmp0_other_with_cast.o2b_1))
       return false;
-    if (!(this.q2a_1 === tmp0_other_with_cast.q2a_1))
+    if (!(this.p2b_1 === tmp0_other_with_cast.p2b_1))
       return false;
-    if (!this.r2a_1.equals(tmp0_other_with_cast.r2a_1))
+    if (!this.q2b_1.equals(tmp0_other_with_cast.q2b_1))
       return false;
-    if (!(this.s2a_1 === tmp0_other_with_cast.s2a_1))
+    if (!(this.r2b_1 === tmp0_other_with_cast.r2b_1))
       return false;
-    if (!(this.t2a_1 === tmp0_other_with_cast.t2a_1))
+    if (!(this.s2b_1 === tmp0_other_with_cast.s2b_1))
       return false;
-    if (!(this.u2a_1 === tmp0_other_with_cast.u2a_1))
+    if (!(this.t2b_1 === tmp0_other_with_cast.t2b_1))
       return false;
     return true;
   }
-  static k2b(seen0, language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled, serializationConstructorMarker) {
+  static j2c(seen0, language, voiceLanguage, listenLanguage, usName, themName, deuceRule, setsToWin, finalSetMatchTiebreak, firstServer, scoreOrder, announceChangeEnds, announceServer, announceEveryPoint, voice, transcribeConversation, duplicateWindowMs, needWakeWord, extraWakeWords, umpireLoudness, lineup, shortCalls, shortServeCall, voiceEnabled, serializationConstructorMarker) {
     Companion_getInstance_17();
     if (!(0 === (0 & seen0))) {
-      throwMissingFieldException(seen0, 0, $serializer_getInstance_6().i2b_1);
+      throwMissingFieldException(seen0, 0, $serializer_getInstance_6().h2c_1);
     }
     var $this = createThis(this);
     if (0 === (seen0 & 1))
-      $this.y29_1 = Lang_EN_getInstance();
+      $this.x2a_1 = Lang_EN_getInstance();
     else
-      $this.y29_1 = language;
+      $this.x2a_1 = language;
     if (0 === (seen0 & 2))
-      $this.z29_1 = null;
+      $this.y2a_1 = null;
     else
-      $this.z29_1 = voiceLanguage;
+      $this.y2a_1 = voiceLanguage;
     if (0 === (seen0 & 4))
-      $this.a2a_1 = null;
+      $this.z2a_1 = null;
     else
-      $this.a2a_1 = listenLanguage;
+      $this.z2a_1 = listenLanguage;
     if (0 === (seen0 & 8))
-      $this.b2a_1 = 'Team A';
+      $this.a2b_1 = 'Team A';
     else
-      $this.b2a_1 = usName;
+      $this.a2b_1 = usName;
     if (0 === (seen0 & 16))
-      $this.c2a_1 = 'Team B';
+      $this.b2b_1 = 'Team B';
     else
-      $this.c2a_1 = themName;
+      $this.b2b_1 = themName;
     if (0 === (seen0 & 32))
-      $this.d2a_1 = DeuceRule_ADVANTAGE_getInstance();
+      $this.c2b_1 = DeuceRule_ADVANTAGE_getInstance();
     else
-      $this.d2a_1 = deuceRule;
+      $this.c2b_1 = deuceRule;
     if (0 === (seen0 & 64))
-      $this.e2a_1 = 2;
+      $this.d2b_1 = 2;
     else
-      $this.e2a_1 = setsToWin;
+      $this.d2b_1 = setsToWin;
     if (0 === (seen0 & 128))
-      $this.f2a_1 = false;
+      $this.e2b_1 = false;
     else
-      $this.f2a_1 = finalSetMatchTiebreak;
+      $this.e2b_1 = finalSetMatchTiebreak;
     if (0 === (seen0 & 256))
-      $this.g2a_1 = Team_US_getInstance();
+      $this.f2b_1 = Team_US_getInstance();
     else
-      $this.g2a_1 = firstServer;
+      $this.f2b_1 = firstServer;
     if (0 === (seen0 & 512))
-      $this.h2a_1 = CallOrder_SERVER_FIRST_getInstance();
+      $this.g2b_1 = CallOrder_SERVER_FIRST_getInstance();
     else
-      $this.h2a_1 = scoreOrder;
+      $this.g2b_1 = scoreOrder;
     if (0 === (seen0 & 1024))
-      $this.i2a_1 = true;
+      $this.h2b_1 = true;
     else
-      $this.i2a_1 = announceChangeEnds;
+      $this.h2b_1 = announceChangeEnds;
     if (0 === (seen0 & 2048))
-      $this.j2a_1 = true;
+      $this.i2b_1 = true;
     else
-      $this.j2a_1 = announceServer;
+      $this.i2b_1 = announceServer;
     if (0 === (seen0 & 4096))
-      $this.k2a_1 = true;
+      $this.j2b_1 = true;
     else
-      $this.k2a_1 = announceEveryPoint;
+      $this.j2b_1 = announceEveryPoint;
     if (0 === (seen0 & 8192))
-      $this.l2a_1 = 'george';
+      $this.k2b_1 = 'george';
     else
-      $this.l2a_1 = voice;
+      $this.k2b_1 = voice;
     if (0 === (seen0 & 16384))
-      $this.m2a_1 = false;
+      $this.l2b_1 = false;
     else
-      $this.m2a_1 = transcribeConversation;
+      $this.l2b_1 = transcribeConversation;
     if (0 === (seen0 & 32768))
-      $this.n2a_1 = new Long(2500, 0);
+      $this.m2b_1 = new Long(2500, 0);
     else
-      $this.n2a_1 = duplicateWindowMs;
+      $this.m2b_1 = duplicateWindowMs;
     if (0 === (seen0 & 65536))
-      $this.o2a_1 = false;
+      $this.n2b_1 = false;
     else
-      $this.o2a_1 = needWakeWord;
+      $this.n2b_1 = needWakeWord;
     if (0 === (seen0 & 131072))
-      $this.p2a_1 = '';
+      $this.o2b_1 = '';
     else
-      $this.p2a_1 = extraWakeWords;
+      $this.o2b_1 = extraWakeWords;
     if (0 === (seen0 & 262144))
-      $this.q2a_1 = 150;
+      $this.p2b_1 = 150;
     else
-      $this.q2a_1 = umpireLoudness;
+      $this.p2b_1 = umpireLoudness;
     if (0 === (seen0 & 524288))
-      $this.r2a_1 = new Lineup();
+      $this.q2b_1 = new Lineup();
     else
-      $this.r2a_1 = lineup;
+      $this.q2b_1 = lineup;
     if (0 === (seen0 & 1048576))
-      $this.s2a_1 = true;
+      $this.r2b_1 = true;
     else
-      $this.s2a_1 = shortCalls;
+      $this.r2b_1 = shortCalls;
     if (0 === (seen0 & 2097152))
-      $this.t2a_1 = false;
+      $this.s2b_1 = false;
     else
-      $this.t2a_1 = shortServeCall;
+      $this.s2b_1 = shortServeCall;
     if (0 === (seen0 & 4194304))
-      $this.u2a_1 = true;
+      $this.t2b_1 = true;
     else
-      $this.u2a_1 = voiceEnabled;
+      $this.t2b_1 = voiceEnabled;
     return $this;
   }
 }
@@ -11268,6 +11599,25 @@ function HypeKind_OPENING_getInstance() {
   HypeKind_initEntries();
   return HypeKind_OPENING_instance;
 }
+function of$_anonymous_$closes_otnl1b(b, team, what) {
+  return equals(what(PadelScoring_instance.e24(b, team, true)), team);
+}
+function Timeline$of$lambda(it) {
+  return it.q1p_1;
+}
+function Timeline$of$lambda_0(it) {
+  return it.q1p_1;
+}
+function Timeline$of$lambda_1(it) {
+  return it.r1p_1;
+}
+function Timeline$of$lambda_2(it) {
+  return it.r1p_1;
+}
+var Timeline_instance;
+function Timeline_getInstance() {
+  return Timeline_instance;
+}
 var Platform_instance;
 function Platform_getInstance() {
   if (Platform_instance === VOID)
@@ -11280,42 +11630,42 @@ function get_json() {
 }
 var json;
 function _get_lang__d9okd9($this) {
-  return $this.g29_1.v2a();
+  return $this.f2a_1.u2b();
 }
 function _get_calls__j3yixw($this) {
-  return $this.g29_1.w2a();
+  return $this.f2a_1.v2b();
 }
 function _get_short__bfbz1n($this) {
-  return $this.g29_1.x2a();
+  return $this.f2a_1.w2b();
 }
 function freshRecord($this) {
-  return new MatchRecord(VOID, $this.h29_1, $this.g29_1.y2a(), $this.g29_1.z2a(), VOID, $this.g29_1.r2a_1);
+  return new MatchRecord(VOID, $this.g2a_1, $this.f2a_1.x2b(), $this.f2a_1.y2b(), VOID, $this.f2a_1.q2b_1);
 }
 function buildParser($this) {
-  return new CommandParser($this.g29_1.z2a(), $this.g29_1.o2a_1, $this.g29_1.a2b());
+  return new CommandParser($this.f2a_1.y2b(), $this.f2a_1.n2b_1, $this.f2a_1.z2b());
 }
 function at($this, ms) {
-  $this.h29_1 = numberToLong(ms);
+  $this.g2a_1 = numberToLong(ms);
 }
 function update($this, f) {
-  $this.g29_1 = f($this.g29_1);
-  $this.v29_1 = true;
+  $this.f2a_1 = f($this.f2a_1);
+  $this.u2a_1 = true;
 }
 function rebuild($this) {
-  $this.k29_1 = buildParser($this);
-  $this.j29_1 = new CommandGate($this.g29_1.n2a_1);
+  $this.j2a_1 = buildParser($this);
+  $this.i2a_1 = new CommandGate($this.f2a_1.m2b_1);
 }
 function undoInternal($this) {
-  var tmp0_safe_receiver = $this.i29_1.c23();
+  var tmp0_safe_receiver = $this.h2a_1.c23();
   if (tmp0_safe_receiver == null)
     null;
   else {
     // Inline function 'kotlin.let' call
-    $this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Undo: score edit taken back', $this.h29_1);
+    $this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Undo: score edit taken back', $this.g2a_1);
     commit$default($this, tmp0_safe_receiver, Calls_instance.i1y(tmp0_safe_receiver.f25_1, _get_calls__j3yixw($this)));
     return Unit_instance;
   }
-  var tmp1_elvis_lhs = $this.i29_1.d23();
+  var tmp1_elvis_lhs = $this.h2a_1.d23();
   var tmp;
   if (tmp1_elvis_lhs == null) {
     // Inline function 'kotlin.run' call
@@ -11325,7 +11675,7 @@ function undoInternal($this) {
     tmp = tmp1_elvis_lhs;
   }
   var e = tmp;
-  $this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Undo: removed ' + e.d25_1.j1n_1.v2_1 + ' point', $this.h29_1);
+  $this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Undo: removed ' + e.d25_1.j1n_1.v2_1 + ' point', $this.g2a_1);
   commit$default($this, e, Calls_instance.k1y(e.c25_1, _get_calls__j3yixw($this)));
 }
 function setJson($this, r) {
@@ -11416,32 +11766,32 @@ function target($this, targetJson) {
   return tmp_14;
 }
 function setServerInternal($this, team) {
-  if ($this.i29_1.h23(team)) {
+  if ($this.h2a_1.h23(team)) {
     update($this, WebMatch$setServerInternal$lambda($this));
-    $this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Server set to ' + team.v2_1, $this.h29_1);
+    $this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Server set to ' + team.v2_1, $this.g2a_1);
   }
-  answer($this, Calls_instance.o1z($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+  answer($this, Calls_instance.o1z($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
 }
 function oneMoreSetInternal($this) {
-  $this.j29_1.h21($this.h29_1);
-  if ($this.i29_1.l23()) {
-    var c = $this.i29_1.t22_1.t1m_1;
-    $this.i29_1.g23(EntryKind_SYSTEM_getInstance(), c.s1y() ? 'Open play: keep playing sets' : 'One more set: best of ' + c.p1q(), $this.h29_1);
-    commit$default($this, new RulesChanged($this.i29_1.u22_1), Calls_instance.q1y($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+  $this.i2a_1.h21($this.g2a_1);
+  if ($this.h2a_1.l23()) {
+    var c = $this.h2a_1.t22_1.t1m_1;
+    $this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), c.s1y() ? 'Open play: keep playing sets' : 'One more set: best of ' + c.p1q(), $this.g2a_1);
+    commit$default($this, new RulesChanged($this.h2a_1.u22_1), Calls_instance.q1y($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
   } else {
-    answer($this, Calls_instance.q1y($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+    answer($this, Calls_instance.q1y($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
   }
 }
 function setDeuceRule($this, rule) {
-  var before = $this.i29_1.u22_1;
-  if (!$this.i29_1.t22_1.t1m_1.j1q_1.equals(rule)) {
-    $this.i29_1.j23($this.i29_1.t22_1.t1m_1.i23(VOID, rule));
+  var before = $this.h2a_1.u22_1;
+  if (!$this.h2a_1.t22_1.t1m_1.j1q_1.equals(rule)) {
+    $this.h2a_1.j23($this.h2a_1.t22_1.t1m_1.i23(VOID, rule));
     update($this, WebMatch$setDeuceRule$lambda(rule));
-    $this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Rules changed to ' + rule.toString(), $this.h29_1);
+    $this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Rules changed to ' + rule.toString(), $this.g2a_1);
   }
-  var a = new Announcement(plus(Calls_instance.n1y($this.i29_1.t22_1.t1m_1, _get_lang__d9okd9($this)).c1r_1, Calls_instance.i1y($this.i29_1.u22_1, _get_calls__j3yixw($this)).c1r_1));
-  if (!$this.i29_1.u22_1.equals(before)) {
-    commit$default($this, new RulesChanged($this.i29_1.u22_1), a);
+  var a = new Announcement(plus(Calls_instance.n1y($this.h2a_1.t22_1.t1m_1, _get_lang__d9okd9($this)).c1r_1, Calls_instance.i1y($this.h2a_1.u22_1, _get_calls__j3yixw($this)).c1r_1));
+  if (!$this.h2a_1.u22_1.equals(before)) {
+    commit$default($this, new RulesChanged($this.h2a_1.u22_1), a);
   } else {
     answer($this, a);
   }
@@ -11449,18 +11799,18 @@ function setDeuceRule($this, rule) {
 function setLanguages($this, voice, listen) {
   update($this, WebMatch$setLanguages$lambda(voice, listen));
   rebuild($this);
-  $this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'Languages: umpire ' + $this.g29_1.v2a().z1l_1 + ', listening ' + $this.g29_1.b2b().z1l_1, $this.h29_1);
-  answer($this, Calls_instance.i1y($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+  $this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'Languages: umpire ' + $this.f2a_1.u2b().z1l_1 + ', listening ' + $this.f2a_1.a2c().z1l_1, $this.g2a_1);
+  answer($this, Calls_instance.i1y($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
 }
 function heard($this, text, cmd) {
-  $this.q29_1 = text;
-  $this.r29_1 = cmd;
+  $this.p2a_1 = text;
+  $this.q2a_1 = cmd;
 }
 function sayAgain($this) {
-  if ($this.h29_1.d3($this.n29_1).s1(new Long(6000, 0)) > 0) {
-    $this.n29_1 = $this.h29_1;
-    $this.l29_1 = $this.h29_1.c3(new Long(9000, 0));
-    var tmp0 = $this.t29_1;
+  if ($this.g2a_1.d3($this.m2a_1).s1(new Long(6000, 0)) > 0) {
+    $this.m2a_1 = $this.g2a_1;
+    $this.k2a_1 = $this.g2a_1.c3(new Long(9000, 0));
+    var tmp0 = $this.s2a_1;
     // Inline function 'kotlin.collections.plusAssign' call
     var element = Calls_instance.c1z(_get_lang__d9okd9($this), _get_short__bfbz1n($this));
     tmp0.k(element);
@@ -11473,28 +11823,28 @@ function run($this, cmd) {
     tmp = 'POINT';
   } else {
     if (cmd instanceof ServePoint) {
-      var server = $this.i29_1.u22_1.n1m_1;
+      var server = $this.h2a_1.u22_1.n1m_1;
       point_0($this, cmd.x1z_1 ? server : server.y1p(), RallySource_VOICE_getInstance(), cmd.y1z_1);
       tmp = 'POINT';
     } else {
       if (cmd instanceof ScoreCall) {
-        var r = ScoreCallResolver_instance.z20($this.i29_1.u22_1, cmd.z1z_1, _get_calls__j3yixw($this).q1r_1);
+        var r = ScoreCallResolver_instance.z20($this.h2a_1.u22_1, cmd.z1z_1, _get_calls__j3yixw($this).q1r_1);
         var tmp_0;
         if (r instanceof Award) {
           point_0($this, r.x20_1, RallySource_VOICE_getInstance(), null);
           tmp_0 = 'POINT';
         } else {
           if (equals(r, AlreadyCurrent_instance)) {
-            answer($this, Calls_instance.i1y($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+            answer($this, Calls_instance.i1y($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
             tmp_0 = 'ANSWER';
           } else {
             if (equals(r, Ambiguous_instance)) {
               answer($this, Calls_instance.e1z(_get_lang__d9okd9($this), _get_short__bfbz1n($this)));
-              $this.l29_1 = $this.h29_1.c3(new Long(9000, 0));
+              $this.k2a_1 = $this.g2a_1.c3(new Long(9000, 0));
               tmp_0 = 'NOT_UNDERSTOOD';
             } else {
               if (equals(r, NoMatch_instance)) {
-                answer($this, $this.i29_1.u22_1.j1y() ? Calls_instance.x1y(_get_lang__d9okd9($this)) : Calls_instance.m1z($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+                answer($this, $this.h2a_1.u22_1.j1y() ? Calls_instance.x1y(_get_lang__d9okd9($this)) : Calls_instance.m1z($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
                 tmp_0 = 'NOT_UNDERSTOOD';
               } else {
                 noWhenBranchMatchedException();
@@ -11509,9 +11859,9 @@ function run($this, cmd) {
           tmp = 'ANSWER';
         } else {
           if (equals(cmd, Undo_instance)) {
-            if ($this.h29_1.s1($this.m29_1) < 0) {
-              $this.m29_1 = new Long(0, 0);
-              answer($this, Calls_instance.i1y($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+            if ($this.g2a_1.s1($this.l2a_1) < 0) {
+              $this.l2a_1 = new Long(0, 0);
+              answer($this, Calls_instance.i1y($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
             } else {
               undoInternal($this);
             }
@@ -11522,11 +11872,11 @@ function run($this, cmd) {
               tmp = 'ACTION';
             } else {
               if (cmd instanceof SetFirstServer) {
-                if ($this.i29_1.k23(cmd.c20_1)) {
-                  $this.i29_1.g23(EntryKind_SYSTEM_getInstance(), 'First server set to ' + cmd.c20_1.v2_1, $this.h29_1);
+                if ($this.h2a_1.k23(cmd.c20_1)) {
+                  $this.h2a_1.g23(EntryKind_SYSTEM_getInstance(), 'First server set to ' + cmd.c20_1.v2_1, $this.g2a_1);
                 }
                 update($this, WebMatch$run$lambda(cmd));
-                answer($this, $this.i29_1.u22_1.j1y() ? Calls_instance.i1y($this.i29_1.u22_1, _get_calls__j3yixw($this)) : Calls_instance.o1z($this.i29_1.u22_1, _get_calls__j3yixw($this)));
+                answer($this, $this.h2a_1.u22_1.j1y() ? Calls_instance.i1y($this.h2a_1.u22_1, _get_calls__j3yixw($this)) : Calls_instance.o1z($this.h2a_1.u22_1, _get_calls__j3yixw($this)));
                 tmp = 'ACTION';
               } else {
                 if (cmd instanceof SetLanguage) {
@@ -11550,7 +11900,7 @@ function run($this, cmd) {
   return tmp;
 }
 function ask($this, q) {
-  var s = $this.i29_1.u22_1;
+  var s = $this.h2a_1.u22_1;
   switch (q.w2_1) {
     case 0:
       answer($this, Calls_instance.i1y(s, _get_calls__j3yixw($this)));
@@ -11568,33 +11918,33 @@ function ask($this, q) {
       } else {
         var tmp_0 = Calls_instance;
         var tmp_1 = _get_calls__j3yixw($this);
-        var tmp1_safe_receiver = $this.i29_1.q23();
+        var tmp1_safe_receiver = $this.h2a_1.q23();
         tmp = tmp_0.n1z(s, tmp_1, tmp1_safe_receiver == null ? null : tmp1_safe_receiver.y21_1);
       }
 
       answer($this, tmp);
       break;
     case 4:
-      var tmp2_elvis_lhs = $this.i29_1.t22_1.a1n_1;
-      var end = tmp2_elvis_lhs == null ? $this.h29_1 : tmp2_elvis_lhs;
+      var tmp2_elvis_lhs = $this.h2a_1.t22_1.a1n_1;
+      var end = tmp2_elvis_lhs == null ? $this.g2a_1 : tmp2_elvis_lhs;
       var tmp_2 = Calls_instance;
       // Inline function 'kotlin.Long.div' call
 
-      var tmp$ret$0 = end.d3($this.i29_1.t22_1.s1m_1).f3(toLong(60000));
+      var tmp$ret$0 = end.d3($this.h2a_1.t22_1.s1m_1).f3(toLong(60000));
       answer($this, tmp_2.l1z(coerceAtLeast(tmp$ret$0.u1(), 0), _get_lang__d9okd9($this)));
       break;
     case 5:
-      answer($this, Calls_instance.v1y($this.i29_1.n23(Team_US_getInstance()), $this.i29_1.n23(Team_THEM_getInstance()), _get_calls__j3yixw($this)));
+      answer($this, Calls_instance.v1y($this.h2a_1.n23(Team_US_getInstance()), $this.h2a_1.n23(Team_THEM_getInstance()), _get_calls__j3yixw($this)));
       break;
     case 6:
-      var tmp3_safe_receiver = $this.o29_1;
+      var tmp3_safe_receiver = $this.n2a_1;
       var tmp_3;
       if (tmp3_safe_receiver == null) {
         tmp_3 = null;
       } else {
         // Inline function 'kotlin.let' call
         // Inline function 'kotlin.collections.plusAssign' call
-        $this.t29_1.k(tmp3_safe_receiver);
+        $this.s2a_1.k(tmp3_safe_receiver);
         tmp_3 = Unit_instance;
       }
 
@@ -11626,23 +11976,23 @@ function act($this, a) {
       break;
     case 3:
       answer($this, Calls_instance.i1z(_get_lang__d9okd9($this)));
-      $this.w29_1 = true;
+      $this.v2a_1 = true;
       break;
     case 4:
-      $this.m29_1 = $this.h29_1.c3(new Long(30000, 0));
-      $this.l29_1 = $this.h29_1.c3(new Long(9000, 0));
+      $this.l2a_1 = $this.g2a_1.c3(new Long(30000, 0));
+      $this.k2a_1 = $this.g2a_1.c3(new Long(9000, 0));
       answer($this, Calls_instance.o1y(_get_lang__d9okd9($this), _get_short__bfbz1n($this)));
       break;
     case 5:
-      if ($this.h29_1.s1($this.m29_1) < 0) {
-        $this.newMatch($this.h29_1.r3());
+      if ($this.g2a_1.s1($this.l2a_1) < 0) {
+        $this.newMatch($this.g2a_1.r3());
       } else {
         answer($this, Calls_instance.c1z(_get_lang__d9okd9($this), _get_short__bfbz1n($this)));
       }
 
       break;
     case 6:
-      setServerInternal($this, $this.i29_1.u22_1.n1m_1.y1p());
+      setServerInternal($this, $this.h2a_1.u22_1.n1m_1.y1p());
       break;
     case 7:
       setDeuceRule($this, DeuceRule_GOLDEN_POINT_getInstance());
@@ -11651,11 +12001,11 @@ function act($this, a) {
       setDeuceRule($this, DeuceRule_ADVANTAGE_getInstance());
       break;
     case 9:
-      $this.x29_1 = 1;
+      $this.w2a_1 = 1;
       answer($this, Calls_instance.u1y(true, _get_lang__d9okd9($this)));
       break;
     case 10:
-      $this.x29_1 = -1;
+      $this.w2a_1 = -1;
       answer($this, Calls_instance.u1y(false, _get_lang__d9okd9($this)));
       break;
     case 11:
@@ -11667,7 +12017,7 @@ function act($this, a) {
   }
 }
 function point_0($this, team, source, reason) {
-  var tmp0_elvis_lhs = $this.i29_1.x22(team, source, $this.h29_1, reason);
+  var tmp0_elvis_lhs = $this.h2a_1.x22(team, source, $this.g2a_1, reason);
   var tmp;
   if (tmp0_elvis_lhs == null) {
     // Inline function 'kotlin.run' call
@@ -11677,10 +12027,10 @@ function point_0($this, team, source, reason) {
     tmp = tmp0_elvis_lhs;
   }
   var e = tmp;
-  $this.s29_1 = false;
+  $this.r2a_1 = false;
   var call = Calls_instance.g1y(e.b25_1, _get_calls__j3yixw($this));
-  if ($this.g29_1.l2a_1 === 'arena') {
-    var tmp1_safe_receiver = Hype_instance.e29($this.i29_1.t22_1.t1m_1, $this.i29_1.t22_1.x1m_1);
+  if ($this.f2a_1.k2b_1 === 'arena') {
+    var tmp1_safe_receiver = Hype_instance.e29($this.h2a_1.t22_1.t1m_1, $this.h2a_1.t22_1.x1m_1);
     if (tmp1_safe_receiver == null)
       null;
     else {
@@ -11688,18 +12038,18 @@ function point_0($this, team, source, reason) {
       call = new Announcement(plus_0(call.c1r_1, Hype_instance.f29(tmp1_safe_receiver, e.b25_1.r1p_1, _get_calls__j3yixw($this))));
     }
   }
-  var quiet = !$this.g29_1.k2a_1 && e.b25_1.p1p_1 == null;
-  $this.o29_1 = call;
+  var quiet = !$this.f2a_1.j2b_1 && e.b25_1.p1p_1 == null;
+  $this.n2a_1 = call;
   commit($this, e, quiet ? null : call, call.d1r());
 }
 function commit($this, e, a, displayCall) {
   if (!(a == null)) {
-    $this.i29_1.g23(EntryKind_ANNOUNCER_getInstance(), a.d1r(), $this.h29_1);
-    $this.o29_1 = a;
+    $this.h2a_1.g23(EntryKind_ANNOUNCER_getInstance(), a.d1r(), $this.g2a_1);
+    $this.n2a_1 = a;
   }
   persist($this);
   var tmp;
-  if ($this.i29_1.u22_1.j1y()) {
+  if ($this.h2a_1.u22_1.j1y()) {
     tmp = true;
   } else {
     tmp = e instanceof NewMatch;
@@ -11709,10 +12059,10 @@ function commit($this, e, a, displayCall) {
   }
   if (!(a == null)) {
     // Inline function 'kotlin.collections.plusAssign' call
-    $this.t29_1.k(a);
+    $this.s2a_1.k(a);
   }
   var tmp_0 = $this;
-  tmp_0.p29_1 = displayCall == null ? '' : displayCall;
+  tmp_0.o2a_1 = displayCall == null ? '' : displayCall;
 }
 function commit$default($this, e, a, displayCall, $super) {
   var tmp;
@@ -11725,27 +12075,27 @@ function commit$default($this, e, a, displayCall, $super) {
   return commit($this, e, a, displayCall);
 }
 function answer($this, a) {
-  $this.i29_1.g23(EntryKind_ANNOUNCER_getInstance(), a.d1r(), $this.h29_1);
+  $this.h2a_1.g23(EntryKind_ANNOUNCER_getInstance(), a.d1r(), $this.g2a_1);
   persist($this);
-  $this.o29_1 = a;
+  $this.n2a_1 = a;
   say($this, a);
 }
 function say($this, a) {
   // Inline function 'kotlin.collections.plusAssign' call
-  $this.t29_1.k(a);
-  $this.p29_1 = a.d1r();
+  $this.s2a_1.k(a);
+  $this.o2a_1 = a.d1r();
 }
 function persist($this) {
   // Inline function 'kotlin.collections.isNotEmpty' call
-  if (!$this.i29_1.t22_1.x1m_1.f1()) {
-    var tmp1 = $this.u29_1;
+  if (!$this.h2a_1.t22_1.x1m_1.f1()) {
+    var tmp1 = $this.t2a_1;
     // Inline function 'kotlin.collections.plusAssign' call
-    var element = $this.i29_1.t22_1;
+    var element = $this.h2a_1.t22_1;
     tmp1.k(element);
   }
 }
 function archive($this) {
-  var r = $this.i29_1.t22_1;
+  var r = $this.h2a_1.t22_1;
   var tmp;
   if (r.x1m_1.f1()) {
     var tmp0 = r.y1m_1;
@@ -11779,7 +12129,7 @@ function archive($this) {
   if (tmp)
     return Unit_instance;
   // Inline function 'kotlin.collections.plusAssign' call
-  $this.u29_1.k(r);
+  $this.t2a_1.k(r);
 }
 var Companion_instance_17;
 function Companion_getInstance_16() {
@@ -11797,33 +12147,33 @@ function target$_anonymous_$intOrNull_vrfv7z(e) {
   return tmp1_safe_receiver == null ? null : toIntOrNull(tmp1_safe_receiver);
 }
 function WebMatch$chooseFirstServer$lambda($t) {
-  return (it) => it.f2b(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, $t);
+  return (it) => it.e2c(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, $t);
 }
 function WebMatch$setScore$lambda(this$0) {
-  return (it) => it.f2b(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, this$0.i29_1.t22_1.t1m_1.o1q_1);
+  return (it) => it.e2c(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, this$0.h2a_1.t22_1.t1m_1.o1q_1);
 }
 function WebMatch$setServerInternal$lambda(this$0) {
-  return (it) => it.f2b(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, this$0.i29_1.t22_1.t1m_1.o1q_1);
+  return (it) => it.e2c(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, this$0.h2a_1.t22_1.t1m_1.o1q_1);
 }
 function WebMatch$setDeuceRule$lambda($rule) {
-  return (it) => it.f2b(VOID, VOID, VOID, VOID, VOID, $rule);
+  return (it) => it.e2c(VOID, VOID, VOID, VOID, VOID, $rule);
 }
 function WebMatch$setLanguages$lambda($voice, $listen) {
   return (it) => {
     var tmp0_elvis_lhs = $voice;
-    var tmp = tmp0_elvis_lhs == null ? it.z29_1 : tmp0_elvis_lhs;
+    var tmp = tmp0_elvis_lhs == null ? it.y2a_1 : tmp0_elvis_lhs;
     var tmp1_elvis_lhs = $listen;
-    return it.f2b(VOID, tmp, tmp1_elvis_lhs == null ? it.a2a_1 : tmp1_elvis_lhs);
+    return it.e2c(VOID, tmp, tmp1_elvis_lhs == null ? it.z2a_1 : tmp1_elvis_lhs);
   };
 }
 function WebMatch$run$lambda($cmd) {
-  return (it) => it.f2b(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, $cmd.c20_1);
+  return (it) => it.e2c(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, $cmd.c20_1);
 }
 function WebMatch$act$lambda(it) {
-  return it.f2b(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, false);
+  return it.e2c(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, false);
 }
 function WebMatch$act$lambda_0(it) {
-  return it.f2b(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, true);
+  return it.e2c(VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, VOID, true);
 }
 function recordList$rank(prio, k) {
   var tmp$ret$1;
@@ -12017,6 +12367,8 @@ initMetadataForObject(Ko, 'Ko', VOID, VOID, [Words]);
 initMetadataForObject(ShortCalls, 'ShortCalls');
 initMetadataForClass(HypeKind, 'HypeKind');
 initMetadataForObject(Hype, 'Hype');
+initMetadataForClass(TimelinePoint, 'TimelinePoint');
+initMetadataForObject(Timeline, 'Timeline');
 initMetadataForObject(Platform, 'Platform');
 initMetadataForCompanion(Companion_16);
 initMetadataForClass(WebMatch, 'WebMatch');
@@ -12046,6 +12398,7 @@ ScoreEdit_instance = new ScoreEdit();
 ScoreText_instance = new ScoreText();
 ShortCalls_instance = new ShortCalls();
 Hype_instance = new Hype();
+Timeline_instance = new Timeline();
 WebHistory_instance = new WebHistory_0();
 //endregion
 //region block: exports

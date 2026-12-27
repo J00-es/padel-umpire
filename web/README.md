@@ -16,6 +16,17 @@ install on any phone. It works offline once opened, and updates itself when a ne
 - **Your data** stays in the browser. Optional Google sign-in backs up matches and settings to a hidden PadelPop folder in
   your own Google Drive (`drive.appdata` scope: the app sees only its own file).
 
+## Match insights
+
+Your matches → a match opens the insights report (`src/insights/`), built on the phone from the engine's
+point-by-point timeline (`WebHistory.timeline`): the story of the match, momentum you can scrub point by point, key
+moments, game by game, head-to-head stats, each player's serve and return, a coach with strengths, things to work on
+and drills for your level (Player card level, 0 to 7), and your progress over your last matches.
+
+Sharing needs no server: **Share image** draws a 1080 × 1350 card on the phone; **Share live report** puts the match
+inside the link after `#r=` (compressed, never sent to the web host), and anyone opening it gets the same interactive
+report. What people said during the match is never put in a link or a card.
+
 ## Google sign-in setup (once, free)
 
 1. In Google Cloud Console, create a project, then an OAuth client of type "Web application".

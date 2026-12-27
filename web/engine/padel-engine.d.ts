@@ -31,6 +31,7 @@ export declare const WebHistory: {
     getInstance(): {
         summary(recordJson: string, langCode: string): string;
         report(recordJson: string, langCode: string): string;
+        timeline(recordJson: string, langCode: string): string;
         commandGuide(langCode: string): string;
         recordList(langCode: string, short: boolean): string;
         sample(settingsJson: string): string;
