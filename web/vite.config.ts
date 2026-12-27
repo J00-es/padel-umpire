@@ -66,7 +66,7 @@ export default defineConfig({
         globIgnores: ['voice/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\.apk$/, /^\/api\//],
+        navigateFallbackDenylist: [/\.apk$/, /^\/api\//, /\.html$/],
         // Live score alerts: the push and notification-tap handlers.
         importScripts: ['push-sw.js'],
         runtimeCaching: [{
