@@ -46,6 +46,18 @@ Film a match and turn it into a 9:16 short with a TV-style score bug (`src/short
   tracking use `analyzer/`.
 - **Export** (`render.ts`): the canvas and the sound are recorded with MediaRecorder in real time, MP4 where the
   browser can (Chrome 126+ and Safari), else WebM; shared through the phone's share sheet or saved. Nothing is uploaded.
+## PadelPop online (accounts and feed)
+
+Home → **FEED**. Players make an account with a passkey (Face ID, fingerprint or screen lock: no password, no email),
+follow each other, and post matches from the insights report ("POST TO FEED"). Posts get kudos and comments, and each
+one is shown to everyone, followers or only you. The club, a ~1 km area and heart rate go with a post only when ticked.
+Profiles and posts have links: `/u/handle` and `/p/id`.
+
+- Server: `api/social.ts` (one Vercel Function), stored in the same free Upstash Redis as live score sharing.
+- Client: `src/social/`. Other features post with `openComposer(draft)` (`api.ts`) and draw their card with
+  `registerCard(kind, Component)` (`cards.tsx`).
+- A recovery key is shown once at sign-up for a lost phone. Account → Download my data / Delete account.
+- Inside the Android app, accounts open the web version (WebView passkeys need extra Android work).
 
 ## Google sign-in setup (once, free)
 
