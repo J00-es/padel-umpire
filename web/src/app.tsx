@@ -16,6 +16,7 @@ import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
 import { inApp, nativeClicker, onWatch, publishWatch } from './native'
+import { avatarPng } from './watchav'
 
 type Screen = 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
@@ -194,19 +195,59 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   // The PadelPop watch app: the score goes to the wrist, and the watch's taps score here like taps on the phone.
   const actRef = useRef(act); actRef.current = act
   const viewRef = useRef(view); viewRef.current = view
-  useEffect(() => { publishWatch(watchScore(settings, view)) }, [view, settings])
+  // Before the first point the watch shows who can serve with their avatars, drawn here as small pictures.
+  const [watchAv, setWatchAv] = useState<string[]>([])
+  const avKey = view.askServe ? JSON.stringify(settings.lineup ?? {}) : ''
+  useEffect(() => {
+    if (!avKey) { setWatchAv([]); return }
+    const L = settings.lineup ?? {}, me = profileOf()
+    const one = (n: string | undefined, kit: string, fb: string) => {
+      const name = (n ?? '').trim().toUpperCase()
+      if (!name) return Promise.resolve('')
+      return avatarPng(rosterLook(name, kit, fb, me.name && name === me.name.toUpperCase() ? profileLook(me, kit) : undefined))
+    }
+    let live = true
+    Promise.all([one(L.usLeft, C.blue, 'P0'), one(L.usRight, C.blue, 'P1'), one(L.themLeft, C.red, 'P2'), one(L.themRight, C.red, 'P3')])
+      .then(a => { if (live) setWatchAv(a) })
+    return () => { live = false }
+  }, [avKey])
+  const avRef = useRef(watchAv); avRef.current = watchAv
+  useEffect(() => { publishWatch(watchScore(settings, view, watchAv)) }, [view, settings, watchAv, theme])
+  const goRef = useRef<(to: Screen) => void>(() => {})
   useEffect(() => onWatch(cmd => {
-    const a = actRef.current, v = viewRef.current
-    switch (cmd) {
-      case 'point:us': if (!v.winner) a.tap('US'); break
-      case 'point:them': if (!v.winner) a.tap('THEM'); break
+    const a = actRef.current, v = viewRef.current, s = sRef.current
+    const team = (t: string): Team => t === 'them' ? 'THEM' : 'US'
+    const [verb, x, y, z] = cmd.split(':')
+    switch (verb) {
+      case 'point': if (!v.winner && !v.askServe) a.tap(team(x)); break
       case 'undo': a.undo(); break
-      case 'serve:us': case 'serve:them': {
-        const t: Team = cmd === 'serve:us' ? 'US' : 'THEM'
-        if (v.askServe) a.firstServer(t); else a.server(t)
+      case 'serve': if (v.askServe) a.firstServer(team(x)); else a.server(team(x)); break
+      case 'first': {
+        // Who serves first, by team and player: the player is the side they play.
+        const L = s.lineup ?? {}
+        a.settings({ lineup: { ...L, [x === 'them' ? 'firstServerThem' : 'firstServerUs']: y === 'LEFT' ? 'LEFT' : 'RIGHT' } })
+        actRef.current.firstServer(team(x))
         break
       }
-      case 'hello': publishWatch(watchScore(sRef.current, v), true); break
+      case 'skipserve': a.skipServe(); break
+      case 'edit': {
+        const kind = x as 'points' | 'games' | 'sets', delta = z === '-1' ? -1 : 1
+        if (kind === 'points' && delta > 0) { if (!v.winner) a.tap(team(y)); break }
+        const json = step(a.editStart(), kind, team(y), delta, a.editEngine)
+        if (json) a.setScore(json, true)
+        break
+      }
+      case 'new': a.newMatch(); goRef.current('score'); break
+      case 'more': if (v.winner) a.oneMoreSet(); break
+      case 'quit': a.quit(); goRef.current('home'); break
+      case 'read': a.read(); break
+      case 'voice':
+        if (x === 'off' && s.voice !== 'off') { localStorage.setItem('pp.watch.voice', s.voice ?? 'george'); a.settings({ voice: 'off' }) }
+        if (x === 'on' && s.voice === 'off') a.settings({ voice: localStorage.getItem('pp.watch.voice') || 'george' })
+        break
+      case 'vol': announcer.loudness = Math.min(400, Math.max(25, announcer.loudness + (x === '-' ? -25 : 25))); a.read(); break
+      case 'lang': if (LANGS.some(l => l.id === x)) a.settings({ voiceLanguage: x }); break
+      case 'hello': publishWatch(watchScore(s, v, avRef.current), true); break
     }
   }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }), [])
   // The phone voice is gone: anyone who had it gets George.
@@ -251,6 +292,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     announcer.unlock()
     if (listener.on) { listener.stop(); act.settings({ voiceEnabled: false }) } else { listener.start(); act.settings({ voiceEnabled: true }) }
   }
+  goRef.current = to => go(to)
   const startMatch = () => { act.newMatch(); go('score') }
 
   const common = { s: settings, go }
@@ -595,8 +637,19 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         <div class={`cs-arena ${v.portrait ? 'tall' : ''}`}>
           <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
           <div class="cs-floor" style={{ height: Math.round(fsz * 1.12) }}>
-            <span class="cs-team l it" style={{ '--c': C.blue } as any}>{tr(s, 'TEAM BLUE', 'EQUIPO AZUL')}</span>
-            <span class="cs-team r it" style={{ '--c': C.red } as any}>{tr(s, 'TEAM RED', 'EQUIPO ROJO')}</span>
+            {(['US', 'THEM'] as Team[]).map(t => {
+              const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
+              const label = own ? own.toUpperCase() : t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')
+              return <button key={t} class={`cs-team ${t === 'US' ? 'l' : 'r'} it`} style={{ '--c': t === 'US' ? C.blue : C.red, pointerEvents: 'auto', cursor: 'pointer', border: 0 } as any}
+                aria-label={tr(s, 'Rename team', 'Cambiar nombre del equipo') + ': ' + label}
+                onClick={() => {
+                  const n = window.prompt(tr(s, 'Team name (empty = Blue or Red)', 'Nombre del equipo (vacío = Azules o Rojos)'), own ?? '')
+                  if (n == null) return
+                  const all = local.get<Record<string, string>>('teams', {})
+                  all[t === 'US' ? 'us' : 'them'] = n.trim().slice(0, 14)
+                  local.set('teams', all); setVer(x => x + 1)
+                }}>{label} ✎</button>
+            })}
             {fighter(0)}{fighter(1)}{fighter(2)}{fighter(3)}
             <span class="cs-plaque it" style={v.portrait ? { top: 4 } : { bottom: overlap + 4 }}>{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
           </div>
@@ -746,9 +799,9 @@ type BoardProps = {
 }
 
 /** The score as the PadelPop watch app shows it (the watch's WatchScore): Blue is "us", Red is "them". */
-function watchScore(s: S, v: View) {
+function watchScore(s: S, v: View, avatars: string[] = []) {
   const L = s.lineup ?? {}
-  const word = (t: Team) => v.defaultNames ? (t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
+  const word = (t: Team) => v.defaultNames ? defaultName(s, t) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
   const title = (t: Team) => (t === 'US' ? [L.usLeft, L.usRight] : [L.themLeft, L.themRight]).map(n => (n ?? '').trim()).filter(Boolean).join(' · ').toUpperCase() || word(t)
   const team = (t: string | null | undefined) => t === 'US' ? 'us' : t === 'THEM' ? 'them' : null
   const server: Team = v.server === 'THEM' ? 'THEM' : 'US'
@@ -765,7 +818,22 @@ function watchScore(s: S, v: View) {
     sets: (v.completedSets ?? []).map((c: any) => c.label).join(' '),
     rallies: v.rallies,
     lang: String(s.language ?? 'EN').toLowerCase(),
+    askServe: !!v.askServe,
+    playersA: [L.usLeft ?? '', L.usRight ?? ''].map((n: string) => short(n)),
+    playersB: [L.themLeft ?? '', L.themRight ?? ''].map((n: string) => short(n)),
+    voiceOn: s.voice !== 'off',
+    voiceLang: voiceLang(s),
+    voiceName: s.voice === 'off' ? '' : announcerName(s),
+    teamA: teamName(s, 'US'), teamB: teamName(s, 'THEM'),
+    avatars: v.askServe ? avatars : [],
+    theme: localStorage.getItem('pp.theme') || 'court',
   }
+}
+
+/** A team's own name: BLUE and RED unless renamed (kept on this phone). */
+function teamName(s: S, t: Team) {
+  const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
+  return (own || (t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS'))).toUpperCase()
 }
 
 function badgeOf(s: S, v: View, court?: boolean) {
@@ -1168,8 +1236,11 @@ function namesOf(s: S, v: View, t: Team, court = false) {
 }
 
 /** Blue and Red, or Team A and Team B on the Court theme (the first app's names). */
-const defaultName = (s: S, t: Team, court = false) =>
-  court ? (t === 'US' ? tr(s, 'TEAM A', 'EQUIPO A') : tr(s, 'TEAM B', 'EQUIPO B')) : t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')
+const defaultName = (s: S, t: Team, court = false) => {
+  const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
+  if (own) return own.toUpperCase()
+  return court ? (t === 'US' ? tr(s, 'TEAM A', 'EQUIPO A') : tr(s, 'TEAM B', 'EQUIPO B')) : t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')
+}
 
 // ---------- Paused settings (SettingsPop.dc.html) ----------
 
