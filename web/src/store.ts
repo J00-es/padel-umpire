@@ -1,6 +1,8 @@
 // Everything the app keeps lives in this browser (localStorage), and optionally in the player's own Google Drive.
 // Text only: no audio is ever stored.
 
+import { training } from './training/data'
+
 const K = { settings: 'pp.settings', active: 'pp.active', history: 'pp.history', meta: 'pp.meta' }
 
 export type Meta = {
@@ -49,7 +51,7 @@ export const store = {
 
   /** The backup file: settings and every match. */
   snapshot() {
-    return { app: 'padelpop', version: 1, savedAt: Date.now(), settings: JSON.parse(store.settings() ?? 'null'), history: store.history() }
+    return { app: 'padelpop', version: 1, savedAt: Date.now(), settings: JSON.parse(store.settings() ?? 'null'), history: store.history(), training: training.get() }
   },
 
   /** Restores a backup. Matches are merged (the newer copy of each wins), never deleted. */
@@ -64,6 +66,7 @@ export const store = {
     }
     store.saveHistory(h)
     if (b.settings) store.saveSettings(JSON.stringify(b.settings))
+    training.merge(b.training)
     return added
   },
 }
