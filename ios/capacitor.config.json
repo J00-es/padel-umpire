@@ -1,0 +1,13 @@
+{
+  "appId": "app.padelumpire.pop",
+  "appName": "PadelPop",
+  "webDir": "www",
+  "loggingBehavior": "none",
+  "ios": {
+    "appendUserAgent": "PadelPopApp/4.2 iOS",
+    "contentInset": "never",
+    "backgroundColor": "#0b0a16",
+    "allowsLinkPreview": false,
+    "limitsNavigationsToAppBoundDomains": false
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "padelpop-ios",
+  "private": true,
+  "version": "4.2.0",
+  "description": "PadelPop for iPhone and iPad: the web app in web/ inside a Capacitor shell. See STORE.md.",
+  "scripts": {
+    "web": "cd ../web && npm ci && npm run build && cd ../ios && node scripts/copy-web.mjs",
+    "copy": "node scripts/copy-web.mjs",
+    "sync": "node scripts/copy-web.mjs && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/app": "^9.0.0",
+    "@capacitor/browser": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/share": "^9.0.0",
+    "@capacitor-community/keep-awake": "^9.0.0",
+    "@capacitor-community/speech-recognition": "^9.0.0",
+    "@capacitor-community/text-to-speech": "^9.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}
