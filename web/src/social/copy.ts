@@ -149,6 +149,7 @@ export const O = {
   badKey: ['That handle and recovery key do not match.', 'Ese usuario y esa clave no coinciden.', 'Aquest usuari i aquesta clau no coincideixen.', '아이디와 복구 키가 맞지 않아요.'],
   unknownKey: ['This passkey is not linked to a PadelPop account.', 'Esta llave de acceso no está vinculada a ninguna cuenta de PadelPop.', "Aquesta clau d'accés no està vinculada a cap compte de PadelPop.", '이 패스키에 연결된 PadelPop 계정이 없어요.'],
   setup: ['PadelPop online is not switched on yet.', 'PadelPop online aún no está activado.', 'PadelPop online encara no està activat.', 'PadelPop 온라인이 아직 켜지지 않았어요.'],
+  privacy: ['Privacy policy', 'Política de privacidad', 'Política de privadesa', '개인정보 처리방침'],
   orPasskey: ['or with a passkey', 'o con una llave de acceso', "o amb una clau d'accés", '또는 패스키로'],
   pickHandle: ['Pick your handle to finish', 'Elige tu usuario para terminar', 'Tria el teu usuari per acabar', '아이디를 정하면 끝나요'],
   linkGoogle: ['Sign in with Google next time too', 'Entrar también con Google', 'Entrar també amb Google', '다음에는 Google로도 로그인'],

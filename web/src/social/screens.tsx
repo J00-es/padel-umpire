@@ -176,6 +176,7 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
           p.say('@' + u.handle)
         })}><span>{busy ? '…' : t(lg, O.haveAccount)}</span><small>{t(lg, O.haveAccountSub)}</small></button>
         <button class="plain sc-link" onClick={() => setMode('recover')}>{t(lg, O.lost)}</button>
+        <a class="sc-link" href="/privacy.html">{t(lg, O.privacy)}</a>
       </>}
       {mode === 'new' && <>
         <label class="sc-label it">{t(lg, O.handle)}

@@ -85,3 +85,4 @@
 .sc-google:not(:empty) { min-height: 44px; }
 .sc-or { text-align: center; }
 .sc-linkg { flex-direction: column; gap: 8px; }
+.pp-privacy { display: block; text-align: center; margin-top: 6px; color: #B9B2DA; font: 600 12px Rubik, system-ui, sans-serif; text-decoration: underline; }

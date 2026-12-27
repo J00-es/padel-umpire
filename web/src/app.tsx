@@ -413,6 +413,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
           {v.portrait && <InstallButton s={s} />}
           {v.portrait && <AndroidAppButton s={s} />}
           {v.portrait && <WatchAppButton s={s} />}
+          <a class="pp-privacy" href={(inApp ? 'https://gopadelpop.vercel.app' : '') + '/privacy.html'} target={inApp ? '_blank' : undefined}>{sf(s.language, SO.privacy)}</a>
         </div>
       </div>
     </div>
