@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
@@ -35,19 +36,29 @@ import java.io.IOException
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var bridge: Bridge
-    private var pendingMic: ((Boolean) -> Unit)? = null
+    private var pendingAsk: ((Map<String, Boolean>) -> Unit)? = null
+    private var pageReady = false
+    private var pendingSignin: Uri? = null
 
-    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        val f = pendingMic; pendingMic = null; f?.invoke(ok)
+    private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        val f = pendingAsk; pendingAsk = null; f?.invoke(res)
+    }
+
+    private fun granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /** Runs [then] with true once the app may use all of [perms] (asks for the missing ones). */
+    fun withPermissions(perms: List<String>, then: (Boolean) -> Unit) {
+        val missing = perms.filterNot(::granted)
+        if (missing.isEmpty()) { then(true); return }
+        if (pendingAsk != null) { main.postDelayed({ withPermissions(perms, then) }, 300); return }
+        pendingAsk = { _ -> then(perms.all(::granted)) }
+        askPerms.launch(missing.toTypedArray())
     }
 
     /** Runs [then] with true once the app may use the microphone. */
-    fun withMic(then: (Boolean) -> Unit) {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) { then(true); return }
-        if (pendingMic != null) { val prev = pendingMic!!; pendingMic = { ok -> prev(ok); then(ok) }; return }
-        pendingMic = then
-        askMic.launch(Manifest.permission.RECORD_AUDIO)
-    }
+    fun withMic(then: (Boolean) -> Unit) = withPermissions(listOf(Manifest.permission.RECORD_AUDIO), then)
+
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -84,6 +95,11 @@ class MainActivity : ComponentActivity() {
                 override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
                     loader.shouldInterceptRequest(request.url)
 
+                override fun onPageFinished(view: WebView, url: String) {
+                    pageReady = true
+                    pendingSignin?.let { pendingSignin = null; deliverSignin(it) }
+                }
+
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     if (request.url.host == HOST) return false
                     // Links to other sites open in the browser.
@@ -92,11 +108,12 @@ class MainActivity : ComponentActivity() {
                 }
             }
             webChromeClient = object : WebChromeClient() {
-                // "My voice" records with the microphone (getUserMedia).
+                // "My voice" records with the microphone, Court cam with the camera (and the microphone for sound).
                 override fun onPermissionRequest(request: PermissionRequest) {
-                    val wants = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                    val wants = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE || it == PermissionRequest.RESOURCE_VIDEO_CAPTURE }
                     if (wants.isEmpty()) { request.deny(); return }
-                    runOnUiThread { withMic { ok -> if (ok) request.grant(wants.toTypedArray()) else request.deny() } }
+                    val perms = wants.map { if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA else Manifest.permission.RECORD_AUDIO }
+                    runOnUiThread { withPermissions(perms) { ok -> if (ok) request.grant(wants.toTypedArray()) else request.deny() } }
                 }
             }
         }
@@ -107,12 +124,33 @@ class MainActivity : ComponentActivity() {
         web.requestFocus()
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         if (web.url == null) web.loadUrl("https://$HOST/")
+        handleIntent(intent)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    /** padelpop://signin?s=STATE&t=TOKEN: the browser signed in and sends the session back; the web app checks it. */
+    private fun handleIntent(intent: Intent?) {
+        val u = intent?.data ?: return
+        if (u.scheme != "padelpop" || u.host != "signin") return
+        setIntent(Intent(intent).setData(null))
+        if (pageReady) deliverSignin(u) else pendingSignin = u
+    }
+
+    private fun deliverSignin(u: Uri) {
+        val s = u.getQueryParameter("s").orEmpty()
+        val t = u.getQueryParameter("t").orEmpty()
+        if (!SAFE.matches(s) || !SAFE.matches(t)) return
+        web.evaluateJavascript("window.__pp&&__pp.signin&&__pp.signin('$s','$t')", null)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -202,6 +240,7 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val HOST = "appassets.androidplatform.net"
+        private val SAFE = Regex("^[A-Za-z0-9]{16,64}$")
         private val CLICKER_KEYS = mapOf(
             KeyEvent.KEYCODE_VOLUME_UP to "AudioVolumeUp",
             KeyEvent.KEYCODE_VOLUME_DOWN to "AudioVolumeDown",

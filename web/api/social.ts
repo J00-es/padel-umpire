@@ -447,6 +447,8 @@ async function post(req: Request, b: any): Promise<Response> {
       if (m) await pipe([['DEL', K.session(sha(m[1]))], ['SREM', K.sessions(me!), sha(m[1])]])
       return json({ ok: true })
     }
+    // The Android app signs in through the browser: the signed-in site asks for a separate session to send to it.
+    case 'handoff': return json({ token: await newSession(me!) })
     case 'addkey': return json(await regOptions(req, me!, u!.handle, u!.name))
     case 'addkey2': {
       const ch = await takeChallenge(b.ch)
