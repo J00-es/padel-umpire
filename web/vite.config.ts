@@ -66,7 +66,9 @@ export default defineConfig({
         globIgnores: ['voice/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\.apk$/],
+        navigateFallbackDenylist: [/\.apk$/, /^\/api\//],
+        // Live score alerts: the push and notification-tap handlers.
+        importScripts: ['push-sw.js'],
         runtimeCaching: [{
           // Umpire clips: downloaded once (all of a voice when you pick it), then played offline.
           urlPattern: ({ url }) => url.pathname.includes('/voice/'),
