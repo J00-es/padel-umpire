@@ -17,6 +17,15 @@ export const speechCode = (l: Lg): string => ({ EN: 'en-GB', ES: 'es-ES', CA: 'c
 
 type Row = [ca: string, ko: string]
 const D: Record<string, Row> = {
+  'MIC PAUSED': ['MICRO EN PAUSA', '마이크 일시정지'],
+  'CHECK MICROPHONE': ['REVISA EL MICRÒFON', '마이크 확인'],
+  'READY TO PLAY?': ['A PUNT PER JUGAR?', '경기 준비됐나요?'],
+  'Your score. Your court.': ['El teu marcador. La teva pista.', '나의 점수, 나의 코트.'],
+  'MATCH SETTINGS': ['CONFIGURACIÓ DEL PARTIT', '경기 설정'],
+  'YOUR GAME': ['EL TEU JOC', '나의 경기'],
+  'PLAY ON YOUR DEVICES': ['JUGA ALS TEUS DISPOSITIUS', '내 기기에서 플레이'],
+  'Player names are optional.': ['Els noms dels jugadors són opcionals.', '선수 이름은 선택 사항입니다.'],
+
   '1 SET': ['1 SET', '1세트'],
   'BEST OF {}': ['AL MILLOR DE {}', '{}세트 경기'],
   'GOLDEN POINT': ["PUNT D'OR", '골든 포인트'],
@@ -374,3 +383,4 @@ export function T(l: Lg | null | undefined, en: string, es: string): string {
   }
   return en
 }
+
