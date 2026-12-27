@@ -141,7 +141,7 @@ fun T(text: String, size: TextUnit, color: Color = Color.White, modifier: Modifi
 private enum class Page { MAIN, SERVER, EDIT, VOICE, LANG, MATCH, STATS, TEACH, THIS_MATCH, THEME }
 
 /** How the score looks on the watch. Chosen on the watch and kept there. */
-enum class Look { CLASSIC, PIZZA, BIG }
+enum class Look { SIDE, CLASSIC, PIZZA, BIG }
 
 typealias Tr = (String, String) -> String
 
@@ -162,7 +162,8 @@ fun WatchApp(
     var page by remember { mutableStateOf(Page.MAIN) }
     var track by remember { mutableStateOf(tracking) }
     val prefs = LocalContext.current.getSharedPreferences("watch", android.content.Context.MODE_PRIVATE)
-    var look by remember { mutableStateOf(runCatching { Look.valueOf(prefs.getString("look", null) ?: "CLASSIC") }.getOrDefault(Look.CLASSIC)) }
+    // Side by side (like the court seen from the side) is the default; older picks are kept under "look", so "layout" starts fresh.
+    var look by remember { mutableStateOf(runCatching { Look.valueOf(prefs.getString("layout", null) ?: "SIDE") }.getOrDefault(Look.SIDE)) }
     var colours by remember { mutableStateOf(prefs.getString("colours", null) ?: "phone") }
     val phoneTheme = score?.theme?.let { if (it == "aerial") "court" else it }
     P.cur = PALETTES[if (colours == "phone") phoneTheme ?: "pop" else colours] ?: PALETTES.getValue("pop")
@@ -187,14 +188,14 @@ fun WatchApp(
                 Page.TEACH -> TeachScreen(tr, motion, teachCounts, onTeach, onForget) { onTeach(null); page = Page.STATS }
                 Page.THIS_MATCH -> StatsScreen(tr, s?.let { stats(it.matchId) }, es) { page = Page.STATS }
                 Page.THEME -> ThemeScreen(tr, look, colours,
-                    onLook = { look = it; prefs.edit().putString("look", it.name).apply() },
+                    onLook = { look = it; prefs.edit().putString("layout", it.name).apply() },
                     onColours = { colours = it; prefs.edit().putString("colours", it).apply() }, onBack = home)
                 Page.MAIN -> {
                     val pager = rememberPagerState { 2 }
                     val scope = rememberCoroutineScope()
                     VerticalPager(pager, Modifier.fillMaxSize()) { p ->
                         if (p == 0) {
-                            if (s != null && s.askServe) ServeFirstScreen(s, tr, onCommand)
+                            if (s != null && s.askServe) ServeFirstScreen(s, tr, onCommand, side = look == Look.SIDE)
                             else ScoreScreen(s, status, motion, tr, onCommand, look)
                         } else ControlsScreen(tr) { item ->
                             when (item) {
@@ -283,7 +284,7 @@ private fun ListScreen(title: String, content: androidx.wear.compose.foundation.
 
 /** The score: Blue on top, Red below. Tap a half to score, hold anywhere to undo. The ball pill says who serves and from where. */
 @Composable
-fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.CLASSIC) {
+fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE) {
     val ctx = LocalContext.current
     if (score == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -323,7 +324,8 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
                 onTap = { o ->
                     if (!over) {
                         Buzz.tick(ctx)
-                        onCommand(if (o.y < size.height / 2) WatchProtocol.POINT_US else WatchProtocol.POINT_THEM)
+                        val blue = if (look == Look.SIDE) o.x < size.width / 2 else o.y < size.height / 2
+                        onCommand(if (blue) WatchProtocol.POINT_US else WatchProtocol.POINT_THEM)
                     }
                 },
                 onLongPress = { Buzz.undo(ctx); undone = true; onCommand(WatchProtocol.UNDO) },
@@ -333,6 +335,7 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
         if (over) WinnerScreen(score, tr, onCommand)
         else {
             when (look) {
+                Look.SIDE -> SideFace(score, tr)
                 Look.PIZZA -> PizzaFace(score, tr)
                 Look.BIG -> BigFace(score, tr)
                 Look.CLASSIC -> Column(Modifier.fillMaxSize()) {
@@ -460,6 +463,51 @@ fun teamLine(s: WatchScore, us: Boolean): String {
 
 // ---------- Themes ----------
 
+/** Side by side: Blue on the left, Red on the right, as the court looks from the side. Tap a side to score.
+ *  The server's side shows a ball, their name and the box they serve from. */
+@Composable
+private fun SideFace(s: WatchScore, tr: Tr) {
+    Box(Modifier.fillMaxSize().testTag("side")) {
+        Row(Modifier.fillMaxSize()) {
+            for (us in listOf(true, false)) {
+                val serving = s.server == (if (us) "us" else "them")
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().background(if (us) P.a else P.b)
+                        .padding(start = if (us) 14.dp else 2.dp, end = if (us) 2.dp else 14.dp),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    T(teamLine(s, us).replace(" · ", "\n").lines().first(), 10.sp, if (us) P.nameA else P.nameB)
+                    T(teamLine(s, us).replace(" · ", "\n").lines().getOrNull(1) ?: "", 10.sp, if (us) P.nameA else P.nameB)
+                    T(if (us) s.pointsA else s.pointsB, 46.sp, if (us) P.ptsA else P.ptsB)
+                    if (serving) {
+                        Row(
+                            Modifier.clip(RoundedCornerShape(50)).background(P.ball).padding(start = 3.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(P.ballInk))
+                            Spacer(Modifier.width(3.dp))
+                            T(s.serverName.ifBlank { if (us) s.teamA else s.teamB }, 10.sp, P.ballInk, Modifier.width(48.dp))
+                        }
+                        Spacer(Modifier.height(3.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MiniCourt(s.box)
+                            Spacer(Modifier.width(3.dp))
+                            T(when (s.side) { "LEFT" -> tr("LEFT", "IZQ."); "RIGHT" -> tr("RIGHT", "DER."); else -> "" }, 10.sp, P.ball)
+                        }
+                    } else Spacer(Modifier.height(34.dp))
+                }
+            }
+        }
+        Box(Modifier.align(Alignment.Center).width(2.dp).fillMaxHeight().background(P.strip))
+        Box(
+            Modifier.align(Alignment.TopCenter).padding(top = 16.dp).clip(RoundedCornerShape(50)).background(P.strip).padding(horizontal = 7.dp, vertical = 1.dp),
+        ) { T("${s.gamesA}–${s.gamesB}", 13.sp, P.ink) }
+        Box(
+            Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp).clip(RoundedCornerShape(50)).background(P.strip).padding(horizontal = 7.dp, vertical = 1.dp),
+        ) { T(s.badge.ifBlank { tr("SET", "SET") + " ${s.setNumber} · ${s.setsA}–${s.setsB}" }, 10.sp, if (s.badge.isBlank()) P.muted else P.ball) }
+    }
+}
+
 /** Pizza: the round screen in four slices. Blue on top, Red below; left and right are the two service boxes.
  *  The slice the serve comes from is lit in ball yellow. */
 @Composable
@@ -546,7 +594,8 @@ fun ThemeScreen(tr: Tr, now: Look, colours: String, onLook: (Look) -> Unit, onCo
     ListScreen(tr("LOOK", "ESTILO")) {
         item { T(tr("LAYOUT", "DISEÑO"), 11.sp, W.Muted) }
         listOf(
-            Look.CLASSIC to (tr("Classic", "Clásico") to tr("Halves, serve pill and mini court", "Mitades, saque y minipista")),
+            Look.SIDE to (tr("Side by side", "Lado a lado") to tr("Blue left, Red right, like the court", "Azul a la izquierda, rojo a la derecha, como la pista")),
+            Look.CLASSIC to (tr("Top and bottom", "Arriba y abajo") to tr("Halves, serve pill and mini court", "Mitades, saque y minipista")),
             Look.PIZZA to (tr("Pizza", "Pizza") to tr("Four slices: the serve's box lights up", "Cuatro porciones: se ilumina la del saque")),
             Look.BIG to (tr("Big numbers", "Números grandes") to tr("Just the points, huge", "Solo los puntos, enormes")),
         ).forEach { (l, t) ->
@@ -592,7 +641,7 @@ private fun Face(img: ImageBitmap?, name: String, size: Int, ring: Color, modifi
 
 /** Who serves first, one tap per step: tap the team (its two players slide in), then the player. */
 @Composable
-fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit) {
+fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit, side: Boolean = true) {
     val ctx = LocalContext.current
     val avatars = rememberAvatars(s.avatars)
     var team by remember(s.matchId) { mutableStateOf<String?>(null) }
@@ -652,7 +701,16 @@ fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit) {
         }
     }
     Box(Modifier.fillMaxSize().testTag("serveFirst")) {
-        Column(Modifier.fillMaxSize()) {
+        if (side) Row(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.weight(1f).fillMaxHeight().background(P.a).clickable { pick("us") }.padding(start = 12.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+            ) { Pair(true); T(s.teamA, 20.sp, P.ink, modifier = Modifier.width(80.dp)) }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().background(P.b).clickable { pick("them") }.padding(end = 12.dp),
+                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+            ) { Pair(false); T(s.teamB, 20.sp, P.ink, modifier = Modifier.width(80.dp)) }
+        } else Column(Modifier.fillMaxSize()) {
             Column(
                 Modifier.weight(1f).fillMaxWidth().background(P.a).clickable { pick("us") }.padding(bottom = 14.dp),
                 verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally,
@@ -663,7 +721,8 @@ fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit) {
             ) { T(s.teamB, 22.sp, P.ink, modifier = Modifier.width(150.dp)); Pair(false) }
         }
         Row(
-            Modifier.align(Alignment.Center).graphicsLayer { val sc = 1f + 0.05f * bob; scaleX = sc; scaleY = sc }
+            Modifier.align(if (side) Alignment.TopCenter else Alignment.Center).padding(top = if (side) 22.dp else 0.dp)
+                .graphicsLayer { val sc = 1f + 0.05f * bob; scaleX = sc; scaleY = sc }
                 .clip(RoundedCornerShape(50)).background(P.ball).padding(start = 4.dp, end = 9.dp, top = 2.dp, bottom = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
