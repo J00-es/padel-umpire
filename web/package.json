@@ -11,6 +11,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3",
     "preact": "^10.26.0",
     "qrcode-generator": "^2.0.4",
     "web-push": "^4.0.0"

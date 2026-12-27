@@ -11,7 +11,9 @@ import {
 } from './analyze'
 import { f, SIG, STORY, W, type Row } from './copy'
 import { drawCard } from './card'
-import { localWatch, reportLink, shareImage, shareOrCopy, type WatchSum } from './share'
+import { localWatch, pack, reportLink, shareImage, shareOrCopy, type WatchSum } from './share'
+import { openComposer } from '../social/api'
+import { O as SO, f as sf } from '../social/copy'
 import './insights.css'
 
 const BLUE = '#2F8BFF', RED = '#FF3550'
@@ -529,6 +531,19 @@ function ShareBar(p: { lg: Lg; tl: Timeline; record: any; us: any; them: any; st
   return (
     <div class="pcard ins-share">
       <h2 class="it">{f(lg, W.share as Row)}</h2>
+      {!p.shared && <button class="slant it" onClick={() => {
+        const data = pack(p.record, p.level, p.watch)
+        openComposer({
+          kind: 'match', title: `${p.tl.nameUs} vs ${p.tl.nameThem}`, data,
+          // Heart rate rides inside the watch summary: it goes only if the person ticks it.
+          vitals: p.watch?.total?.hrAvg ? { hrAvg: p.watch.total.hrAvg, hrMax: p.watch.total.hrMax } : undefined,
+          stripVitals: (d: any) => {
+            if (!d.wt) return d
+            const noHr = (x: any) => ({ ...x, hrAvg: 0, hrMax: 0 })
+            return { ...d, wt: { sets: d.wt.sets.map(noHr), total: noHr(d.wt.total) } }
+          },
+        })
+      }}><span>{sf(lg, SO.postToFeed)}</span><small>{sf(lg, SO.postToFeedSub)}</small></button>}
       <button class="slant it" disabled={!!busy} onClick={() => run('img', async () => {
         const blob = await drawCard(lg, p.tl, p.us, p.them, p.st)
         const r = await shareImage(blob, `padelpop-${new Date(p.tl.startedAt).toISOString().slice(0, 10)}.png`, title)
