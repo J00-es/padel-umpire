@@ -93,7 +93,8 @@ function announcerName(s: S) {
 }
 const backIcon = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
 
-// Browser tabs skip the splash and only show motion on the pre-match screens.
+// Browser tabs skip the splash (the apps keep PRESS START, the studio card and the logo).
+// Moving stars stay on the intro, home, choose players and VS screens everywhere, like the website.
 const browserOnly = () => !(window as any).PadelNative && !(window as any).Capacitor?.isNativePlatform?.() && !/PadelPopApp/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches && !(navigator as any).standalone
 // ---------- The app ----------
 
@@ -371,7 +372,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
-    <div class={`app ${themeClass(theme)} ${browserOnly() && !['home','add','vs'].includes(screen) ? 'web-no-stars' : ''}`}>
+    <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''}`}>
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
       <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
@@ -1817,7 +1818,7 @@ export function SharedReport(p: { lg: Lg; data: { record: any; level: string; wa
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
   const lg = p.lg
   return (
-    <div class={`app theme-court ${browserOnly() ? 'web-no-stars' : ''}`}>
+    <div class="app theme-court web-no-stars">
       <div class="pop">
         <Bg still />
         <div class="pop-scroll">

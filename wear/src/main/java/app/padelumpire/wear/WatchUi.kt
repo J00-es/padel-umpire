@@ -288,14 +288,18 @@ private fun ListScreen(title: String, content: androidx.wear.compose.foundation.
 fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE) {
     val ctx = LocalContext.current
     if (score == null) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            T("PADELPOP", 22.sp, P.ball)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (status == PhoneLink.Status.NO_PHONE) tr("Phone not connected. Keep it near and open PadelPop.", "Móvil no conectado. Tenlo cerca y abre PadelPop.")
-                else tr("Open PadelPop on your phone and start a match.", "Abre PadelPop en el móvil y empieza un partido."),
-                color = P.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
-            )
+        // Before a match, the website's drifting stars sit behind the message (never behind the score).
+        Box(Modifier.fillMaxSize()) {
+            Starfield(Modifier.fillMaxSize().testTag("stars"))
+            Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                T("PADELPOP", 22.sp, P.ball)
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (status == PhoneLink.Status.NO_PHONE) tr("Phone not connected. Keep it near and open PadelPop.", "Móvil no conectado. Tenlo cerca y abre PadelPop.")
+                    else tr("Open PadelPop on your phone and start a match.", "Abre PadelPop en el móvil y empieza un partido."),
+                    color = P.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
+                )
+            }
         }
         return
     }
