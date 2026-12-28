@@ -465,7 +465,7 @@ details > * + * { margin-top: 8px; }
 /* Named-server bubble: browser Aerial scoreboard only. Keep the existing serve pill at its original anchor. */
 .aboard .abox.has-server-name { z-index: auto; }
 .aboard .aserver-cluster { position: absolute; display: inline-flex; align-items: center; max-width: 92%; z-index: 1; }
-.aboard .abox .aserver-cluster .apill { position: relative; inset: auto; transform: none; max-width: none; flex: none; }
+.aboard .ahalf .abox .aserver-cluster .apill { position: relative; inset: auto; transform: none; max-width: none; flex: none; }
 .aboard .aserver-name {
   position: absolute; display: block; box-sizing: border-box; border: 2px solid transparent; border-radius: 999px;
   padding: .45em .82em; background: var(--server-tint); color: #0B2F25; font: inherit; font-weight: 900;
