@@ -96,7 +96,14 @@ data class WatchScore(
     val theme: String = "",
     /** The server's position in their team's lineup, independent of the current service box. */
     val serverPlayerSide: String? = null,
+    /** Optional ISO country codes by lineup slot. Older phones omit these fields. */
+    val countriesA: List<String> = emptyList(),
+    val countriesB: List<String> = emptyList(),
+    val serverCountry: String = "",
+
 ) {
+    fun playerCountry(us: Boolean, index: Int): String =
+        (if (us) countriesA else countriesB).getOrElse(index) { "" }
     /** "LEFT" or "RIGHT", spelled out, for the serve pill. */
     val side: String? get() = when (box) { "L" -> "LEFT"; "R" -> "RIGHT"; else -> null }
     fun encode(): String = WatchProtocol.json.encodeToString(this)
@@ -117,3 +124,4 @@ fun moment(before: WatchScore?, after: WatchScore): Moment = when {
     after.rallies > before.rallies -> Moment.POINT
     else -> Moment.NONE
 }
+

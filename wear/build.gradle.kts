@@ -16,8 +16,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // Same app id as the phone app, so Play needs its own numbers: 1,000,000 + the phone's.
-        versionCode = 1_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 5)
-        versionName = "2.3-watch"
+        versionCode = 1_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 6)
+        versionName = "2.4-watch"
     }
 
     signingConfigs {
@@ -87,3 +87,4 @@ dependencies {
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
+

@@ -105,6 +105,18 @@ class WatchScreensTest {
         assertEquals(listOf(WatchProtocol.first("us", "RIGHT")), sent)
     }
 
+    @Test fun countryFlagsInServeSelectionKeepThePlayerCommand() {
+        PhoneLink.show(score.copy(askServe = true, pointsA = "0", pointsB = "0", rallies = 0, server = null, box = null,
+            playersA = listOf("LILY", "KIM"), playersB = listOf("DANI", "ANA"),
+            countriesA = listOf("KR", "PH"), countriesB = listOf("ES", "")))
+        app()
+        rule.onNodeWithText("BLUE").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("🇵🇭 KIM").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(WatchProtocol.first("us", "RIGHT")), sent)
+    }
+
     @Test fun themes() {
         PhoneLink.show(score)
         app()
@@ -240,3 +252,4 @@ class WatchScreensTest {
         shot("ambient")
     }
 }
+

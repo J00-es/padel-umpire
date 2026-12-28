@@ -7,6 +7,7 @@ import { files } from './idb'
 import { music } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
+import { CountryPicker, NameFlag, countryCode } from './country'
 import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
 import { ComposerHost, Social, type MyCard } from './social/screens'
@@ -93,8 +94,15 @@ const themeOf = (): Theme => {
   return (localStorage.getItem('pp.theme') as Theme) || 'court'
 }
 
-type Profile = { name: string; skin: number; hair: number; kit: number; style: number; level: string }
+type Profile = { name: string; skin: number; hair: number; kit: number; style: number; level: string; country?: string }
 const profileOf = (): Profile => local.get('profile', { name: '', skin: 1, hair: 1, kit: 0, style: 1, level: '' })
+function playerCountry(name?: string): string {
+  const n = (name ?? '').trim().toUpperCase()
+  if (!n) return ''
+  const me = profileOf()
+  if ((me.name.trim() && n === me.name.trim().toUpperCase())) return countryCode(me.country)
+  return countryCode(roster.byName(n)?.country)
+}
 const profileLook = (p: Profile, shirt?: string): Look => ({ skin: SKINS[p.skin], hair: HAIRS[p.hair], shirt: shirt ?? KITS[p.kit], style: STYLES[p.style] })
 
 const setsLabel = (s: S, n: number) => n === 1 ? tr(s, '1 SET', '1 SET') : tr(s, `BEST OF ${n * 2 - 1}`, `AL MEJOR DE ${n * 2 - 1}`)
@@ -448,6 +456,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
           </div>
+          <button class="status it country-profile-link" onClick={() => go('card')}>{tr(s, 'MY AVATAR', 'MI AVATAR')}{profileOf().name ? <> · <NameFlag name={profileOf().name} country={profileOf().country} lg={s.language}/></> : ''}</button>
           <div class="chips center">
             <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
             {!v.portrait && <FollowButton s={s} open={p.follow} />}
@@ -602,7 +611,7 @@ function SoundToggle(p: { s: S }) {
 
 // ---------- Character select (replaces Add players) ----------
 
-type Entry = { name: string; player?: Player }
+type Entry = { name: string; player?: Player; isMe?: boolean }
 
 function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
   const { s, act } = p
@@ -622,15 +631,15 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       if (!n || seen.has(n)) return
       seen.add(n); out.push({ name: n, player: player ?? roster.byName(n) })
     }
+    if (me.name.trim()) { const n = me.name.trim().toUpperCase(); seen.add(n); out.push({ name: n, isMe: true }) }
     for (const pl of roster.list()) add(pl.name, pl)
-    add(me.name)
     for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
       const l = r.lineup ?? {}
       for (const n of [l.usLeft, l.usRight, l.themLeft, l.themRight]) add(n)
     }
     for (const n of names) add(n)
     return out
-  }, [ver, names])
+  }, [ver, names, me.name])
   const look = (n: string, kit: string, fb: string) =>
     rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
   const kitOf = (i: number) => i < 2 ? [C.blue, C.blueDeep] : [C.red, C.redDeep]
@@ -668,7 +677,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         </div>
         <span class="cs-cap">
           <span class="cs-pos it">P{i + 1} · {i % 2 === 0 ? tr(s, 'LEFT', 'IZQ') : tr(s, 'RIGHT', 'DER')}</span>
-          <span class="cs-name it">{n || '?'}</span>
+          <span class="cs-name it"><NameFlag name={n || '?'} country={playerCountry(n)} lg={s.language}/></span>
         </span>
       </button>
     )
@@ -688,7 +697,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         aria-label={`${e.name}${i >= 0 ? `, P${i + 1}` : ''}`}>
         <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />
         {i >= 0 && <span class="cs-badge it">P{i + 1}</span>}
-        <span class="cs-tn it">{e.name}</span>
+        <span class="cs-tn it"><NameFlag name={e.name} country={playerCountry(e.name)} lg={s.language}/></span>
       </button>
     )
   }
@@ -783,10 +792,11 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
 /** Add or edit one roster player: a name, and a photo from the camera or gallery turned into a cartoon on the phone. */
 function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: string, old?: string) => void }) {
   const { s } = p
-  const pl = p.entry?.player
-  const [name, setName] = useState(p.entry?.name ?? '')
-  const [photo, setPhoto] = useState<string | undefined>(pl?.photo)
+  const pl = p.entry?.player, own = !!p.entry?.isMe
+  const [name, setName] = useState(own ? profileOf().name : p.entry?.name ?? '')
+  const [photo, setPhoto] = useState<string | undefined>(own ? undefined : pl?.photo)
   const [sex, setSex] = useState<Sex | undefined>(pl?.sex)
+  const [country, setCountry] = useState(() => countryCode(own ? profileOf().country : pl?.country))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
@@ -801,12 +811,13 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   const save = () => {
     const n = name.trim().toUpperCase().slice(0, 16)
     if (!n) { setErr(tr(s, 'Give the player a name.', 'Ponle un nombre.')); return }
+    if (own) { local.set('profile', { ...profileOf(), name: n, country: countryCode(country) }); p.saved(n, p.entry?.name); return }
     try {
-      roster.save({ id: pl?.id ?? newId(), name: n, photo, sex, added: pl?.added ?? Date.now() })
+      roster.save({ id: pl?.id ?? newId(), name: n, photo, sex, country: countryCode(country), added: pl?.added ?? Date.now() })
       p.saved(n, p.entry?.name)
     } catch { setErr(tr(s, 'No room left on this phone for more photos. Remove a photo first.', 'No queda espacio en el móvil para más fotos. Quita una foto antes.')) }
   }
-  const look: Look = { ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
+  const look: Look = own ? profileLook(profileOf()) : { ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
   return (
     <div class="cs-sheet-bg" onClick={p.close}>
       <div class="cs-sheet" role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
@@ -818,11 +829,12 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
         </div>
         <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
           onInput={e => setName((e.target as HTMLInputElement).value.toUpperCase())} />
-        {!photo && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
+        <CountryPicker value={country} change={setCountry} lg={s.language}/>
+        {!own && !photo && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
           <Chip label={tr(s, 'MAN', 'HOMBRE')} on={sex === 'm'} onClick={() => setSex(sex === 'm' ? undefined : 'm')} />
           <Chip label={tr(s, 'WOMAN', 'MUJER')} on={sex === 'f'} onClick={() => setSex(sex === 'f' ? undefined : 'f')} />
         </div>}
-        <div class="cs-sh-row">
+        {!own && <><div class="cs-sh-row">
           <button class="cs-sh-b it" onClick={() => cam.current?.click()}>{tr(s, 'TAKE PHOTO', 'HACER FOTO')}</button>
           <button class="cs-sh-b it" onClick={() => gal.current?.click()}>{tr(s, 'FROM GALLERY', 'DE LA GALERÍA')}</button>
           {photo && <button class="cs-sh-b ghost it" onClick={() => setPhoto(undefined)}>{tr(s, 'NO PHOTO', 'SIN FOTO')}</button>}
@@ -830,7 +842,7 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
         <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={onFile} />
         <input ref={gal} type="file" accept="image/*" hidden onChange={onFile} />
         <p class="cs-hint">{tr(s, 'The photo becomes a cartoon right here and stays on this phone. Ask before adding someone else’s photo.',
-          'La foto se convierte en dibujo aquí mismo y se queda en este móvil. Pide permiso antes de añadir la foto de otra persona.')}</p>
+          'La foto se convierte en dibujo aquí mismo y se queda en este móvil. Pide permiso antes de añadir la foto de otra persona.')}</p></>}
         {err && <p class="cs-err" role="alert">{err}</p>}
         <div class="cs-sh-row">
           {pl && <button class="cs-sh-b ghost it" onClick={() => { roster.remove(pl.id); p.close() }}>{tr(s, 'DELETE', 'BORRAR')}</button>}
@@ -854,7 +866,7 @@ function Vs(p: { s: S; play: () => void }) {
     const name = (side: string): string => (t === 'US' ? (side === 'LEFT' ? L.usLeft : L.usRight) : (side === 'LEFT' ? L.themLeft : L.themRight)) ?? ''
     const a = name(firstSide), b = name(firstSide === 'LEFT' ? 'RIGHT' : 'LEFT')
     const look = (n: string, fb: string) => rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
-    return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`) }
+    return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`), leadCountry: playerCountry(a), partnerCountry: playerCountry(b) }
   }
   const names = (t: Team) => {
     const a = (t === 'US' ? [L.usLeft, L.usRight] : [L.themLeft, L.themRight]).filter(Boolean)
@@ -912,7 +924,7 @@ function ServerNameBubble(p: { board: BoardProps; team: Team; className: string 
   return <button class={p.className} data-test="server-name" title={name}
     aria-label={tr(s, `${name}, edit serving player`, `${name}, cambiar jugador que saca`)}
     onPointerDown={stop} onPointerUp={stop} onWheel={stop} onKeyDown={stop} onKeyUp={stop}
-    onClick={e => { e.stopPropagation(); editServer?.(p.team) }}>{name}</button>
+    onClick={e => { e.stopPropagation(); editServer?.(p.team) }}><NameFlag name={name} country={playerCountry(String(v.serverName ?? ''))} lg={s.language}/></button>
 }
 
 /** The score as the PadelPop watch app shows it (the watch's WatchScore): Blue is "us", Red is "them". */
@@ -941,6 +953,9 @@ function watchScore(s: S, v: View, avatars: string[] = []) {
     askServe: !!v.askServe,
     playersA: [L.usLeft ?? '', L.usRight ?? ''].map(display),
     playersB: [L.themLeft ?? '', L.themRight ?? ''].map(display),
+    countriesA: [L.usLeft, L.usRight].map(playerCountry),
+    countriesB: [L.themLeft, L.themRight].map(playerCountry),
+    serverCountry: v.winner ? '' : playerCountry(String(v.serverName ?? '')),
     voiceOn: s.voice !== 'off',
     voiceLang: voiceLang(s),
     voiceName: s.voice === 'off' ? '' : announcerName(s),
@@ -1394,7 +1409,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
             const active = player.name === String(v.serverName ?? '').trim()
             return <button key={player.side} class={`server-picker-player ${active ? 'selected' : ''}`} aria-pressed={active}
               onClick={() => { act.serverPlayer(editingServer, player.side); setEditingServer(null) }}>
-              <span>{player.name}</span>{active && <span aria-hidden="true">✓</span>}
+              <span><NameFlag name={player.name} country={playerCountry(player.name)} lg={s.language}/></span>{active && <span aria-hidden="true">✓</span>}
             </button>
           })}
           <button class="server-picker-cancel" onClick={() => setEditingServer(null)}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
@@ -1831,7 +1846,7 @@ function PlayerCard(p: { s: S; back: () => void }) {
           <Header title={tr(s, 'PLAYER CARD', 'TU TARJETA')} back={p.back} />
           <div class="card-you it" style={{ alignSelf: 'center', width: 'min(318px, 100%)', borderColor: KITS[pr.kit] }}>
             <Avatar look={profileLook(pr)} size={150} bg="#1A1440" ring={KITS[pr.kit]} label={pr.name || 'Player'} />
-            <span class="name" style={{ textShadow: `0 0 14px ${KITS[pr.kit]}` }}>{(pr.name || tr(s, 'PLAYER', 'JUGADOR')).toUpperCase()}</span>
+            <span class="name" style={{ textShadow: `0 0 14px ${KITS[pr.kit]}` }}><NameFlag name={(pr.name || tr(s, 'PLAYER', 'JUGADOR')).toUpperCase()} country={pr.country} lg={s.language}/></span>
             {pr.level && <span class="lvl">LVL {pr.level}</span>}
           </div>
           <div class="pcard">
@@ -1839,6 +1854,7 @@ function PlayerCard(p: { s: S; back: () => void }) {
             <input class="name-in it" value={pr.name} maxLength={16} placeholder={tr(s, 'YOUR NAME', 'TU NOMBRE')} onInput={e => set({ name: (e.target as HTMLInputElement).value.toUpperCase() })} />
             <h2 class="it" style={{ fontSize: 16 }}>{tr(s, 'LEVEL', 'NIVEL')}</h2>
             <input class="name-in it" value={pr.level} maxLength={5} placeholder="3.5" onInput={e => set({ level: (e.target as HTMLInputElement).value })} />
+            <CountryPicker value={pr.country} change={country => set({ country })} lg={s.language}/>
           </div>
           {pick(tr(s, 'SKIN', 'PIEL'), SKINS, 'skin')}
           {pick(tr(s, 'HAIR', 'PELO'), HAIRS, 'hair')}
@@ -2114,3 +2130,4 @@ function MyVoice(p: { s: S; act: any; back: () => void; say: (m: string) => void
     </div>
   )
 }
+

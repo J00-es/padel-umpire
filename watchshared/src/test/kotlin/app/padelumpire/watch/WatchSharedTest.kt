@@ -77,6 +77,20 @@ class WatchSharedTest {
         assertEquals(Moment.NONE, moment(a, a.copy(matchId = "m2")))
     }
 
+    @Test fun countryFieldsRoundTripAndOlderPhoneDefaults() {
+        val oldJson = """{"matchId":"m","nameA":"BLUE","nameB":"RED","pointsA":"0","pointsB":"0","gamesA":0,"gamesB":0,"setsA":0,"setsB":0,"setNumber":1,"server":"us"}"""
+        val old = WatchScore.decode(oldJson)!!
+        assertEquals("", old.playerCountry(true, 0))
+        assertEquals("", old.serverCountry)
+        val current = old.copy(playersA = listOf("KIM", "LILY"), playersB = listOf("PERE", "IRINA"),
+            countriesA = listOf("PH", "KR"), countriesB = listOf("ES", ""), serverCountry = "PH")
+        assertEquals(current, WatchScore.decode(current.encode()))
+        assertEquals("ES", current.playerCountry(false, 0))
+        assertEquals("", current.playerCountry(false, 1))
+        assertEquals("", current.playerCountry(true, 9))
+        assertEquals(Moment.NONE, moment(old, current))
+    }
+
     @Test fun matchSummaryPerSet() {
         var m = MatchMotion("m1", 0)
         m = m.withShot(Shot(sw(1f, 0f, 1f, 15f), 1, ShotType.FOREHAND)).withShot(Shot(sw(0f, 1f, -1f, 30f), 2, ShotType.SMASH))
@@ -101,3 +115,4 @@ class WatchSharedTest {
         assertEquals(m.heart, back.heart)
     }
 }
+

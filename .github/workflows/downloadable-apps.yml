@@ -4,7 +4,7 @@ name: PadelPop downloadable phone and watch APKs
 # available through the existing website download links. No store signing credentials are used.
 on:
   push:
-    branches: [main, server-controls-release]
+    branches: [main, server-controls-release, country-profile-release]
     paths:
       # Only the release workflow itself triggers a release. Later web-only changes
       # must not silently update the phone/watch downloads; run this workflow explicitly.
@@ -68,3 +68,4 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update PadelPop downloadable phone and watch APKs"
           # A concurrent main update must not be overwritten. Normal push rejects stale parents.
           git push origin HEAD:main
+

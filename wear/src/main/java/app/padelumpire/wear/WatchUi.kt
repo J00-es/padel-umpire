@@ -234,11 +234,22 @@ fun Icon(d: String, color: Color, size: Int = 20) {
     Image(rememberVectorPainter(v), contentDescription = null, modifier = Modifier.size(size.dp))
 }
 
+/** Render the explicitly chosen country next to a player; team titles and commands stay unchanged. */
+private fun countryFlag(code: String): String {
+    val cc = code.uppercase(java.util.Locale.ROOT)
+    if (!cc.matches(Regex("[A-Z]{2}"))) return ""
+    return cc.map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
+}
+private fun flaggedName(name: String, country: String): String {
+    val flag = countryFlag(country)
+    return if (name.isBlank() || flag.isBlank()) name else "$flag $name"
+}
+
 /** Who serves and from where: "KIM SERVES · RIGHT" on the ball colour. */
 @Composable
 fun ServePill(s: WatchScore, tr: Tr, prefix: String = "") {
     val side = when (s.side) { "LEFT" -> tr("LEFT", "IZQUIERDA"); "RIGHT" -> tr("RIGHT", "DERECHA"); else -> null }
-    val who = s.serverName.ifBlank { if (s.server == "us") s.teamA else s.teamB }
+    val who = flaggedName(s.serverName, s.serverCountry).ifBlank { if (s.server == "us") s.teamA else s.teamB }
     val text = prefix + who + " " + tr("SERVES", "SACA") + (side?.let { " · $it" } ?: "")
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(W.Ball).padding(start = 3.dp, end = 7.dp, top = 1.dp, bottom = 1.dp),
@@ -502,7 +513,7 @@ fun teamLine(s: WatchScore, us: Boolean): String {
 }
 
 private fun playerNames(s: WatchScore, us: Boolean): List<String> {
-    val roster = (if (us) s.playersA else s.playersB).filter(String::isNotBlank)
+    val roster = (if (us) s.playersA else s.playersB).mapIndexed { i, name -> flaggedName(name, s.playerCountry(us, i)) }.filter(String::isNotBlank)
     if (roster.isNotEmpty()) return roster
     // Older phones already provided the joined names. Do not repeat a placeholder team name.
     val label = (if (us) s.nameA else s.nameB).trim()
@@ -534,7 +545,7 @@ private fun WatchServeControls(s: WatchScore, tr: Tr, editPlayer: (() -> Unit)?,
         }
     }
     @Composable fun Name() {
-        if (name != null || editPlayer != null) T(name ?: tr("SELECT", "ELEGIR"), 10.sp, P.ballInk, nameInk.widthIn(max = if (compact) 78.dp else 66.dp))
+        if (name != null || editPlayer != null) T(name?.let { flaggedName(it, s.serverCountry) } ?: tr("SELECT", "ELEGIR"), 10.sp, P.ballInk, nameInk.widthIn(max = if (compact) 78.dp else 66.dp))
     }
     if (compact) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { Direction(); Name() }
     else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { Direction(); Name() }
@@ -736,7 +747,7 @@ fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit, side: B
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Face(avatars.getOrNull(off + idx), players.getOrElse(idx) { "" }, 54, if (first) P.ball else Color.White.copy(alpha = 0.4f))
-                        T(players.getOrElse(idx) { "" }, 15.sp, P.ink, modifier = Modifier.width(66.dp))
+                        T(flaggedName(players.getOrElse(idx) { "" }, s.playerCountry(t == "us", idx)), 15.sp, P.ink, modifier = Modifier.width(66.dp))
                         T(if (side == "RIGHT") tr("RIGHT", "DERECHA") else tr("LEFT", "IZQUIERDA"), 8.sp, if (first) P.ball else P.muted)
                     }
                 }
@@ -758,8 +769,13 @@ fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit, side: B
         Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), modifier = Modifier.graphicsLayer {
             translationY = (if (us) -30f else 30f) * (1 - enter); alpha = enter
         }) {
-            Face(avatars.getOrNull(off), p.getOrElse(0) { "" }, 30, if (us) W.Blue else P.nameB)
-            Face(avatars.getOrNull(off + 1), p.getOrElse(1) { "" }, 30, if (us) W.Blue else P.nameB)
+            for (index in 0..1) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Face(avatars.getOrNull(off + index), p.getOrElse(index) { "" }, 30, if (us) W.Blue else P.nameB)
+                    val flag = countryFlag(s.playerCountry(us, index))
+                    if (flag.isNotEmpty() && p.getOrElse(index) { "" }.isNotBlank()) T(flag, 10.sp, P.ink)
+                }
+            }
         }
     }
     Box(Modifier.fillMaxSize().testTag("serveFirst")) {
@@ -873,7 +889,7 @@ fun ServerPlayerScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit, onDon
             if (player.isNotBlank()) {
                 val side = if (index == 0) "LEFT" else "RIGHT"
                 val selected = s.serverPlayerSide == side || (s.serverPlayerSide == null && s.serverName.equals(player, ignoreCase = true))
-                item { MenuChip(player, if (selected) tr("SERVING NOW", "SACA AHORA") else null,
+                item { MenuChip(flaggedName(player, s.playerCountry(us, index)), if (selected) tr("SERVING NOW", "SACA AHORA") else null,
                     color = if (selected) W.Ball else W.Chip, ink = if (selected) W.BallInk else Color.White) {
                     onCommand(WatchProtocol.serverPlayer(team, side)); onDone()
                 } }
@@ -1069,4 +1085,5 @@ fun StatsScreen(tr: (String, String) -> String, m: MatchMotion?, lang: String, o
         item { MenuChip(tr("Back", "Volver"), onClick = onBack) }
     }
 }
+
 
