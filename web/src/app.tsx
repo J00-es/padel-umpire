@@ -16,7 +16,7 @@ import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
 import { worldEnabled, WorldLogo, WorldGlobe, WorldCourt, WorldVersus, WorldAvatar } from './world'
-import { AvatarControls, EmoteControls, avatarKey, readAppearance, saveAppearance, type RigAppearance, type RigPose } from './world-rig'
+import { AvatarControls, avatarKey, readAppearance, saveAppearance, type RigAppearance, type RigPose } from './world-rig'
 import './world.css'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
@@ -854,7 +854,7 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
         </div>
         <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
           onInput={e => setName((e.target as HTMLInputElement).value.toUpperCase())} />
-        {world&&!photo&&<div class="rig-sheet-controls"><EmoteControls pose={pose} onPlay={play} es={es}/><AvatarControls value={appearance} change={(v,anim)=>{setAppearance(v);play(anim)}} es={es} compact/></div>}
+        {world&&!photo&&<div class="rig-sheet-controls"><AvatarControls value={appearance} change={(v,anim)=>{setAppearance(v);play(anim)}} es={es} compact/></div>}
         {!photo && !world && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
           <Chip label={tr(s, 'MAN', 'HOMBRE')} on={sex === 'm'} onClick={() => setSex(sex === 'm' ? undefined : 'm')} />
           <Chip label={tr(s, 'WOMAN', 'MUJER')} on={sex === 'f'} onClick={() => setSex(sex === 'f' ? undefined : 'f')} />
@@ -1762,8 +1762,7 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
           <div class="rig-stage-glow" aria-hidden="true"/>
           <WorldAvatar look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose={pose} replay={replay} label={pr.name||'Player'}/>
           <div class="rig-stage-name it">{pr.name||tr(s,'YOUR PLAYER','TU JUGADOR')}</div>
-          <div class="rig-stage-lbl it">{tr(s,'PREVIEW POSE','VISTA PREVIA DE POSE')}</div>
-          <EmoteControls pose={pose} onPlay={play} es={es}/>
+          
         </section>
         <div class="rig-panel">
           <div class="rig-name-fields">

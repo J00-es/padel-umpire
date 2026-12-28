@@ -241,10 +241,11 @@ function drawSprite(ctx:CanvasRenderingContext2D,s:Sprite,portrait:boolean){
   ctx.drawImage(s.canvas,0,0,w,h)
   ctx.restore()
 }
-export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:string;portrait?:boolean;appearance?:RigAppearance;avatarKey?:string;personalKit?:boolean;replay?:number}){
+export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:string;portrait?:boolean;appearance?:RigAppearance;avatarKey?:string;personalKit?:boolean;replay?:number;onReady?:()=>void}){
   const cv=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState(false)
   const app=props.appearance??readAppearance(props.avatarKey??avatarKey(props.label),props.look),team=props.personalKit?app.kit:props.look.shirt
   const emote=props.pose==='emote'||EMOTES.includes(props.pose as Emote),kind=emote?'emote':props.pose==='ready'?'ready':'idle',key=JSON.stringify(app)
+  useEffect(()=>{if(props.look.photo||failed)props.onReady?.()},[props.look.photo,failed])
   useEffect(()=>{
     const canvas=cv.current;if(!canvas||props.look.photo)return
     let stopped=false
@@ -254,6 +255,7 @@ export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:str
       const g=canvas.getContext('2d');if(!g)return
       const scale=art.hd||props.portrait?1:1.6;canvas.width=Math.round(art.w*scale);canvas.height=Math.round(art.h*scale);g.setTransform(scale,0,0,scale,0,0)
       drawSprite(g,art,!!props.portrait)
+      props.onReady?.()
     }).catch(()=>{if(!stopped)setFailed(true)})
     return()=>{stopped=true}
   },[key,team,props.pose,props.portrait,props.look.photo,props.replay,props.label,kind])
@@ -274,7 +276,6 @@ export function AvatarControls(p:{value:RigAppearance;change:(v:RigAppearance,pr
     {colors(p.es?'COLOR DE PELO':'HAIR COLOR','hair',HAIR_COLORS,'Wave')}
     {colors(p.es?'COLOR DE PIEL':'SKIN TONE','skin',SKIN_COLORS,'Wave')}
     {colors(p.es?'EQUIPACIÓN':'KIT COLOR','kit',KIT_COLORS,'Victory jump')}
-    {group(p.es?'GESTO FAVORITO':'SIGNATURE EMOTE','emote',EMOTES,'Challenge')}
   </div>
 }
 export function EmoteControls(p:{pose:RigPose;onPlay:(pose:RigPose)=>void;es?:boolean}){

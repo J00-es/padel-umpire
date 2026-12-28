@@ -1,9 +1,9 @@
 // Browser-only PadelPop world experience. The native and installed PWA shells keep their existing screens.
 import { useEffect } from 'preact/hooks'
-import { Bg, img, type Look } from './kit'
-import { WorldAvatar, prewarmRig } from './world-rig'
+import { img } from './kit'
+import { prewarmRig } from './world-rig'
 export { WorldAvatar } from './world-rig'
-import type { Duo } from './vs'
+export { WorldVersus } from './world-cinematic'
 
 export const worldEnabled = () => !((window as any).PadelNative)
   && !(window as any).Capacitor?.isNativePlatform?.()
@@ -33,33 +33,4 @@ export function WorldGlobe(){
 export function WorldCourt(){
   useEffect(()=>{void prewarmRig().catch(()=>{})},[])
   return <img class="world-court-art" src={img('arena-art.webp')} alt="" draggable={false} aria-hidden="true"/>
-}
-export function WorldVersus(p:{blue:Duo;red:Duo;nameL:string;nameR:string;format:string;rule:string;serves:string;friendly:string;formatWord:string;tapLabel:string;play:()=>void}){
-  const fighter=(look:Look,name:string,i:number)=><div class={'world-vs-combatant f'+i} key={i}>
-    <div class="world-vs-gesture"><WorldAvatar look={look} size={480} pose="emote" label={name||'Player'}/></div>
-  </div>
-  return <div class="pop world-versus">
-    <Bg/>
-    <div class="world-faceoff">
-      <div class="world-vs-wash" aria-hidden="true"/>
-      <div class="world-vs-flash" aria-hidden="true"/>
-      <div class="world-vs-title it">{p.friendly}</div>
-      <div class="world-vs-camera">
-        <div class="world-vs-side blue">
-          {fighter(p.blue.partnerLook,p.blue.partner,1)}
-          {fighter(p.blue.leadLook,p.blue.lead,0)}
-        </div>
-        <div class="world-vs-side red">
-          {fighter(p.red.partnerLook,p.red.partner,2)}
-          {fighter(p.red.leadLook,p.red.lead,3)}
-        </div>
-      </div>
-      <div class="world-vs-impact it" aria-hidden="true">VS</div>
-      <div class="world-vs-teamnames it"><span>{p.nameL}</span><span>{p.nameR}</span></div>
-      <div class="world-vs-reveal">
-        <div class="world-vs-format"><small class="it">{p.formatWord}</small><strong class="it">{p.format}</strong><span class="it">{p.rule}</span></div>
-        <button class="world-play world-action it" onClick={p.play}>{p.tapLabel} <span aria-hidden="true">▶</span></button>
-      </div>
-    </div>
-  </div>
 }
