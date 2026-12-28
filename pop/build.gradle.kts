@@ -29,8 +29,11 @@ android {
         minSdk = 26
         targetSdk = 36
         // Play needs a higher number for every upload: CI passes PP_VERSION_CODE (the watch adds 1,000,000).
-        versionCode = System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 6
-        versionName = "4.5"
+        // The phone adds 2,000,000 so it always outnumbers the watch build, which has the same app id: a phone
+        // build then installs over a watch file put on a phone by mistake (keeping the saved matches), and the
+        // watch file can no longer replace the phone app.
+        versionCode = 2_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 7)
+        versionName = "4.6"
     }
 
     signingConfigs {

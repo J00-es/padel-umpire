@@ -546,6 +546,8 @@ function WatchAppButton(p: { s: S }) {
               'Para relojes Wear OS como el Pixel Watch. Muestra el marcador, apunta con un toque y cuenta golpes y pulsaciones. Funciona con la app PadelPop de Android abierta en el móvil.')}</p>
             <p>{tr(s, 'Download it on a computer and install it on the watch with adb (Wireless debugging on the watch, then adb pair, adb connect and adb install).',
               'Descárgala en un ordenador e instálala en el reloj con adb (Depuración inalámbrica en el reloj, luego adb pair, adb connect y adb install).')}</p>
+            {/android/i.test(ua) && <p style={{ color: '#FF8A9B', fontWeight: 700 }}>{tr(s, 'Do not open this file on your phone: it would replace the PadelPop phone app and stop it from opening. For the phone, use GET THE ANDROID APP.',
+              'No abras este archivo en el móvil: sustituiría la app PadelPop del móvil y dejaría de abrirse. Para el móvil, usa DESCARGAR APP ANDROID.')}</p>}
             <div class="btns">
               <button class="later it" onClick={() => setOpen(false)}>{tr(s, 'NOT NOW', 'AHORA NO')}</button>
               <a class="keep it" href={`${import.meta.env.BASE_URL}PadelPopWatch.apk`} download="PadelPopWatch.apk" onClick={() => setOpen(false)}>{tr(s, `DOWNLOAD · ${__WATCH_MB__} MB`, `DESCARGAR · ${__WATCH_MB__} MB`)}</a>
