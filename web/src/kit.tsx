@@ -31,7 +31,7 @@ function shade(hex: string, amt: number) {
   return '#' + [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(c => ('0' + f(c).toString(16)).slice(-2)).join('')
 }
 
-export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?: string; turn?: number; label?: string; style?: JSX.CSSProperties; class?: string }) {
+export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?: string; turn?: number; label?: string; style?: JSX.CSSProperties; class?: string; fullBody?: boolean }) {
   const phase = useMemo(() => (-Math.random() * 3).toFixed(2), [])
   const phase2 = useMemo(() => (-Math.random() * 3).toFixed(2), [])
   const { skin, hair, shirt, style } = p.look
@@ -54,8 +54,8 @@ export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?:
   const blink = { attributeName: 'ry', values: '2.8;2.8;0.3;2.8;2.8', keyTimes: '0;0.9;0.93;0.96;1', dur: '3.9s', begin: b, repeatCount: 'indefinite' }
   return (
     <div role="img" aria-label={p.label ?? 'Player'} class={p.class}
-      style={{ position: 'relative', width: p.size, height: p.size, borderRadius: framed ? '50%' : 0, overflow: framed ? 'hidden' : 'visible', flexShrink: 0, boxShadow: p.ring ? `0 0 0 2px ${p.ring}` : 'none', ...p.style }}>
-      <svg aria-hidden="true" width="100%" height="100%" viewBox="0 0 100 100" style={{ overflow: 'visible' }}>
+      style={{ position: 'relative', width: p.size, height: p.fullBody ? Math.round(p.size*1.35) : p.size, borderRadius: framed ? '50%' : 0, overflow: framed ? 'hidden' : 'visible', flexShrink: 0, boxShadow: p.ring ? `0 0 0 2px ${p.ring}` : 'none', ...p.style }}>
+      <svg aria-hidden="true" width="100%" height="100%" viewBox={p.fullBody ? "0 0 100 135" : "0 0 100 100"} style={{ overflow: 'visible' }}>
         {framed && <>
           <circle cx="50" cy="50" r="50" fill={p.bg!} />
           <circle cx="50" cy="54" r="40" fill={shade(p.bg!, 0.1)} />
@@ -69,6 +69,13 @@ export function Avatar(p: { look: Look; size: number; bg?: string | null; ring?:
         </>}
         <g>
           <animateTransform attributeName="transform" type="translate" values="0 0;0 -2.4;0 0" dur="2.6s" begin={b} repeatCount="indefinite" />
+          {p.fullBody && <g>
+            <path d="M27 92Q50 88 73 92L69 113H52L50 105L48 113H31Z" fill="#222743"/>
+            <path d="M34 111L44 111L43 123L34 123Z M56 111L66 111L66 123L57 123Z" fill={skin}/>
+            <path d="M33 120H44V130H32Z M56 120H67L68 130H56Z" fill="#f3f5ff"/>
+            <path d="M33 122H44V124H33Z M56 122H67V124H56Z" fill={shirt}/>
+            <path d="M32 126L43 126Q45 131 43 133H25Q20 131 26 128Z M57 126L68 126L74 128Q80 132 75 133H57Z" fill="#f7f8ff" stroke="#bac8e3" stroke-width="1"/>
+          </g>}
           <path d="M20 104 C20 84 32 72 50 72 C68 72 80 84 80 104 Z" fill={shirt} />
           <path d="M50 72 C68 72 80 84 80 104 L50 104 Z" fill={shirtDark} />
           <path d="M40 74 C44 82 56 82 60 74 C57 72.6 53.5 72 50 72 C46.5 72 43 72.6 40 74 Z" fill={skinDark} />
