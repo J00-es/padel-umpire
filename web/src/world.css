@@ -410,3 +410,16 @@
 }
 
 .rig-preview-note{display:block;color:#b9abd8;font:500 11px/1.35 system-ui,sans-serif;margin:-4px 0 10px}.world-avatar-idle,.world-arena .cs-f:not(.empty) .cs-breathe,.world-vs-gesture{animation:none!important}
+
+/* Feather the light into space and seat the shoes on the illuminated horizon. */
+.world-player{bottom:calc(100% - 25px)}
+.world-player::before{bottom:-36px;mask-image:radial-gradient(ellipse at 50% 75%,#000 4%,#000 42%,#0000 79%),linear-gradient(to bottom,transparent 0%,#000 14%,#000 80%,transparent 100%);mask-composite:intersect}
+.world-player::after{bottom:-3px}
+@media(max-width:700px),(orientation:portrait){
+ .world-player{bottom:calc(100% - 23px)}
+ .world-player::before{bottom:-33px}
+ .world-vs-combatant.f0{right:-10%}
+ .world-vs-combatant.f3{left:-10%}
+}
+@media (max-height:620px) and (orientation:portrait){.world-player{bottom:calc(100% - 15px)}}
+@media (max-height:500px) and (orientation:landscape){.world-player{bottom:calc(100% - 13px)}}
