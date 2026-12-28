@@ -324,3 +324,42 @@
 }
 @keyframes connected-faceoff-mobile{0%,45%{transform:scale(.94)}75%,100%{transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){.world-vs-camera{animation:none;transform:none}}
+
+/* Avatar-first presentation: the athlete, not the planet, is the hero. */
+.world-planet-wrap{--planet:min(58vw,63dvh,780px);top:65%;left:50%}
+.world-orbit{top:65%;width:min(70vw,900px);height:min(25vw,280px);opacity:.6}
+.world-player{bottom:calc(100% - 13px)}
+.world-player .world-athlete{width:clamp(230px,43dvh,475px)!important;max-width:none}
+.world-player-shadow{bottom:2%;width:30%;height:13px}
+.world-player-name{top:calc(100% + 11px)}
+.world-edit{top:calc(100% + 18px);padding:10px 19px;font-size:13px;min-height:40px}
+.world-player-name+.world-edit{top:calc(100% + 36px)}
+.world-vs-combatant.f1{right:45%}
+.world-vs-combatant.f2{left:45%}
+@media(max-width:700px),(orientation:portrait){
+  .world-planet-wrap{--planet:min(112vw,560px);top:61%;left:50%}
+  .world-orbit{top:61%;width:110vw;height:34vw;opacity:.5}
+  .world-player{bottom:calc(100% - 9px)}
+  .world-player .world-athlete{width:min(92vw,52dvh,420px)!important;max-width:none}
+  .world-player-name{font-size:13px}
+  .world-edit{top:calc(100% + 15px);font-size:13px}
+  .world-player-name+.world-edit{top:calc(100% + 34px)}
+  .world-mobile-play{bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));width:min(89%,390px);min-height:56px;box-shadow:0 6px 0 #91ad08,0 0 25px #cdeb2a80}
+  .rig-stage .rig-athlete{width:min(89vw,39dvh,350px)!important;max-height:none}
+  .rig-stage .rig-athlete.emote{width:min(85vw,33dvh,330px)!important;max-height:none}
+  .world-vs-combatant.f1{right:36%}
+  .world-vs-combatant.f2{left:36%}
+}
+@media (max-height:620px) and (orientation:portrait){
+  .world-planet-wrap{top:56%}
+  .world-orbit{top:56%}
+  .world-player .world-athlete{width:min(86vw,45dvh,350px)!important}
+  .world-mobile-play{bottom:15px;min-height:48px}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .world-planet-wrap{top:61%}
+ .world-orbit{top:61%}
+ .world-player .world-athlete{width:41dvh!important}
+ .world-player-name+.world-edit{top:calc(100% + 20px)}
+ .world-edit{min-height:32px;padding:5px 13px}
+}

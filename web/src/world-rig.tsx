@@ -29,7 +29,7 @@ export function readAppearance(key:string, look:Look): RigAppearance {
 export function saveAppearance(key:string,appearance:RigAppearance){const all=allLooks();all[key]=appearance;localStorage.setItem(STORAGE,JSON.stringify(all))}
 
 // One shared asset cache and animation clock for every character on a screen.
-const atlasNames=['rig-head.webp','rig-body.webp','rig-gear.webp','rig-hands.webp','athletes.webp','athletes-extra.webp','athletes-emote.webp','athletes-extra-emote.webp','athletes-gestures.webp'] as const
+const atlasNames=['rig-head.webp','rig-body.webp','rig-gear.webp','rig-hands.webp','athletes.webp','athletes-extra.webp','athletes-emote.webp','athletes-extra-emote.webp','athletes-gestures.webp','athletes-gestures-bob-long.webp','athletes-gestures-short-curly.webp','athletes-gestures-cap.webp','athletes-extended.webp'] as const
 let atlasPromise:Promise<HTMLImageElement[]>|undefined
 export function prewarmRig(){
   if(!atlasPromise) atlasPromise=Promise.all(atlasNames.map(file=>new Promise<HTMLImageElement>((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=img(file)}))).catch(e=>{atlasPromise=undefined;throw e})
@@ -114,11 +114,21 @@ const sourceDefs:Record<string,{sheet:number;col:number;skin:string;hair:string}
   'Short':{sheet:5,col:2,skin:'#F4C7A5',hair:'#5A3A2A'},'Ponytail':{sheet:5,col:0,skin:'#F4C7A5',hair:'#5A3A2A'},
   'Buzz cut':{sheet:5,col:3,skin:'#CF9670',hair:'#2F2445'},'Bald':{sheet:5,col:2,skin:'#F4C7A5',hair:'#5A3A2A'},
 }
-function spriteDef(app:RigAppearance,kind:'idle'|'ready'|'emote'){
+type SpriteDef={sheet:number;col:number;row:number;skin:string;hair:string;nativeCap:boolean;gesture:number}
+function spriteDef(app:RigAppearance,kind:'idle'|'ready'|'emote',gesture=-1):SpriteDef{
   let d=sourceDefs[app.hairstyle]||sourceDefs.Short
-  if(app.headwear==='Cap'&&app.hairstyle==='Short'){d=rgb(app.skin).reduce((a,b)=>a+b,0)<510?{sheet:4,col:1,skin:'#8E5E40',hair:'#5A3A2A'}:{sheet:4,col:2,skin:'#F4C7A5',hair:'#5A3A2A'}}
-  else if(app.hairstyle==='Short'&&rgb(app.hair).reduce((a,b)=>a+b,0)<130)d=sourceDefs['Buzz cut']
-  return {...d,sheet:kind==='emote'?d.sheet+2:d.sheet,row:kind==='ready'?1:0,nativeCap:d.sheet===4&&(d.col===1||d.col===2)}
+  // Caps use the original fully illustrated capped character, not a pasted hat.
+  const cap=app.headwear==='Cap',dark=rgb(app.skin).reduce((a,b)=>a+b,0)<510
+  if(cap)d=dark?{sheet:4,col:1,skin:'#8E5E40',hair:'#5A3A2A'}:{sheet:4,col:2,skin:'#F4C7A5',hair:'#5A3A2A'}
+  if(kind==='emote'&&gesture>=0){
+    if(cap)return {...d,sheet:11,col:gesture,row:dark?0:1,nativeCap:true,gesture}
+    const lookup:Record<string,[number,number]>={Bun:[8,0],Bob:[9,0],Long:[9,1],Short:[10,0],Curly:[10,1]}
+    const match=lookup[app.hairstyle]
+    if(match)return {...d,sheet:match[0],col:gesture,row:match[1],nativeCap:false,gesture}
+  }
+  const extended=['Ponytail','Buzz cut','Bald'].indexOf(app.hairstyle)
+  if(extended>=0&&!cap)return {sheet:12,col:extended,row:kind==='idle'?0:kind==='ready'?1:2,skin:extended===1?'#CF9670':'#F4C7A5',hair:extended===1?'#2F2445':'#5A3A2A',nativeCap:false,gesture:-1}
+  return {...d,sheet:kind==='emote'?d.sheet+2:d.sheet,row:kind==='ready'?1:0,nativeCap:cap,gesture:-1}
 }
 // Landmarks are measured against the original concept artwork rather than
 // approximating its anatomy with a generic stick figure.
@@ -128,47 +138,57 @@ function landmarks(kind:Sprite['kind'],col:number,extra:boolean){
   const pointing=col===2,raised=col===1||col===3
   return {pointing,raised,neck:v(194,230),head:v(196,133),hip:v(173,323),el:pointing?v(104,302):raised?v(70,253):v(104,278),wl:pointing?v(86,304):raised?v(100,204):v(157,274),er:pointing?v(265,236):v(240,273),wr:pointing?v(329,217):v(287,261),rk:pointing?v(54,218):v(321,164),k1:v(114,380),k2:v(250,374),f1:v(70,442),f2:v(271,444),eye:[v(200,165),v(253,160)]}
 }
-function brighten(c:number[],factor:number){return c.map(x=>Math.max(0,Math.min(255,x*factor)))}
+const ease=(a:number,b:number,x:number)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)}
 function skinTone(d:Uint8ClampedArray,i:number,src:number[],to:number[],strength:number){for(let j=0;j<3;j++){const out=d[i+j]*to[j]/Math.max(1,src[j]);d[i+j]=mix(d[i+j],clamp(out,0,255),strength)}}
-function cleanAndTint(canvas:HTMLCanvasElement,def:ReturnType<typeof spriteDef>,app:RigAppearance,team:string,l:ReturnType<typeof landmarks>){
+// Use only the principal connected character and its antialiased boundary,
+// removing transparent stray pixels in the generated image's matte.
+function cleanMatte(canvas:HTMLCanvasElement){
+ const g=canvas.getContext('2d',{willReadFrequently:true})!,w=canvas.width,h=canvas.height,frame=g.getImageData(0,0,w,h),d=frame.data
+ const mask=new Uint8Array(w*h),stack=new Int32Array(w*h);let best:number[]=[]
+ for(let i=0;i<mask.length;i++)mask[i]=d[i*4+3]>95?1:0
+ for(let i=0;i<mask.length;i++)if(mask[i]===1){let n=1,at=0;stack[0]=i;mask[i]=2;while(at<n){const u=stack[at++],x=u%w,y=Math.floor(u/w);for(const q of [x>0?u-1:-1,x<w-1?u+1:-1,y>0?u-w:-1,y<h-1?u+w:-1])if(q>=0&&mask[q]===1){mask[q]=2;stack[n++]=q}}if(n>best.length)best=Array.from(stack.subarray(0,n))}
+ const keep=new Uint8Array(w*h);let minX=w,minY=h,maxX=0,maxY=0
+ for(const i of best){keep[i]=1;const x=i%w,y=Math.floor(i/w);minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
+ for(let j=0;j<mask.length;j++){let i=j*4;if(d[i+3]<25){d[i+3]=0;continue}if(!keep[j]){const x=j%w,y=Math.floor(j/w);let near=false;for(let a=-2;a<=2&&!near;a++)for(let b=-2;b<=2;b++){const xx=x+a,yy=y+b;if(xx>=0&&xx<w&&yy>=0&&yy<h&&keep[yy*w+xx]){near=true;break}}if(!near)d[i+3]=0}}
+ g.putImageData(frame,0,0)
+ return {x:Math.max(0,minX-3),y:Math.max(0,minY-3),w:Math.min(w,maxX+4)-Math.max(0,minX-3),h:Math.min(h,maxY+4)-Math.max(0,minY-3)}
+}
+function cleanAndTint(canvas:HTMLCanvasElement,def:SpriteDef,app:RigAppearance,team:string,l:ReturnType<typeof landmarks>){
   const g=canvas.getContext('2d',{willReadFrequently:true})!,w=canvas.width,h=canvas.height,frame=g.getImageData(0,0,w,h),d=frame.data
   const srcSkin=rgb(def.skin),srcHair=rgb(def.hair),skin=rgb(app.skin),hair=rgb(app.hair),kit=rgb(team),[kh,ks,kv]=hsv(kit[0],kit[1],kit[2])
-  const maxSkin=Math.max(...srcSkin),maxHair=Math.max(...srcHair)
-  // Remove tiny isolated matte pixels while preserving the original sprite's antialiased edge.
-  const mask=new Uint8Array(w*h),stack=new Int32Array(w*h);let best:number[]=[]
-  for(let i=0;i<mask.length;i++)mask[i]=d[i*4+3]>95?1:0
-  for(let i=0;i<mask.length;i++)if(mask[i]===1){let n=1,at=0;stack[0]=i;mask[i]=2;while(at<n){const u=stack[at++],x=u%w,y=Math.floor(u/w);for(const q of [x>0?u-1:-1,x<w-1?u+1:-1,y>0?u-w:-1,y<h-1?u+w:-1])if(q>=0&&mask[q]===1){mask[q]=2;stack[n++]=q}}if(n>best.length)best=Array.from(stack.subarray(0,n))}
-  const keep=new Uint8Array(w*h);for(const i of best)keep[i]=1
-  for(let j=0;j<mask.length;j++){let i=j*4;if(d[i+3]<25){d[i+3]=0;continue}if(!keep[j]){const x=j%w,y=Math.floor(j/w);let near=false;for(let a=-2;a<=2&&!near;a++)for(let b=-2;b<=2;b++){const xx=x+a,yy=y+b;if(xx>=0&&xx<w&&yy>=0&&yy<h&&keep[yy*w+xx]){near=true;break}}if(!near){d[i+3]=0;continue}}
-    const x=j%w,y=Math.floor(j/w),r=d[i],gg=d[i+1],b=d[i+2],[hh,s,vl]=hsv(r,gg,b),warm=hh<56&&r>gg*1.025&&r>b*1.07
-    if(hh>185&&hh<245&&s>.20&&vl>.42){const amount=Math.min(1,(s-.2)*7);const out=h2rgb((kh+(hh-215)*.23+360)%360,Math.min(.97,ks<.12?.04:s*.8+ks*.2),clamp(vl*(.91+.14*kv),.08,1));for(let k=0;k<3;k++)d[i+k]=mix(d[i+k],out[k],amount)}
-    else if(y<l.neck.y-2&&Math.abs(x-l.head.x)<125&&((warm&&(maxHair<maxSkin*.88?Math.max(r,gg,b)<maxSkin*.80:(s>.62&&b/r<.43)))||(hh>235&&hh<335&&s>.12&&vl<.72))){
-      // Hair is darkest at the roots; keep the actual painted highlights.
-      const level=Math.max(r,gg,b)/Math.max(1,maxHair),out=hair.map(k=>level>1?k+(255-k)*Math.min(.62,(level-1)*.52):k*level)
-      if(app.hair!==def.hair)for(let k=0;k<3;k++)d[i+k]=mix(d[i+k],out[k],.84)
-    }else if(warm&&vl>.26&&app.skin!==def.skin)skinTone(d,i,srcSkin,skin,.72)
+  const maxSkin=Math.max(...srcSkin),maxHair=Math.max(...srcHair),blueTeam=kh>190&&kh<230
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+3]===0)continue
+    const j=i/4,x=j%w,y=Math.floor(j/w),r=d[i],gg=d[i+1],b=d[i+2],[hh,s,vl]=hsv(r,gg,b)
+    // Only the saturated blue painted fabric and racket face are recolored.
+    // The dark navy frame, eyebrows, eyes, outlines and shorts stay intact.
+    const blues=ease(178,195,hh)*(1-ease(231,248,hh))*ease(.19,.42,s)*ease(.40,.64,vl)
+    if(blues>.005&&!blueTeam){const out=h2rgb((kh+(hh-215)*.23+360)%360,Math.min(.97,ks<.12?.04:s*.8+ks*.2),clamp(vl*(.91+.14*kv),.08,1));for(let k=0;k<3;k++)d[i+k]=mix(d[i+k],out[k],blues);continue}
+    const warm=(1-ease(47,62,hh))*ease(1.015,1.08,r/Math.max(1,gg))*ease(1.02,1.15,r/Math.max(1,b))
+    const faceD=Math.hypot((x-(l.head.x+12))/67,(y-(l.head.y+28))/63)
+    const headArea=(1-ease(l.neck.y-30,l.neck.y+8,y))*(1-ease(108,150,Math.abs(x-l.head.x)))
+    const awayRacket=ease(57,95,Math.hypot(x-l.rk.x,y-l.rk.y))
+    const darkHair=(maxHair<maxSkin*.88?1-ease(maxSkin*.62,maxSkin*.85,Math.max(r,gg,b)):ease(.50,.75,s))*warm
+    const purpleHair=ease(245,266,hh)*(1-ease(317,344,hh))*ease(.11,.26,s)*(1-ease(.52,.72,vl))
+    // Smooth confidence blend avoids hard color islands at the hairline.
+    const hairMask=def.nativeCap||app.hairstyle==='Bald'?0:headArea*ease(.62,1.12,faceD)*awayRacket*ease(.10,.24,vl)*Math.max(darkHair,purpleHair)
+    if(hairMask>.006&&app.hair.toUpperCase()!==def.hair.toUpperCase()){
+      const level=Math.max(r,gg,b)/Math.max(1,maxHair),out=hair.map(k=>level>1?k+(255-k)*Math.min(.60,(level-1)*.49):k*level)
+      for(let k=0;k<3;k++)d[i+k]=mix(d[i+k],out[k],hairMask*.80)
+    }
+    const skinMask=warm*(1-hairMask)*ease(.25,.39,vl)
+    if(skinMask>.006&&app.skin.toUpperCase()!==def.skin.toUpperCase())skinTone(d,i,srcSkin,skin,skinMask*.65)
   }
   g.putImageData(frame,0,0)
 }
-function compositeHead(canvas:HTMLCanvasElement,images:HTMLImageElement[],app:RigAppearance,team:string,l:ReturnType<typeof landmarks>,def:ReturnType<typeof spriteDef>){
-  // Keep the accepted entire sprite intact for its original six hair types.
-  // Additional haircuts use a single fitted head illustration, not segmented limbs.
-  const special=['Ponytail','Buzz cut','Bald'].includes(app.hairstyle)
-  const g=canvas.getContext('2d')!,headW=canvas.height===500?182:168,headH=canvas.height===500?185:180
-  if(special){
-    const base=buildArt(images,app,team),[cx,cy,e1x,e1y,e2x,e2y,mx,my]=base.face,sc=.48
-    const px=l.neck.x,py=l.neck.y-4
-    g.save();g.globalCompositeOperation='destination-out';g.beginPath();g.ellipse(l.head.x,l.head.y-8,headW*.64,headH*.62,0,0,Math.PI*2);g.fill();g.restore()
-    g.save();g.translate(px,py);g.scale(sc,sc);g.drawImage(base.head,-cx,-cy);g.fillStyle='#15101d'
-    for(const [x,y] of [[e1x,e1y],[e2x,e2y]]){g.beginPath();g.ellipse(x-cx,y-cy,12,17,0,0,Math.PI*2);g.fill()}
-    g.strokeStyle='#15101d';g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(mx-cx-20,my-cy-6);g.quadraticCurveTo(mx-cx,my-cy+14,mx-cx+23,my-cy-8);g.stroke();g.restore()
-  }
-  if(app.headwear!=='None'&&!def.nativeCap){
-    const i=HEADWEAR.indexOf(app.headwear)-1,gear=cut(images[2],GEAR[i],'gear'+i,'kit',app,team),cap=app.headwear==='Cap',visor=app.headwear==='Visor'
-    const ww=cap?headW*1.22:visor?headW*1.13:headW*.94,hh=gear.height/gear.width*ww,x=l.head.x-ww*.51,y=l.head.y-(cap?96:visor?55:64)
-    if(cap){g.save();g.globalCompositeOperation='destination-out';g.beginPath();g.rect(l.head.x-headW*.63,0,headW*1.30,y+hh*.72);g.fill();g.restore()}
-    g.drawImage(gear,x,y,ww,hh)
-  }
+function compositeHead(canvas:HTMLCanvasElement,images:HTMLImageElement[],app:RigAppearance,team:string,l:ReturnType<typeof landmarks>,def:SpriteDef){
+  // Visor and headband sit on top of the existing continuous painted head.
+  // Never erase or replace a hairstyle or face to attach another part.
+  if(app.headwear!=='Visor'&&app.headwear!=='Headband')return
+  const g=canvas.getContext('2d')!,headW=canvas.height===500?182:168,visor=app.headwear==='Visor'
+  const i=HEADWEAR.indexOf(app.headwear)-1,gear=cut(images[2],GEAR[i],'gear'+i,'kit',app,team)
+  const ww=visor?headW*1.04:headW*.88,hh=gear.height/gear.width*ww,x=l.head.x-ww*.51+4,y=l.head.y-(visor?53:58)
+  g.drawImage(gear,x,y,ww,hh)
 }
 function createMesh(w:number,h:number,l:ReturnType<typeof landmarks>,canvas:HTMLCanvasElement):Mesh{
   const cols=20,rows=22,uv=new Float32Array((cols+1)*(rows+1)*2),xy=new Float32Array(uv.length),inds:number[]=[],weights=new Float32Array((cols+1)*(rows+1)*12)
@@ -191,26 +211,25 @@ function gestureLandmarks(col:number){
   if(col===2)return {...l,raised:true,head:v(163,116),neck:v(171,201),hip:v(169,280),el:v(98,185),wl:v(68,139),er:v(244,215),wr:v(270,186),rk:v(300,106),k1:v(143,340),k2:v(229,335),f1:v(104,380),f2:v(182,414)}
   return {...l,raised:true,head:v(172,155),neck:v(181,240),hip:v(160,326),el:v(61,234),wl:v(47,223),er:v(226,267),wr:v(268,291),rk:v(337,282),k1:v(108,383),k2:v(237,381),f1:v(63,448),f2:v(254,450)}
 }
-function originalHeadOnGesture(canvas:HTMLCanvasElement,l:ReturnType<typeof landmarks>,original:Sprite,app:RigAppearance){
-  const g=canvas.getContext('2d')!,head=document.createElement('canvas');head.width=400;head.height=215;const h=head.getContext('2d')!
-  // Head cutout follows the existing painted head outline and excludes the racket.
-  h.beginPath();for(const [i,p] of [[30,0],[289,0],[302,86],[275,101],[277,180],[250,208],[125,209],[27,211]].entries())i?h.lineTo(p[0],p[1]):h.moveTo(p[0],p[1]);h.closePath();h.clip();h.drawImage(original.canvas,0,0)
-  // The head is a single patch at the neck seam, not an array of body pieces.
-  g.save();g.globalCompositeOperation='destination-out';g.beginPath();const x=l.head.x,y=l.head.y
-  g.ellipse(x-3,y-12,89,101,0,0,Math.PI*2);g.fill();g.restore()
-  const scale=1.02;g.drawImage(head,l.neck.x-199*scale,l.neck.y-195*scale,400*scale,215*scale)
-}
 function spriteArt(images:HTMLImageElement[],app:RigAppearance,team:string,kind:Sprite['kind'],choice:RigPose=kind==='emote'?'emote':kind){
   const name=choice==='emote'?app.emote:choice,gesture=kind==='emote'?['Wave','Peace sign','Victory jump','Racket swing'].indexOf(name):-1
   const key=JSON.stringify([app.hairstyle,app.headwear,app.skin,app.hair,app.racket,team,kind,gesture])
   const cached=spriteCache.get(key);if(cached)return cached
-  const baseDef=spriteDef(app,kind),def=gesture>=0?{sheet:8,col:gesture,row:0,skin:'#F4C7A5',hair:'#5A3A2A',nativeCap:false}:baseDef,image=images[def.sheet],rows=kind==='emote'?1:2,sw=image.naturalWidth/4,sh=image.naturalHeight/rows,w=400,h=kind==='emote'?500:400
+  const def=spriteDef(app,kind,gesture),image=images[def.sheet],cols=def.sheet===12?3:4,rows=def.sheet===12?3:def.sheet>=9?2:kind==='emote'?1:2,sw=image.naturalWidth/cols,sh=image.naturalHeight/rows,w=400,h=kind==='emote'?500:400
   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
-  const g=canvas.getContext('2d')!;g.drawImage(image,sw*def.col,sh*def.row,sw,sh,0,0,w,h)
-  const l=gesture>=0?gestureLandmarks(gesture):landmarks(kind,def.col,def.sheet===5||def.sheet===7)
+  const g=canvas.getContext('2d')!
+  if(def.sheet>=9){
+    // Fit each authored drawing proportionally; never stretch a character
+    // to the aspect ratio of an atlas cell. Align the feet to the same floor.
+    const raw=document.createElement('canvas');raw.width=Math.floor(sw);raw.height=Math.floor(sh)
+    raw.getContext('2d')!.drawImage(image,sw*def.col,sh*def.row,sw,sh,0,0,raw.width,raw.height)
+    const box=cleanMatte(raw),maxH=h===500?455:380,scale=Math.min(382/Math.max(1,box.w),maxH/Math.max(1,box.h))
+    const dw=box.w*scale,dh=box.h*scale,base=h-(def.gesture===2?54:h===500?21:8)
+    if(box.w>0&&box.h>0)g.drawImage(raw,box.x,box.y,box.w,box.h,(w-dw)/2,base-dh,dw,dh)
+  }else{g.drawImage(image,sw*def.col,sh*def.row,sw,sh,0,0,w,h);cleanMatte(canvas)}
+  const l=def.gesture>=0?gestureLandmarks(def.gesture):landmarks(kind,def.sheet===12?0:def.col,def.sheet===5||def.sheet===7)
   cleanAndTint(canvas,def,app,team,l)
-  if(gesture>=0&&app.hairstyle!=='Bun'){const orig=spriteArt(images,app,team,'idle','idle');originalHeadOnGesture(canvas,l,orig,app)}
-  else compositeHead(canvas,images,app,team,l,def)
+  compositeHead(canvas,images,app,team,l,def)
   const sprite:Sprite={canvas,w,h,kind,...l,mesh:createMesh(w,h,l,canvas)}
   if(spriteCache.size>100){for(const x of spriteCache.values())if(x.texture&&gpu)gpu.gl.deleteTexture(x.texture);spriteCache.clear()}
   spriteCache.set(key,sprite);return sprite
@@ -239,8 +258,8 @@ function meshPose(sprite:Sprite,t:number,choice:RigPose,app:RigAppearance,portra
   const name=choice==='emote'?app.emote:choice
   if(!live){
     const pulse=Math.sin(cycle*6),smooth=Math.sin(cycle*3.1)
-    if(name==='Wave'||name==='Peace sign'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;dx[hand]+=a*(5+4*pulse);dy[hand]-=a*(4+5*smooth);dx[el]+=a*3;dy[el]-=a*3;headAngle+=a*.04}
-    else if(name==='Fist pump'||name==='Challenge'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;dy[hand]-=a*(6+5*pulse);dx[hand]-=a*4;dy[el]-=a*3;dy[0]-=a*2;headAngle+=a*.025}
+    if(name==='Wave'||name==='Peace sign'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;const pivot=sprite.pointing?sprite.er:sprite.el,tip=sprite.pointing?sprite.wr:sprite.wl,theta=a*(.07+.10*pulse),xx=tip.x-pivot.x,yy=tip.y-pivot.y;dx[el]+=a*2;dy[el]-=a*2;dx[hand]+=dx[el]+Math.cos(theta)*xx-Math.sin(theta)*yy-xx;dy[hand]+=dy[el]+Math.sin(theta)*xx+Math.cos(theta)*yy-yy;headAngle+=a*.025}
+    else if(name==='Fist pump'||name==='Challenge'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;const pivot=sprite.pointing?sprite.er:sprite.el,tip=sprite.pointing?sprite.wr:sprite.wl,theta=-a*(.07+.10*pulse),xx=tip.x-pivot.x,yy=tip.y-pivot.y;dy[el]-=a*3;dx[hand]+=Math.cos(theta)*xx-Math.sin(theta)*yy-xx;dy[hand]+=dy[el]+Math.sin(theta)*xx+Math.cos(theta)*yy-yy;dy[0]-=a*2;headAngle+=a*.025}
     else if(name==='Racket swing'){const hand=sprite.pointing?4:6,el=sprite.pointing?3:5;dx[hand]+=a*13*smooth;dy[hand]+=a*9*pulse;dx[el]+=a*4*smooth;dx[7]+=a*13*smooth;dy[7]+=a*9*pulse;racketAngle+=a*.23*smooth;dx[1]+=a*5*smooth;headAngle+=a*.04*smooth}
     else if(name==='Victory jump'){jump=-a*(8+Math.max(0,Math.sin(cycle*3.0))*15);dy[4]-=a*(7+5*pulse);dy[6]-=a*6;dy[7]-=a*6;dy[8]+=a*4;dy[9]+=a*4;dy[2]+=a*2}
   }
