@@ -36,14 +36,14 @@ object WatchProtocol {
     const val VOICE_OFF = "voice:off"
     const val LOUDER = "vol:+"
     const val SOFTER = "vol:-"
-    /** The umpire's language: "lang:EN", "lang:ES", "lang:CA", "lang:KO". */
+    /** The umpire's language: "lang:EN", "lang:ES", "lang:CA". */
     fun lang(code: String) = "lang:$code"
     /** Who serves first: the team and the player, by the side they play ("first:us:LEFT"). */
     fun first(team: String, side: String) = "first:$team:$side"
     /** One step on a number: kind is points, games or sets; team us or them; delta +1 or -1 ("edit:games:us:-1"). */
     fun edit(kind: String, team: String, delta: Int) = "edit:$kind:$team:${if (delta > 0) "+1" else "-1"}"
 
-    val LANGUAGES = listOf("EN" to "English", "ES" to "Español", "CA" to "Català", "KO" to "한국어")
+    val LANGUAGES = listOf("EN" to "English", "ES" to "Español", "CA" to "Català")
 
     val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 }
@@ -80,7 +80,7 @@ data class WatchScore(
     /** Blue's players by side: left, then right ("" when not named). */
     val playersA: List<String> = emptyList(),
     val playersB: List<String> = emptyList(),
-    /** The umpire's voice is on, and its language ("EN", "ES", "CA", "KO"). */
+    /** The umpire's voice is on, and its language ("EN", "ES", "CA"). */
     val voiceOn: Boolean = true,
     val voiceLang: String = "EN",
     /** The umpire's voice, for example "GEORGE". */

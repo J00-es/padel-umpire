@@ -13,6 +13,7 @@ import com.google.android.gms.wearable.Wearable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -24,7 +25,11 @@ import kotlinx.coroutines.tasks.await
  * watch shows its watch face.
  */
 object PhoneLink {
-    enum class Status { UNKNOWN, CONNECTED, NO_PHONE }
+    /**
+     * CONNECTED: the phone app answered. NO_APP: the phone is in reach but PadelPop isn't open on it, so taps can't
+     * score (the score shown may be old). NO_PHONE: the phone is out of reach.
+     */
+    enum class Status { UNKNOWN, CONNECTED, NO_APP, NO_PHONE }
 
     private val _score = MutableStateFlow<WatchScore?>(null)
     val score: StateFlow<WatchScore?> = _score
@@ -34,6 +39,8 @@ object PhoneLink {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var started = false
     private var lastOwnTap = 0L
+    /** When the phone app last sent a score (it answers "hello" and every point or undo with one). */
+    @Volatile private var lastHeard = 0L
     private lateinit var app: Context
 
     private val listener = DataClient.OnDataChangedListener { events ->
@@ -57,15 +64,22 @@ object PhoneLink {
         hello()
     }
 
-    private fun hello() = scope.launch { send(WatchProtocol.HELLO) }
+    private fun hello() = scope.launch { if (send(WatchProtocol.HELLO)) expectAnswer(SystemClock.uptimeMillis(), 3_000) }
+
+    /** The phone app answers within a moment when it is open; if it doesn't, say so on the watch instead of a score that looks stuck. */
+    private fun expectAnswer(sentAt: Long, waitMs: Long) = scope.launch {
+        delay(waitMs)
+        if (lastHeard < sentAt && _status.value != Status.NO_PHONE) _status.value = Status.NO_APP
+    }
 
     /** For tests and the preview. */
-    fun show(s: WatchScore?) { _score.value = s; if (s != null) _status.value = Status.CONNECTED }
+    fun show(s: WatchScore?, status: Status = Status.CONNECTED) { _score.value = s; if (s != null) _status.value = status }
 
     private fun read(json: String?) {
         val s = json?.let { WatchScore.decode(it) } ?: return
         val before = _score.value
         _score.value = s
+        lastHeard = SystemClock.uptimeMillis()
         _status.value = Status.CONNECTED
         if (!::app.isInitialized) return
         when (moment(before, s)) {
@@ -81,18 +95,30 @@ object PhoneLink {
     /** Sends one command to the phone. Returns false when no phone is connected. */
     suspend fun send(cmd: String): Boolean {
         if (!::app.isInitialized) return false
-        if (cmd == WatchProtocol.POINT_US || cmd == WatchProtocol.POINT_THEM) lastOwnTap = SystemClock.uptimeMillis()
-        return sendTo(WatchProtocol.COMMAND_PATH, cmd.toByteArray())
+        val now = SystemClock.uptimeMillis()
+        val point = cmd == WatchProtocol.POINT_US || cmd == WatchProtocol.POINT_THEM
+        if (point) lastOwnTap = now
+        val ok = sendTo(WatchProtocol.COMMAND_PATH, cmd.toByteArray())
+        // A point (or an undo with points to take back) always changes the score, so the phone always answers it.
+        if (ok && (point || (cmd == WatchProtocol.UNDO && (_score.value?.rallies ?: 0) > 0))) expectAnswer(now, 2_500)
+        return ok
     }
 
     suspend fun sendStats(json: String) = sendTo(WatchProtocol.STATS_PATH, json.toByteArray())
 
-    private suspend fun sendTo(path: String, data: ByteArray): Boolean = runCatching {
-        val nodes = Wearable.getNodeClient(app).connectedNodes.await()
-        if (nodes.isEmpty()) { _status.value = Status.NO_PHONE; return false }
-        nodes.forEach { Wearable.getMessageClient(app).sendMessage(it.id, path, data).await() }
-        true
-    }.getOrElse { _status.value = Status.NO_PHONE; false }
+    /** The phone, once found: looking it up again on every tap made each tap slower. Found again if a send fails. */
+    @Volatile private var phones: List<String> = emptyList()
+
+    private suspend fun findPhones(): List<String> =
+        Wearable.getNodeClient(app).connectedNodes.await().map { it.id }.also { phones = it }
+
+    private suspend fun sendTo(path: String, data: ByteArray): Boolean {
+        val client = Wearable.getMessageClient(app)
+        suspend fun to(ids: List<String>) = ids.isNotEmpty() && ids.map { runCatching { client.sendMessage(it, path, data).await(); true }.getOrDefault(false) }.any { it }
+        val ok = runCatching { to(phones) || to(findPhones()) }.getOrDefault(false)
+        if (!ok) _status.value = Status.NO_PHONE
+        return ok
+    }
 
     fun command(cmd: String) = scope.launch { send(cmd) }
 

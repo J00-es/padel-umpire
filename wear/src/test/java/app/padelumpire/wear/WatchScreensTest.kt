@@ -180,6 +180,28 @@ class WatchScreensTest {
         rule.onNodeWithText("3 shots · hardest 90").assertExists()
     }
 
+    @Test fun catalan() {
+        PhoneLink.show(score.copy(lang = "ca", rallies = 0))
+        app()
+        shot("score_ca")
+        rule.onNodeWithText("DRETA").assertExists()
+        rule.onNodeWithText("TOCA UNA MEITAT PER PUNTUAR").assertExists()
+        assertEquals("12 cops · màx 80", Lang.translate("12 shots · hardest 80", "ca"))
+        assertEquals("Punt BLAUS", Lang.translate("Point BLAUS", "ca"))
+        assertEquals("Something new", Lang.translate("Something new", "ca"))
+        assertEquals("12 shots · hardest 80", Lang.translate("12 shots · hardest 80", "ko"))
+    }
+
+    @Test fun phoneAppClosedIsSaidNotFrozen() {
+        PhoneLink.show(score, PhoneLink.Status.NO_APP)
+        app()
+        shot("phone_app_closed")
+        rule.onNodeWithText("PHONE APP CLOSED").assertExists()
+        PhoneLink.show(score)
+        rule.waitForIdle()
+        rule.onNodeWithText("PHONE APP CLOSED").assertDoesNotExist()
+    }
+
     @Test fun ambientAndNoPhone() {
         PhoneLink.show(score)
         app(ambient = true)
