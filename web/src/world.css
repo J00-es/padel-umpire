@@ -566,3 +566,122 @@
 
 /* The original arena art is blue-left; mirror only the scenery to match the world preview matchup. */
 .world-arena .cs-floor .world-court-art{transform:scaleX(-1)}
+
+
+/* Browser-only settings: keep the original angular arcade tiles and neon
+   actions, on the same deep-space palette as the home and character arena.
+   Stars here are static, not gameplay motion. */
+.web-settings .pop,
+.web-settings .pop-bg,
+.web-settings .ctl-dark {
+  background: radial-gradient(ellipse at 63% 49%, #3d1a9470, transparent 46%),
+    radial-gradient(ellipse at 60% 68%, #21115b, #0d0a29 52%, #09071e 86%);
+}
+.web-settings .pop-bg i {
+  opacity: .20;
+  filter: blur(20px);
+  animation: none;
+}
+.web-settings.web-no-stars :is(.pop-bg,.ctl-dark)::before,
+.web-settings.web-no-stars :is(.pop-bg,.ctl-dark)::after {
+  content: '';
+  animation: none;
+  transform: none;
+  will-change: auto;
+  opacity: .50;
+}
+.web-settings .world-settings-menu .mid-col {
+  width: min(810px, 100%);
+  gap: clamp(10px, 1.8dvh, 17px);
+}
+.web-settings .world-settings-menu .logo-row.center {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) auto 44px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-bottom: 4px;
+}
+.web-settings .world-settings-menu .logo-row.center :is(.pback,.ptag,.sound-btn) {
+  position: static;
+}
+.web-settings .world-settings-menu .logo-row .logo-btn {
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.web-settings .world-settings-menu .logo-row .logo {
+  max-width: 100%;
+  height: auto;
+}
+.web-settings .world-settings-menu .ptag {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.web-settings .world-settings-menu .volt-btn {
+  min-height: 64px;
+  height: clamp(66px, 10dvh, 88px) !important;
+  padding-inline: clamp(20px, 4vw, 32px);
+}
+.web-settings .world-settings-menu :is(.tiles2,.tiles3) {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: clamp(9px, 1.5vw, 16px);
+}
+.web-settings .world-settings-menu .tile-pop {
+  height: auto !important;
+  min-height: clamp(82px, 12dvh, 120px);
+  padding: clamp(11px, 2vw, 19px) clamp(17px, 2.8vw, 25px);
+  gap: 6px;
+  background: linear-gradient(125deg,#2c1f55,#100c24 88%);
+  box-shadow: inset 0 -3px 0 #6940bf80;
+}
+.web-settings .world-settings-menu .tile-pop .t {
+  font-size: clamp(15px, 1.75vw, 21px);
+  line-height: 1.06;
+}
+.web-settings .world-settings-menu .tile-pop .s {
+  font-size: clamp(10px, 1.25vw, 13px);
+  line-height: 1.2;
+}
+.web-settings .world-settings-menu .tile-pop :is(.t,.s) {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.web-settings .world-settings-menu .tile-pop:hover,
+.web-settings .world-settings-menu .tile-pop:focus-visible {
+  filter: brightness(1.23);
+  box-shadow: inset 0 -3px 0 #b18cf4;
+}
+.web-settings .world-settings-menu .install-btn { background: #100c24b3; }
+.web-settings .pcard {
+  background: #15102de8;
+  border-color: #5a41868c;
+}
+@media (max-width: 640px) {
+  .web-settings .world-settings-menu .mid-col { width: min(470px,100%); }
+  .web-settings .world-settings-menu :is(.tiles2,.tiles3) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .web-settings .world-settings-menu .tile-pop { min-height: 78px; }
+}
+@media (max-width: 460px) {
+  .web-settings .world-settings-menu .logo-row.center {
+    grid-template-columns: 44px minmax(0,1fr) 44px;
+    grid-template-rows: auto auto;
+    gap: 4px 10px;
+  }
+  .web-settings .world-settings-menu .logo-row .pback { grid-column:1; grid-row:1/3; }
+  .web-settings .world-settings-menu .logo-row .logo-btn { grid-column:2; grid-row:1; }
+  .web-settings .world-settings-menu .logo-row .ptag { grid-column:2; grid-row:2; justify-self:center; padding: 2px 8px; }
+  .web-settings .world-settings-menu .logo-row .sound-btn { grid-column:3; grid-row:1/3; }
+  .web-settings .world-settings-menu .volt-btn .col > span:first-child { font-size: clamp(23px,6.6vw,30px)!important; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .web-settings .world-settings-menu .mid-col { gap:8px; }
+  .web-settings .world-settings-menu .logo-row.center { margin-bottom: 0; min-height:42px; }
+  .web-settings .world-settings-menu .volt-btn { height:58px!important; min-height:58px; }
+  .web-settings .world-settings-menu .tile-pop { min-height:58px; padding-block:8px; gap:3px; }
+  .web-settings .world-settings-menu .tile-pop .t { font-size:15px; }
+  .web-settings .world-settings-menu .tile-pop .s { font-size:11px; }
+}

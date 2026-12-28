@@ -48,6 +48,8 @@ const displayTeams = (redFirst = worldEnabled()): [Team, Team] => redFirst ? ['T
 const displaySet = (label: string, redFirst: boolean) => redFirst ? String(label||'').replace(/^(\d+)([–-])(\d+)/, '$3$2$1') : label
 /** Aerial is a test copy of Court: the same board, but the serve half is shown as seen from above the court. */
 const isCourt = (t: Theme) => t === 'court' || t === 'aerial'
+// The menu and its settings sub-pages share the web-only cosmic backdrop.
+const WEB_SETTINGS_SCREENS: Screen[] = ['paused','announcer','myvoice','controls','theme','rules','history','help','card','backup','share']
 const themeClass = (t: Theme) => t === 'aerial' ? 'theme-court theme-aerial' : `theme-${t}`
 
 // ---------- Small helpers ----------
@@ -385,7 +387,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
-    <div class={`app ${themeClass(theme)} ${worldEnabled() && !['home','add','vs'].includes(screen) ? 'web-no-stars' : ''}`}>
+    <div class={`app ${themeClass(theme)} ${worldEnabled() && !['home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
       <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
@@ -910,6 +912,9 @@ function Vs(p: { s: S; play: () => void }) {
     return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`) }
   }
   const names = (t: Team) => {
+    // Respect the actual team name entered on Choose Players in the web preview.
+    const own = worldEnabled() ? local.get<Record<string,string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim() : ''
+    if (own) return own.toUpperCase()
     const a = (t === 'US' ? [L.usLeft, L.usRight] : [L.themLeft, L.themRight]).filter(Boolean)
     return a.length ? a.join(' · ').toUpperCase() : t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')
   }
@@ -1414,14 +1419,14 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
   const resume = () => go(fromScore || live ? 'score' : 'home')
   // Everything in one column in the middle; the tiles go two or three across with the screen.
   return (
-    <div class="pop">
-      <Bg />
+    <div class={`pop ${worldEnabled() ? 'world-settings-menu' : ''}`}>
+      <Bg still={worldEnabled()} />
       <div class={`pop-scroll center-col ${vp.portrait ? 'tall' : 'wide'}`}>
         <div class="mid-col">
           <div class="logo-row center">
             <button class="pback" onClick={resume} aria-label="Back">{backIcon}</button>
             <button class="logo-btn" onClick={() => go('home')} aria-label={tr(s, 'PadelPop home', 'Inicio de PadelPop')}><Logo width={vp.portrait ? Math.min(190, vp.w - 200) : 190} /></button>
-            <span class="ptag it">{tr(s, 'PAUSED', 'EN PAUSA')}</span>
+            <span class="ptag it">{worldEnabled() && !live && !fromScore ? tr(s, 'SETTINGS', 'AJUSTES') : tr(s, 'PAUSED', 'EN PAUSA')}</span>
             <SoundToggle s={s} />
           </div>
           {live || fromScore ? (

@@ -59,7 +59,7 @@ export function WorldVersus(p:Props){
       {fighter(duo.leadLook,duo.lead,'front',idx+1)}
     </div>
     <div class="cinematic-team-intro it" style={{"--name-scale":Math.min(1,7/Math.max(1,(duo.partner||"").length,(duo.lead||"").length))} as any}>
-      <small>{side==='red'?(es?'EQUIPO ROJO':'TEAM RED'):(es?'EQUIPO AZUL':'TEAM BLUE')}</small>
+      {(duo.partner||duo.lead) && <small>{names}</small>}
       {(duo.partner||duo.lead)?<><strong>{duo.partner}</strong><strong>{duo.lead}</strong></>:<strong>{names}</strong>}
       <i aria-hidden="true"/>
     </div>
