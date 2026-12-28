@@ -582,15 +582,15 @@
   filter: blur(20px);
   animation: none;
 }
-.web-settings.web-no-stars :is(.pop-bg,.ctl-dark)::before,
-.web-settings.web-no-stars :is(.pop-bg,.ctl-dark)::after {
+.app.web-settings.web-no-stars .pop :is(.pop-bg,.ctl-dark)::before,
+.app.web-settings.web-no-stars .pop :is(.pop-bg,.ctl-dark)::after {
   content: '';
   animation: none;
   transform: none;
   will-change: auto;
   opacity: .50;
 }
-.web-settings .world-settings-menu .mid-col {
+.web-settings .world-settings-menu .center-col .mid-col {
   width: min(810px, 100%);
   gap: clamp(10px, 1.8dvh, 17px);
 }
@@ -625,6 +625,7 @@
 }
 .web-settings .world-settings-menu :is(.tiles2,.tiles3) {
   grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-auto-rows: 1fr;
   gap: clamp(9px, 1.5vw, 16px);
 }
 .web-settings .world-settings-menu .tile-pop {
@@ -636,7 +637,7 @@
   box-shadow: inset 0 -3px 0 #6940bf80;
 }
 .web-settings .world-settings-menu .tile-pop .t {
-  font-size: clamp(15px, 1.75vw, 21px);
+  font-size: clamp(15px, 1.65vw, 20px);
   line-height: 1.06;
 }
 .web-settings .world-settings-menu .tile-pop .s {
@@ -659,7 +660,7 @@
   border-color: #5a41868c;
 }
 @media (max-width: 640px) {
-  .web-settings .world-settings-menu .mid-col { width: min(470px,100%); }
+  .web-settings .world-settings-menu .center-col .mid-col { width: min(470px,100%); }
   .web-settings .world-settings-menu :is(.tiles2,.tiles3) {
     grid-template-columns: repeat(2,minmax(0,1fr));
   }
@@ -678,7 +679,7 @@
   .web-settings .world-settings-menu .volt-btn .col > span:first-child { font-size: clamp(23px,6.6vw,30px)!important; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .web-settings .world-settings-menu .mid-col { gap:8px; }
+  .web-settings .world-settings-menu .center-col .mid-col { gap:8px; }
   .web-settings .world-settings-menu .logo-row.center { margin-bottom: 0; min-height:42px; }
   .web-settings .world-settings-menu .volt-btn { height:58px!important; min-height:58px; }
   .web-settings .world-settings-menu .tile-pop { min-height:58px; padding-block:8px; gap:3px; }
