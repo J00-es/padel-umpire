@@ -35,15 +35,15 @@ export function WorldVersus(p:Props){
   const es=p.friendly.toUpperCase().includes('PARTIDO')
   useEffect(()=>{
     // Most artwork is already warm from Choose Players. Do not spend the
-    // introduction's two seconds waiting for the four player canvases.
+    // introduction's 1.5 seconds waiting for the four player canvases.
     const timeout=setTimeout(()=>setAllow(true),2500)
     return()=>clearTimeout(timeout)
   },[])
   const started=allow||ready===15
   useEffect(()=>{
     if(!started||skipped||reduced())return
-    const a=setTimeout(()=>setPhase('blue'),2000)
-    const b=setTimeout(()=>setPhase('both'),4000)
+    const a=setTimeout(()=>setPhase('blue'),1500)
+    const b=setTimeout(()=>setPhase('both'),3000)
     return()=>{clearTimeout(a);clearTimeout(b)}
   },[started,skipped])
   // Retain every player's original complete illustration. No mesh, separate
