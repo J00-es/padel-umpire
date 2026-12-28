@@ -665,7 +665,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     setAt(i)
   }
   // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
-  const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - 32) * 0.23))
+  const colW = Math.max(70, Math.floor((Math.min(v.w, world ? 1650 : 1400) - 32) * 0.23))
   const fsz = Math.round(world ? (v.portrait ? Math.min(colW * 1.35, v.h * .23) : Math.min(colW * 1.03, v.h * .30)) : v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
   const overlap = world ? 0 : Math.round(fsz * 0.26)
   const fighter = (i: number) => {

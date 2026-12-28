@@ -86,8 +86,8 @@ export function WorldAvatar(p:{look:Look;size:number;pose:Pose;label?:string;por
         for(let i=0;i<d.length;i+=4){
           if(d[i+3]<8)continue
           const [h0,s0,v0]=hsv(d[i],d[i+1],d[i+2])
-          if(h0>190 && h0<238 && s0>.48 && v0>.35){
-            const blend=Math.min(1,(s0-.48)*7)
+          if(h0>190 && h0<238 && s0>.20 && v0>.44){
+            const blend=Math.min(1,(s0-.20)*8)
             const c=rgb((hue+(h0-215)*.23+360)%360,Math.min(.97,s0*.76+sat*.24),Math.min(1,v0*1.05))
             d[i]=d[i]*(1-blend)+c[0]*blend;d[i+1]=d[i+1]*(1-blend)+c[1]*blend;d[i+2]=d[i+2]*(1-blend)+c[2]*blend
           }
@@ -108,6 +108,7 @@ export function WorldGlobe(){
   return <div class="world-globe" aria-hidden="true"><img src={img('planet-earth.webp')} alt="" draggable={false}/></div>
 }
 export function WorldCourt(){
+  useEffect(()=>{void sheet("athletes-emote.webp").catch(()=>{});void sheet("athletes-extra-emote.webp").catch(()=>{})},[])
   return <img class="world-court-art" src={img('arena-art.webp')} alt="" draggable={false} aria-hidden="true"/>
 }
 export function WorldVersus(p:{blue:Duo;red:Duo;nameL:string;nameR:string;format:string;rule:string;serves:string;friendly:string;formatWord:string;tapLabel:string;play:()=>void}){

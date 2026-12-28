@@ -232,3 +232,28 @@
   .world-vs-camera{transform:scale(1.45)}
   .world-vs-impact,.world-vs-flash{display:none}
 }
+
+/* Final framing pass after testing the desktop view. Feet sit on the painted
+   playing surface, the rear pair is raised, and all four faces survive the zoom. */
+@media(min-width:1000px) and (orientation:landscape){
+  .world-select .pop-scroll{max-width:min(94vw,1660px)}
+  .world-select .cs-arena.world-arena{max-width:none}
+  .world-arena .cs-f{bottom:25%}
+  .world-arena .cs-f.world-back-fighter{bottom:34%;scale:.82}
+  .world-arena .cs-floor:before{top:73%;height:35%}
+}
+.world-arena .cs-f.on .cs-pos{color:#fff;text-shadow:0 0 7px var(--c),0 2px 3px #000;animation:none}
+.world-vs-combatant{bottom:11%}
+.world-vs-combatant.f1{right:32%;bottom:29%;width:min(27vw,46vh)}
+.world-vs-combatant.f2{left:32%;bottom:29%;width:min(27vw,46vh)}
+.world-vs-camera{transform-origin:50% 33%}
+@keyframes faceoff-camera{0%,48%{transform:scale(.94)}59%{transform:scale(.92)}78%,100%{transform:scale(1.49) translateY(-1%)}}
+@media(max-width:700px),(orientation:portrait){
+  .world-vs-combatant{bottom:22%}
+  .world-vs-combatant.f1{right:30%;bottom:38%;width:40vw}
+  .world-vs-combatant.f2{left:30%;bottom:38%;width:40vw}
+  .world-vs-camera{transform-origin:50% 43%;animation-name:faceoff-camera-mobile}
+  .world-vs-reveal{inset:47% 0 auto}
+}
+@keyframes faceoff-camera-mobile{0%,48%{transform:scale(.94)}59%{transform:scale(.92)}78%,100%{transform:scale(1.32) translateY(-1%)}}
+@media(prefers-reduced-motion:reduce){.world-vs-camera{animation:none;transform:scale(1.4)}}
