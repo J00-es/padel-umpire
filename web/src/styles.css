@@ -461,3 +461,36 @@ details > * + * { margin-top: 8px; }
 .aboard .acts-row .b-undo { width: auto; height: 34px; padding: 0 12px; font-size: 12px; background: #E4F44A; color: #0B3D2E; }
 .aboard .acts-row .b-edit { width: auto; min-width: 34px; height: 34px; padding: 0 10px; font-size: 14px; font-style: normal; color: #fff; border-color: #8FA79B; }
 .aboard .tools { position: absolute; z-index: 3; right: 3cqw; bottom: 1cqh; }
+
+/* Named-server bubble: browser Aerial scoreboard only. Keep the existing serve pill at its original anchor. */
+.aboard .abox.has-server-name { z-index: auto; }
+.aboard .aserver-cluster { position: absolute; display: inline-flex; align-items: center; max-width: 92%; z-index: 1; }
+.aboard .abox .aserver-cluster .apill { position: relative; inset: auto; transform: none; max-width: none; flex: none; }
+.aboard .aserver-name {
+  position: absolute; display: block; box-sizing: border-box; border: 2px solid transparent; border-radius: 999px;
+  padding: .45em .82em; background: var(--server-tint); color: #0B2F25; font: inherit; font-weight: 900;
+  letter-spacing: .045em; text-transform: uppercase; text-overflow: ellipsis; white-space: nowrap; overflow: hidden;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; line-height: 1.35;
+}
+.aboard .ahalf.a { --server-tint: var(--ca); }
+.aboard .ahalf.b { --server-tint: var(--cb); }
+.aboard .aserver-name:active { filter: brightness(.87); }
+.aboard .aserver-name:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.aboard.wide .ahalf.a .aserver-cluster { left: 15.2%; transform: translateX(-50%); }
+.aboard.wide .ahalf.b .aserver-cluster { right: 15.2%; transform: translateX(50%); }
+.aboard.wide .abox.k1 .aserver-cluster { top: 26%; }
+.aboard.wide .abox.k2 .aserver-cluster { bottom: 26%; }
+.aboard.wide .aserver-name { top: 50%; transform: translateY(-50%); max-width: min(12cqw, 10em); }
+.aboard.wide .ahalf.a .aserver-name { left: calc(100% + .4em); }
+.aboard.wide .ahalf.b .aserver-name { right: calc(100% + .4em); }
+.aboard.tall .aserver-cluster { left: 50%; }
+.aboard.tall .ahalf.a .aserver-cluster { top: 15.2%; transform: translate(-50%, -50%); }
+.aboard.tall .ahalf.b .aserver-cluster { bottom: 15.2%; transform: translate(-50%, 50%); }
+.aboard.tall .aserver-name { top: calc(100% + .26em); left: 50%; transform: translateX(-50%); max-width: 42cqw; }
+.aboard.tall .abox.has-server-name { font-size: min(3.4cqw, 1.95cqh); }
+.server-picker { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 18px; background: #041A14C9; }
+.server-picker-card { width: min(100%, 340px); box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 24px; border: 1px solid #5F8C7A; border-radius: 16px; background: #0B2F25; color: white; font-family: Roboto, 'Helvetica Neue', Arial, sans-serif; }
+.server-picker-card h2 { font-size: 19px; margin: 0 0 4px; text-align: center; letter-spacing: .045em; }
+.server-picker-player { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; background: #153D31; border: 1px solid #5F8C7A; border-radius: 10px; padding: 10px 16px; color: white; font: inherit; font-weight: 800; text-transform: uppercase; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.server-picker-player.selected { background: var(--server-color); color: #0B2F25; border-color: var(--server-color); }
+.server-picker-cancel { padding: 12px; color: #B9CFC4; background: transparent; border: 0; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }

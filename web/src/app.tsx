@@ -958,6 +958,8 @@ type BoardProps = {
   redFirst?: boolean
   /** Tapping the serve ball gives the serve to the other team. */
   switchServer?: () => void
+  /** Aerial web scoreboard: correct the individual serving without changing teams or points. */
+  editServer?: (team: Team) => void
 }
 
 /** The score as the PadelPop watch app shows it (the watch's WatchScore): Blue is "us", Red is "them". */
@@ -1113,6 +1115,14 @@ function CourtBoard(p: BoardProps) {
  * In landscape Team A faces right, so its left is the top; Team B faces left, so its left is the bottom. In portrait
  * Team A is on top facing down (its left is screen right) and Team B faces up (its left is screen left).
  */
+function serverPlayers(s: S, team: Team) {
+  const L = s.lineup ?? {}
+  return ([
+    { side: 'LEFT', name: String(team === 'US' ? L.usLeft ?? '' : L.themLeft ?? '').trim() },
+    { side: 'RIGHT', name: String(team === 'US' ? L.usRight ?? '' : L.themRight ?? '').trim() },
+  ] as const).filter(player => player.name)
+}
+
 function AerialBoard(p: BoardProps) {
   const { s, v } = p
   const [first, second] = displayTeams(!!p.redFirst)
@@ -1123,15 +1133,26 @@ function AerialBoard(p: BoardProps) {
     const left = v.box === 'LEFT'
     // Which way the lit box sits across the half: top or bottom in landscape, right or left in portrait.
     const firstBox = t === first ? left : !left
+    const hasName = serving && !!p.redFirst && (!!v.serverName || serverPlayers(s, t).length > 0) && (p.embed || !!p.editServer)
+    const playerName = String(v.serverName ?? '').trim() || tr(s, 'CHOOSE PLAYER', 'ELEGIR JUGADOR')
+    const serveButton = (
+      <button class="apill" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
+        onClick={() => p.switchServer?.()} aria-label={tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}>
+        <Ball /><span>{left ? tr(s, 'SERVE LEFT', 'SAQUE IZQ.') : tr(s, 'SERVE RIGHT', 'SAQUE DER.')}</span>
+      </button>
+    )
     return (
       <div class={`ahalf ${t === first ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t, !p.redFirst)}, ${pts}${serving ? `, ${tr(s, 'serving from the', 'saca desde la')} ${left ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}` : ''}`}>
         <i class="asvc" aria-hidden="true" /><i class="actr" aria-hidden="true" />
-        {serving && <div class={`abox ${firstBox ? 'k1' : 'k2'}`} data-test="serveZone" data-box={v.box}>
-          <button class="apill" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
-            onClick={() => p.switchServer?.()} aria-label={tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}>
-            <Ball /><span>{left ? tr(s, 'SERVE LEFT', 'SAQUE IZQ.') : tr(s, 'SERVE RIGHT', 'SAQUE DER.')}</span>
-          </button>
+        {serving && <div class={`abox ${firstBox ? 'k1' : 'k2'} ${hasName ? 'has-server-name' : ''}`} data-test="serveZone" data-box={v.box}>
+          {hasName ? <div class="aserver-cluster">
+            {serveButton}
+            {p.embed ? <span class="aserver-name">{playerName}</span> :
+              <button class="aserver-name" data-test="server-name" title={playerName} aria-label={tr(s, `${playerName}, edit serving player`, `${playerName}, cambiar jugador que saca`)}
+                onPointerDown={stop} onPointerUp={stop} onWheel={stop} onKeyDown={stop} onKeyUp={stop}
+                onClick={e => { e.stopPropagation(); p.editServer?.(t) }}>{playerName}</button>}
+          </div> : serveButton}
         </div>}
         <span class="aname"><span>{defaultName(s, t, !p.redFirst)}</span></span>
         <span class="apts"><Roll value={pts} /></span>
@@ -1175,8 +1196,26 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   const [panel, setPanel] = useState(false)
   const [askQuit, setAskQuit] = useState(false)
   const [editing, setEditing] = useState<Start | null>(null)
+  const [editingServer, setEditingServer] = useState<Team | null>(null)
   const vRef = useRef(v); vRef.current = v
-  const blocked = useRef(false); blocked.current = !!editing || !!v.askServe
+  const blocked = useRef(false); blocked.current = !!editing || !!editingServer || !!v.askServe
+  const chooseServerPlayer = (team: Team, player: string) => {
+    // The engine derives the current server from the team rotation and its first-server side.
+    // Swap that team's starting side to correct the player, preserving the points and team serving.
+    if (!vRef.current.winner && vRef.current.server === team && !vRef.current.askServe &&
+        player !== String(vRef.current.serverName ?? '').trim()) {
+      const lineup = s.lineup ?? {}
+      const key = team === 'US' ? 'firstServerUs' : 'firstServerThem'
+      act.settings({ lineup: { ...lineup, [key]: lineup[key] === 'LEFT' ? 'RIGHT' : 'LEFT' } })
+    }
+    setEditingServer(null)
+  }
+  useEffect(() => {
+    if (!editingServer) return
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setEditingServer(null) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [editingServer])
   const lastTap = useRef({ key: '', at: 0 })
   const drag = useRef<{ id: number; y0: number; x0: number; at: number; num: string | null; edge: boolean; steps: number } | null>(null)
   const wheel = useRef({ acc: 0, at: 0 })
@@ -1359,7 +1398,21 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   return (
     <>
       <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} redFirst={redFirst} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
-        switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }} />
+        switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }}
+        editServer={redFirst && p.theme === 'aerial' && !v.askServe ? team => { setPanel(false); setEditingServer(team) } : undefined} />
+      {editingServer && <div class="server-picker" onClick={e => e.target === e.currentTarget && setEditingServer(null)}>
+        <div class="server-picker-card" role="dialog" aria-modal="true" aria-label={tr(s, 'Who is serving?', '¿Quién saca?')} style={{ '--server-color': editingServer === 'US' ? colA : colB }}>
+          <h2>{tr(s, 'WHO IS SERVING?', '¿QUIÉN SACA?')}</h2>
+          {serverPlayers(s, editingServer).map(player => {
+            const active = player.name === String(v.serverName ?? '').trim()
+            return <button key={player.side} class={`server-picker-player ${active ? 'selected' : ''}`}
+              aria-pressed={active} onClick={() => chooseServerPlayer(editingServer, player.name)}>
+              <span>{player.name}</span>{active && <span aria-hidden="true">✓</span>}
+            </button>
+          })}
+          <button class="server-picker-cancel" onClick={() => setEditingServer(null)}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
+        </div>
+      </div>}
       {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={redFirst?C.blue:colA} colorB={redFirst?C.red:colB} portrait={vp.portrait} redFirst={redFirst} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
       {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} redFirst={redFirst}
