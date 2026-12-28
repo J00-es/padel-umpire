@@ -194,6 +194,16 @@ class WatchScreensTest {
         assertEquals("Something new", Lang.translate("Something new", "ca"))
     }
 
+    @Test fun phoneAppClosedIsSaidNotFrozen() {
+        PhoneLink.show(score, PhoneLink.Status.NO_APP)
+        app()
+        shot("phone_app_closed")
+        rule.onNodeWithText("PHONE APP CLOSED").assertExists()
+        PhoneLink.show(score)
+        rule.waitForIdle()
+        rule.onNodeWithText("PHONE APP CLOSED").assertDoesNotExist()
+    }
+
     @Test fun ambientAndNoPhone() {
         PhoneLink.show(score)
         app(ambient = true)

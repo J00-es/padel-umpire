@@ -293,7 +293,7 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
             Spacer(Modifier.height(8.dp))
             Text(
                 if (status == PhoneLink.Status.NO_PHONE) tr("Phone not connected. Keep it near and open PadelPop.", "Móvil no conectado. Tenlo cerca y abre PadelPop.")
-                else tr("Open PadelPop on your phone to start.", "Abre PadelPop en el móvil para empezar."),
+                else tr("Open PadelPop on your phone and start a match.", "Abre PadelPop en el móvil y empieza un partido."),
                 color = P.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
             )
         }
@@ -366,6 +366,20 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
                 T(if (what == "SET") "${score.setsA}–${score.setsB}" else "${score.gamesA}–${score.gamesB}", 20.sp, P.ink)
                 Spacer(Modifier.height(6.dp))
                 if (score.server != null) ServePill(score, tr, tr("NEXT: ", "AHORA: "))
+            }
+        }
+        if (status == PhoneLink.Status.NO_APP || status == PhoneLink.Status.NO_PHONE) {
+            // Taps can't score now: say why, over the last score the phone sent, instead of a score that seems frozen.
+            Box(Modifier.fillMaxSize().testTag("offline").background(Color.Black.copy(alpha = 0.78f)).padding(22.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    T(if (status == PhoneLink.Status.NO_APP) tr("PHONE APP CLOSED", "APP DEL MÓVIL CERRADA") else tr("NO PHONE", "SIN MÓVIL"), 15.sp, P.ball)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (status == PhoneLink.Status.NO_APP) tr("Open PadelPop on your phone to score from the watch.", "Abre PadelPop en el móvil para puntuar desde el reloj.")
+                        else tr("Phone not connected. Keep it near and open PadelPop.", "Móvil no conectado. Tenlo cerca y abre PadelPop."),
+                        color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
         if (undone) {
