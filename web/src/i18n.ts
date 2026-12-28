@@ -61,6 +61,7 @@ const D: Record<string, Row> = {
   'GET THE WATCH APP': ["APP PER AL RELLOTGE"],
   'PADELPOP FOR YOUR WATCH': ['PADELPOP PER AL TEU RELLOTGE'],
   'For Wear OS watches like the Pixel Watch. It shows the score, scores with a tap, and counts swings and heart rate. It works with the PadelPop Android app open on your phone.': ["Per a rellotges Wear OS com el Pixel Watch. Mostra el marcador, apunta amb un toc i compta cops i pulsacions. Funciona amb l'app PadelPop d'Android oberta al mòbil."],
+  'Do not open this file on your phone: it would replace the PadelPop phone app and stop it from opening. For the phone, use GET THE ANDROID APP.': ["No obris aquest fitxer al mòbil: substituiria l'app PadelPop del mòbil i deixaria d'obrir-se. Per al mòbil, fes servir DESCARREGA L'APP D'ANDROID."],
   'Download it on a computer and install it on the watch with adb (Wireless debugging on the watch, then adb pair, adb connect and adb install).': ["Descarrega-la en un ordinador i instal·la-la al rellotge amb adb (Depuració sense fil al rellotge, després adb pair, adb connect i adb install)."],
   'DOWNLOAD · {} MB': ['DESCARREGA · {} MB'],
   'Sound off. Tap to turn it on': ['So apagat. Toca per activar-lo'],

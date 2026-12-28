@@ -12,7 +12,10 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
+import android.os.SystemClock
+import android.util.Log
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -39,6 +42,7 @@ class MainActivity : ComponentActivity() {
     private var pendingAsk: ((Map<String, Boolean>) -> Unit)? = null
     private var pageReady = false
     private var pendingSignin: Uri? = null
+    private var webGone = false
 
     private val askPerms = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         val f = pendingAsk; pendingAsk = null; f?.invoke(res)
@@ -98,6 +102,21 @@ class MainActivity : ComponentActivity() {
                 override fun onPageFinished(view: WebView, url: String) {
                     pageReady = true
                     pendingSignin?.let { pendingSignin = null; deliverSignin(it) }
+                }
+
+                // If the page's renderer dies (out of memory, or a WebView update), Android closes the whole app with
+                // "PadelPop has a bug" unless the app handles it. Start the page again instead; matches are saved per
+                // point, so nothing is lost. A second crash right after the first closes quietly instead of looping.
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    Log.w("PadelPop", "WebView renderer gone (crash=${detail.didCrash()})")
+                    val now = SystemClock.elapsedRealtime()
+                    val again = now - lastRendererGone < 15_000
+                    lastRendererGone = now
+                    (view.parent as? android.view.ViewGroup)?.removeView(view)
+                    view.destroy()
+                    webGone = true
+                    if (again) finish() else recreate()
+                    return true
                 }
 
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -166,7 +185,7 @@ class MainActivity : ComponentActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val key = CLICKER_KEYS[event.keyCode]
-        if (key != null && bridge.clickerOn) {
+        if (key != null && bridge.clickerOn && !webGone) {
             when (event.action) {
                 KeyEvent.ACTION_DOWN -> sendKey("keydown", key, event.repeatCount > 0)
                 KeyEvent.ACTION_UP -> sendKey("keyup", key, false)
@@ -185,24 +204,24 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        web.saveState(outState)
+        if (!webGone) web.saveState(outState)
     }
 
     override fun onPause() {
         super.onPause()
-        web.onPause()
+        if (!webGone) web.onPause()
         bridge.onPause()
     }
 
     override fun onResume() {
         super.onResume()
-        web.onResume()
+        if (!webGone) web.onResume()
     }
 
     override fun onDestroy() {
         WatchLink.attach(null)
         bridge.destroy()
-        web.destroy()
+        if (!webGone) web.destroy()
         super.onDestroy()
     }
 
@@ -240,6 +259,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val HOST = "appassets.androidplatform.net"
+        /** When the page's renderer last died (survives recreate, not a restart of the app). */
+        private var lastRendererGone = 0L
         private val SAFE = Regex("^[A-Za-z0-9]{16,64}$")
         private val CLICKER_KEYS = mapOf(
             KeyEvent.KEYCODE_VOLUME_UP to "AudioVolumeUp",

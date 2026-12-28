@@ -25,13 +25,21 @@ class WatchActivity : ComponentActivity() {
 
     private val askHeart = registerForActivityResult(ActivityResultContracts.RequestPermission()) { startMatch(force = Motion.teach != null) }
 
-    private val ambientObserver = AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
+    // Made only on a watch: building it on a phone already crashes (the watch's shared library is missing).
+    private val ambientObserver by lazy { AmbientLifecycleObserver(this, object : AmbientLifecycleObserver.AmbientLifecycleCallback {
         override fun onEnterAmbient(ambientDetails: AmbientLifecycleObserver.AmbientDetails) { ambient = true }
         override fun onExitAmbient() { ambient = false }
-    })
+    }) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The watch app shares the phone app's id (Wear OS needs that to link them), so installing this file on a
+        // phone replaces PadelPop there. Ambient mode only exists on watches and crashes a phone, so on a phone
+        // show how to get the phone app back instead of starting.
+        if (!packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH)) {
+            setContent { NotAWatch() }
+            return
+        }
         lifecycle.addObserver(ambientObserver)
         store = MotionStore(this)
         PhoneLink.start(this)
@@ -67,6 +75,7 @@ class WatchActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (!::store.isInitialized) return
         PhoneLink.start(this)
         if (live()) startMatch()
     }
