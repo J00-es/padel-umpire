@@ -11,6 +11,199 @@
 .pop-bg.still i { animation: none; }
 @keyframes band { from { opacity: .65; } to { opacity: 1; } }
 
+/* Original PadelPop starfield: two seamless, independent depth layers.
+   Move only the decorative background, never the menu or match controls. */
+.pop-bg { pointer-events: none; box-shadow: inset 0 0 180px #09071955; }
+.pop-bg::before,
+.cs-bg::before,
+.vs .close-bg::before,
+.vs .slabL::before,
+.vs .slabR::before,
+.vs .slabT::before,
+.vs .slabB::before,
+.press-start::before,
+.ctl-dark::before,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::before,
+.serve-first::before,
+.edit::before,
+.board:not(.embed) .half::before,
+.cboard:not(.embed) .chalf::before,
+.aboard:not(.embed) .ahalf::before,
+.pop-bg::after,
+.cs-bg::after,
+.vs .close-bg::after,
+.vs .slabL::after,
+.vs .slabR::after,
+.vs .slabT::after,
+.vs .slabB::after,
+.press-start::after,
+.ctl-dark::after,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::after,
+.serve-first::after,
+.edit::after,
+.board:not(.embed) .half::after,
+.cboard:not(.embed) .chalf::after,
+.aboard:not(.embed) .ahalf::after {
+  content: ''; position: absolute; pointer-events: none;
+  top: calc(-1 * var(--star-tile)); right: calc(-1 * var(--star-tile)); bottom: 0; left: 0;
+  background-size: var(--star-tile) var(--star-tile);
+  background-repeat: repeat;
+  animation: pop-star-drift var(--star-time) linear infinite;
+  will-change: transform;
+}
+.pop-bg::before,
+.cs-bg::before,
+.vs .close-bg::before,
+.vs .slabL::before,
+.vs .slabR::before,
+.vs .slabT::before,
+.vs .slabB::before,
+.press-start::before,
+.ctl-dark::before,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::before,
+.serve-first::before,
+.edit::before,
+.board:not(.embed) .half::before,
+.cboard:not(.embed) .chalf::before,
+.aboard:not(.embed) .ahalf::before {
+  --star-tile: 420px; --star-time: 19s;
+  opacity: .82;
+  background-image:
+    radial-gradient(circle at 2.7% 61.5%, #FFFFFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 57.9% 54.6%, #BBD9FF88 0 0.8px, transparent 1.45px),
+    radial-gradient(circle at 15.4% 51.8%, #E4CEFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 12.9% 66.5%, #FFFFFF99 0 0.6px, transparent 1.25px),
+    radial-gradient(circle at 97.5% 69.5%, #BBD9FF88 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 72.6% 44.6%, #E4CEFF99 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 58.8% 30.3%, #FFFFFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 76.0% 10.8%, #BBD9FF88 0 0.6px, transparent 1.25px),
+    radial-gradient(circle at 91.8% 20.6%, #E4CEFF99 0 0.6px, transparent 1.25px),
+    radial-gradient(circle at 63.8% 47.3%, #FFFFFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 75.4% 91.8%, #BBD9FF88 0 0.8px, transparent 1.45px),
+    radial-gradient(circle at 52.4% 96.8%, #E4CEFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 14.4% 62.3%, #FFFFFF99 0 0.8px, transparent 1.45px),
+    radial-gradient(circle at 3.5% 53.3%, #BBD9FF88 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 67.2% 81.4%, #E4CEFF99 0 0.7px, transparent 1.35px),
+    radial-gradient(circle at 64.7% 22.1%, #FFFFFF99 0 0.6px, transparent 1.25px),
+    radial-gradient(circle at 9.2% 20.2%, #BBD9FF88 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 9.7% 5.8%, #E4CEFF99 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 44.8% 68.0%, #FFFFFF99 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 16.5% 73.4%, #BBD9FF88 0 0.7px, transparent 1.35px),
+    radial-gradient(circle at 56.4% 64.2%, #E4CEFF99 0 0.7px, transparent 1.35px),
+    radial-gradient(circle at 55.1% 74.1%, #FFFFFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 7.2% 21.4%, #BBD9FF88 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 62.3% 16.2%, #E4CEFF99 0 0.6px, transparent 1.25px),
+    radial-gradient(circle at 10.1% 95.2%, #FFFFFF99 0 0.8px, transparent 1.45px),
+    radial-gradient(circle at 88.1% 86.3%, #BBD9FF88 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 31.6% 28.6%, #E4CEFF99 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 94.2% 54.9%, #FFFFFF99 0 0.6px, transparent 1.25px),
+    radial-gradient(circle at 19.5% 30.0%, #BBD9FF88 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 21.5% 50.3%, #E4CEFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 82.6% 88.1%, #FFFFFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 66.5% 6.9%, #BBD9FF88 0 0.8px, transparent 1.45px),
+    radial-gradient(circle at 86.3% 65.9%, #E4CEFF99 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 90.0% 69.9%, #FFFFFF99 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 37.9% 52.5%, #BBD9FF88 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 21.9% 79.4%, #E4CEFF99 0 0.6px, transparent 1.25px),
+    radial-gradient(circle at 10.7% 12.2%, #FFFFFF99 0 0.5px, transparent 1.15px),
+    radial-gradient(circle at 19.7% 55.1%, #BBD9FF88 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 96.7% 16.4%, #E4CEFF99 0 0.7px, transparent 1.35px);
+}
+.pop-bg::after,
+.cs-bg::after,
+.vs .close-bg::after,
+.vs .slabL::after,
+.vs .slabR::after,
+.vs .slabT::after,
+.vs .slabB::after,
+.press-start::after,
+.ctl-dark::after,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::after,
+.serve-first::after,
+.edit::after,
+.board:not(.embed) .half::after,
+.cboard:not(.embed) .chalf::after,
+.aboard:not(.embed) .ahalf::after {
+  --star-tile: 520px; --star-time: 8s;
+  opacity: .92;
+  background-image:
+    radial-gradient(circle at 10.9% 39.3%, #FFFFFFE8 0 1.4px, transparent 2.05px),
+    radial-gradient(circle at 44.1% 78.5%, #C5E7FFE8 0 1.5px, transparent 2.15px),
+    radial-gradient(circle at 89.1% 64.0%, #FEE4FFD9 0 1.6px, transparent 2.25px),
+    radial-gradient(circle at 7.0% 97.8%, #E4DDFFDC 0 1.6px, transparent 2.25px),
+    radial-gradient(circle at 19.6% 37.6%, #FFFFFFE8 0 1.7px, transparent 2.35px),
+    radial-gradient(circle at 84.3% 78.3%, #C5E7FFE8 0 1.5px, transparent 2.15px),
+    radial-gradient(circle at 54.2% 27.2%, #FEE4FFD9 0 1.1px, transparent 1.75px),
+    radial-gradient(circle at 45.2% 39.7%, #E4DDFFDC 0 1.0px, transparent 1.65px),
+    radial-gradient(circle at 12.5% 96.7%, #FFFFFFE8 0 1.6px, transparent 2.25px),
+    radial-gradient(circle at 68.3% 82.5%, #C5E7FFE8 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 3.2% 21.2%, #FEE4FFD9 0 1.7px, transparent 2.35px),
+    radial-gradient(circle at 51.5% 33.1%, #E4DDFFDC 0 1.4px, transparent 2.05px),
+    radial-gradient(circle at 19.0% 74.2%, #FFFFFFE8 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 20.7% 21.2%, #C5E7FFE8 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 42.1% 28.0%, #FEE4FFD9 0 1.6px, transparent 2.25px),
+    radial-gradient(circle at 2.1% 38.5%, #E4DDFFDC 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 82.1% 11.4%, #FFFFFFE8 0 1.1px, transparent 1.75px),
+    radial-gradient(circle at 83.2% 26.7%, #C5E7FFE8 0 1.1px, transparent 1.75px),
+    radial-gradient(circle at 15.4% 52.2%, #FEE4FFD9 0 1.5px, transparent 2.15px),
+    radial-gradient(circle at 17.9% 3.5%, #E4DDFFDC 0 0.9px, transparent 1.55px),
+    radial-gradient(circle at 87.9% 16.5%, #FFFFFFE8 0 1.3px, transparent 1.95px),
+    radial-gradient(circle at 51.3% 74.9%, #C5E7FFE8 0 1.5px, transparent 2.15px),
+    radial-gradient(circle at 35.2% 55.7%, #FEE4FFD9 0 1.2px, transparent 1.85px);
+}
+@keyframes pop-star-drift {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(calc(-1 * var(--star-tile)), var(--star-tile), 0); }
+}
+/* Keep the starfield behind all UI, including the character arena and both VS stages.
+   Still now means a static beam only; star motion follows the user's OS preference. */
+.press-start, .serve-first, .edit { isolation: isolate; overflow-x: hidden; }
+.press-start { overflow: hidden; }
+.press-start::before, .press-start::after,
+.serve-first::before, .serve-first::after,
+.edit::before, .edit::after { z-index: -1; }
+.edit::before, .edit::after { position: fixed; }
+.vs .slabL, .vs .slabR, .vs .slabT, .vs .slabB, .vs .close-bg, .ctl-dark { overflow: hidden; }
+.vs .close-bg::before, .vs .close-bg::after { opacity: .9; }
+/* Scoreboards retain the original contrast and touch targets. */
+.board:not(.embed) .half, .cboard:not(.embed) .chalf, .aboard:not(.embed) .ahalf { isolation: isolate; }
+.board:not(.embed) .half::before, .cboard:not(.embed) .chalf::before, .aboard:not(.embed) .ahalf::before,
+.board:not(.embed) .half::after, .cboard:not(.embed) .chalf::after, .aboard:not(.embed) .ahalf::after { z-index: -1; opacity: .25; }
+.theme-sunlight .board:not(.embed) .half::before,
+.theme-sunlight .board:not(.embed) .half::after { filter: brightness(.15); opacity: .12; }
+@media (prefers-reduced-motion: reduce) {
+  .pop-bg::before,
+  .cs-bg::before,
+  .vs .close-bg::before,
+  .vs .slabL::before,
+  .vs .slabR::before,
+  .vs .slabT::before,
+  .vs .slabB::before,
+  .press-start::before,
+  .ctl-dark::before,
+  .pop:not(:has(> .pop-bg, > .ctl-dark))::before,
+  .serve-first::before,
+  .edit::before,
+  .board:not(.embed) .half::before,
+  .cboard:not(.embed) .chalf::before,
+  .aboard:not(.embed) .ahalf::before,
+  .pop-bg::after,
+  .cs-bg::after,
+  .vs .close-bg::after,
+  .vs .slabL::after,
+  .vs .slabR::after,
+  .vs .slabT::after,
+  .vs .slabB::after,
+  .press-start::after,
+  .ctl-dark::after,
+  .pop:not(:has(> .pop-bg, > .ctl-dark))::after,
+  .serve-first::after,
+  .edit::after,
+  .board:not(.embed) .half::after,
+  .cboard:not(.embed) .chalf::after,
+  .aboard:not(.embed) .ahalf::after, .pop-bg i { animation: none; will-change: auto; }
+}
+
 .frame { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; }
 .scene { position: fixed; inset: 0; overflow: hidden; background: #0B0A16; color: #fff; user-select: none; -webkit-user-select: none; cursor: pointer; }
 
