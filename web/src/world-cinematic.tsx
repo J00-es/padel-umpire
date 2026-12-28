@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { WorldAvatar } from './world-rig'
 import type { Look } from './kit'
 import type { Duo } from './vs'
+import { NameFlag } from './country'
 import './world-cinematic.css'
 
 type Phase = 'red' | 'blue' | 'both'
@@ -60,10 +61,13 @@ export function WorldVersus(p:Props){
     </div>
     <div class="cinematic-team-intro it" style={{"--name-scale":Math.min(1,7/Math.max(1,(duo.partner||"").length,(duo.lead||"").length))} as any}>
       {(duo.partner||duo.lead) && <small>{names}</small>}
-      {(duo.partner||duo.lead)?<><strong>{duo.partner}</strong><strong>{duo.lead}</strong></>:<strong>{names}</strong>}
+      {(duo.partner||duo.lead)?<><strong><NameFlag name={duo.partner} country={duo.partnerCountry}/></strong><strong><NameFlag name={duo.lead} country={duo.leadCountry}/></strong></>:<strong>{names}</strong>}
       <i aria-hidden="true"/>
     </div>
-    <div class="cinematic-team-name it">{names}</div>
+    <div class="cinematic-team-name it">{(!duo.partnerCountry&&!duo.leadCountry || names !== [duo.partner,duo.lead].filter(Boolean).join(' · ') && names !== [duo.lead,duo.partner].filter(Boolean).join(' · ')) && <span class="country-team-title">{names}</span>}
+      {(duo.partnerCountry||duo.leadCountry) && <span class="country-pair">{duo.partner && <NameFlag name={duo.partner} country={duo.partnerCountry}/>}
+        {duo.lead && <NameFlag name={duo.lead} country={duo.leadCountry}/>}</span>}
+    </div>
   </div>
   return <div class="pop cinematic-stage" data-phase={phase} data-ready={started?'true':'false'}>
     <div class="cinematic-frame">
@@ -80,3 +84,4 @@ export function WorldVersus(p:Props){
     {phase!=='both'&&<button class="cinematic-skip it" onClick={()=>{setSkipped(true);setPhase('both')}}>{es?'SALTAR INTRO':'SKIP INTRO'} <span aria-hidden="true">»</span></button>}
   </div>
 }
+

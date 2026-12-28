@@ -4,7 +4,7 @@
 import { type Look, lookForName } from './kit'
 
 export type Sex = 'm' | 'f'
-export type Player = { id: string; name: string; photo?: string; added: number; sex?: Sex }
+export type Player = { id: string; name: string; photo?: string; added: number; sex?: Sex; country?: string }
 
 /** The starting roster: placeholders, edited or deleted like any other player. Added once per browser. */
 const DEFAULTS: [string, Sex][] = [['KIM', 'm'], ['LILY', 'f'], ['PERE', 'm'], ['IRINA', 'f'], ['PAULA', 'f'], ['VICENTE', 'm']]
@@ -148,3 +148,4 @@ export async function cartoonify(file: Blob): Promise<string> {
   ctx.putImageData(id, 0, 0)
   return cv.toDataURL('image/jpeg', 0.82)
 }
+
