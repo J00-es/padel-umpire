@@ -71,8 +71,18 @@ function useLocal<T>(k: string, d: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => local.get(k, d))
   return [v, (n: T) => { local.set(k, n); setV(n) }]
 }
-/** Court (the first app's green board) is the default theme; everyone moves to it once, then their own pick stays. */
+/** The browser defaults to Aerial. Keep its preference separate from the installed app. */
 const themeOf = (): Theme => {
+  if (worldEnabled()) {
+    const saved = localStorage.getItem('pp.webTheme') as Theme
+    if (THEMES.includes(saved)) return saved
+    // Court was the previous automatic default, so move that default to Aerial.
+    // Preserve other existing choices.
+    const previous = localStorage.getItem('pp.theme') as Theme
+    const initial: Theme = previous !== 'court' && THEMES.includes(previous) ? previous : 'aerial'
+    localStorage.setItem('pp.webTheme', initial)
+    return initial
+  }
   if (!localStorage.getItem('pp.themeCourt')) { localStorage.setItem('pp.themeCourt', '1'); localStorage.setItem('pp.theme', 'court') }
   return (localStorage.getItem('pp.theme') as Theme) || 'court'
 }
@@ -125,7 +135,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const sRef = useRef(settings); sRef.current = settings
   const readLater = useRef(0)
 
-  const setTheme = (t: Theme) => { localStorage.setItem('pp.theme', t); setThemeState(t) }
+  const setTheme = (t: Theme) => { localStorage.setItem(worldEnabled() ? 'pp.webTheme' : 'pp.theme', t); setThemeState(t) }
 
   /** Runs whatever the engine asked for: speak, save, archive, settings. */
   function flush(quiet = false) {
@@ -955,7 +965,7 @@ function watchScore(s: S, v: View, avatars: string[] = []) {
     voiceName: s.voice === 'off' ? '' : announcerName(s),
     teamA: teamName(s, 'US'), teamB: teamName(s, 'THEM'),
     avatars: v.askServe ? avatars : [],
-    theme: localStorage.getItem('pp.theme') || 'court',
+    theme: worldEnabled() ? themeOf() : localStorage.getItem('pp.theme') || 'court',
   }
 }
 
