@@ -92,7 +92,7 @@ function cut(image:HTMLImageElement, rect:Rect, key:string, kind:Tint, app:RigAp
 type Art={head:HTMLCanvasElement;face:number[];torso:HTMLCanvasElement;shorts:HTMLCanvasElement;upper:HTMLCanvasElement;lower:HTMLCanvasElement;fist:HTMLCanvasElement;thigh:HTMLCanvasElement;calf:HTMLCanvasElement;shoe:HTMLCanvasElement;hat?:HTMLCanvasElement;racket:HTMLCanvasElement;hands:HTMLCanvasElement[]}
 function buildArt(images:HTMLImageElement[],app:RigAppearance,team:string):Art{
   const [heads,body,gear,hands]=images,ix=Math.max(0,HAIRSTYLES.indexOf(app.hairstyle)),sw=heads.naturalWidth/4,sh=heads.naturalHeight/2
-  const hr:Rect=[Math.floor(ix%4*sw)+8,Math.floor(ix/4*sh)+8,Math.floor(sw)-16,Math.floor(sh)-16]
+  const hr:Rect=[Math.floor(ix%4*sw)+8,Math.floor(Math.floor(ix/4)*sh)+8,Math.floor(sw)-16,Math.floor(sh)-16]
   const B=(i:number,kind:Tint)=>cut(body,BODY[i],'body'+i,kind,app,team)
   const G=(i:number)=>cut(gear,GEAR[i],'gear'+i,'kit',app,team)
   const hW=hands.naturalWidth/2,hH=hands.naturalHeight/2

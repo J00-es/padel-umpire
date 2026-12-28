@@ -292,3 +292,8 @@
 .rig-sheet .rig-swatch{width:28px;height:28px}
 .rig-edit-selected{margin:2px auto 10px}
 @media(max-width:720px){.rig-editor-grid{grid-template-columns:1fr;gap:12px}.rig-stage{position:relative;top:auto;padding:8px 10px 15px}.rig-stage .rig-athlete{width:min(75vw,275px)!important;max-height:270px}.rig-stage-name{margin:0 0 8px}.rig-panel{padding:10px 12px 15px}.rig-editor-wrap{padding:0 6px 16px}}
+
+.rig-choice-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.rig-editor .pop-bg{background:radial-gradient(ellipse at 42% 42%,#352269,#17133d 53%,#090820 92%)}
+.rig-stage .rig-athlete.emote{width:min(100%,304px)!important}
+@media(max-width:720px){.rig-stage .rig-athlete.emote{width:min(60vw,216px)!important}}
