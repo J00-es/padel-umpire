@@ -160,7 +160,7 @@ export function EditScore(p: {
 }
 
 /** Before the first point: who serves? Tap a side, or with a clicker 1 press for the first team, 2 for the second. */
-export function ServeFirst(p: { lang: Lg; nameA: string; nameB: string; colorA: string; colorB: string; portrait: boolean; clicker: boolean; redFirst?: boolean; choose: (t: Team) => void; skip: () => void }) {
+export function ServeFirst(p: { lang: Lg; nameA: string; nameB: string; colorA: string; colorB: string; portrait: boolean; nearTeam?: Team; clicker: boolean; redFirst?: boolean; choose: (t: Team) => void; skip: () => void }) {
   const { lang } = p
   const side = (t: Team) => {
     const color = t === 'US' ? p.colorA : p.colorB
@@ -175,7 +175,7 @@ export function ServeFirst(p: { lang: Lg; nameA: string; nameB: string; colorA: 
   return (
     <div class={`serve-first ${p.portrait ? 'tall' : ''}`} role="dialog" aria-modal="true" data-test="serveFirst" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}>
       <div class="sf-top"><h2 class="it">{tr(lang, 'WHO SERVES FIRST?', '¿QUIÉN SACA PRIMERO?')}</h2><button class="sf-skip it" onClick={p.skip}>{tr(lang, 'SKIP', 'SALTAR')}</button></div>
-      <div class="sf-sides">{side(p.redFirst?'THEM':'US')}{side(p.redFirst?'US':'THEM')}</div>
+      <div class="sf-sides">{side(p.portrait ? (p.nearTeam === 'THEM' ? 'US' : 'THEM') : p.redFirst?'THEM':'US')}{side(p.portrait ? (p.nearTeam === 'THEM' ? 'THEM' : 'US') : p.redFirst?'US':'THEM')}</div>
     </div>
   )
 }
@@ -208,3 +208,4 @@ export function step(c: Start, kind: 'points' | 'games' | 'sets', t: Team, delta
   d.sets.forEach((s, k) => { if (winner(s) === t) i = k })
   return i < 0 ? null : ok({ ...d, sets: d.sets.filter((_, k) => k !== i) })
 }
+
