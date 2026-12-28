@@ -760,3 +760,7 @@
 .live-tap.red { background: #FF3550; }
 .live-tap:active { transform: scale(.97); }
 .live-tap:disabled { opacity: .5; }
+
+/* Browser-only: keep moving star layers for the landing, fighter selection and versus screens. */
+.web-no-stars :is(.pop-bg,.cs-bg,.vs .close-bg,.vs .slabL,.vs .slabR,.vs .slabT,.vs .slabB,.press-start,.ctl-dark,.pop:not(:has(> .pop-bg, > .ctl-dark)),.serve-first,.edit,.board:not(.embed) .half,.cboard:not(.embed) .chalf,.aboard:not(.embed) .ahalf)::before,
+.web-no-stars :is(.pop-bg,.cs-bg,.vs .close-bg,.vs .slabL,.vs .slabR,.vs .slabT,.vs .slabB,.press-start,.ctl-dark,.pop:not(:has(> .pop-bg, > .ctl-dark)),.serve-first,.edit,.board:not(.embed) .half,.cboard:not(.embed) .chalf,.aboard:not(.embed) .ahalf)::after{content:none;animation:none;will-change:auto}
