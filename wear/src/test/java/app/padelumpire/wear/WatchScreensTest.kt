@@ -135,6 +135,24 @@ class WatchScreensTest {
         app()
         shot("renamed")
         rule.onNodeWithContentDescription("TIGERS", substring = true).assertExists()
+        rule.onNodeWithText("TIGERS").assertExists()
+        rule.onNodeWithText("LILY").assertExists()
+        rule.onNodeWithText("WOLVES").assertExists()
+        rule.onNodeWithText("ANA").assertExists()
+    }
+
+    @Test fun servingPlayerAndTeamNameControls() {
+        PhoneLink.show(score.copy(playersA = listOf("LILY", "KIM"), playersB = listOf("DANI", "ANA"), serverPlayerSide = "RIGHT"))
+        app()
+        rule.onNodeWithText("TEAM BLUE").assertExists()
+        rule.onNodeWithText("TEAM RED").assertExists()
+        rule.onNodeWithTag("server-name").performTouchInput { click() }
+        rule.waitForIdle()
+        tap("LILY")
+        assertEquals(listOf(WatchProtocol.serverPlayer("us", "LEFT")), sent)
+        rule.onNodeWithTag("serve-direction").performTouchInput { click() }
+        rule.waitForIdle()
+        assertEquals(listOf(WatchProtocol.serverPlayer("us", "LEFT"), WatchProtocol.SERVE_THEM), sent)
     }
 
     @Test fun controlsEditVoiceMatch() {
