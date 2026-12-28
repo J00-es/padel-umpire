@@ -153,7 +153,7 @@
 .world-select .cs-arena.world-arena{max-width:1230px;overflow:hidden}
 .world-arena .cs-floor{max-width:none;isolation:isolate;overflow:visible}
 .world-arena .cs-bg{background:radial-gradient(ellipse at 50% 78%,#5326b3 0%,#181047 47%,#080722 90%)}
-.world-arena .cs-floor:before{content:'';position:absolute;z-index:-1;left:8%;right:8%;top:82%;height:45%;background:url('/pop/planet-earth.webp') center top/100% auto no-repeat;opacity:.72;pointer-events:none}
+.world-arena .cs-floor:before{content:'';position:absolute;z-index:-1;left:8%;right:8%;top:82%;height:45%;background:url('/pop/planet-green.webp') center top/100% auto no-repeat;opacity:.72;pointer-events:none}
 .world-arena .cs-floor .world-court-art{width:100%;height:94%;top:4%;object-fit:contain;z-index:0;filter:drop-shadow(0 11px 20px #5325d8a0)}
 .world-arena .cs-f{bottom:22%;height:68%;width:23%;z-index:2}
 .world-arena .cs-f.world-back-fighter{bottom:30%;scale:.82;transform-origin:bottom center;z-index:1}
@@ -366,3 +366,45 @@
 
 /* Keep the format card clear of the inward-facing rackets. */
 @media (min-width:1000px) and (orientation:landscape){.world-vs-format{width:clamp(240px,23vw,535px)}.world-vs-format strong{font-size:clamp(29px,3.8vw,72px)}}
+
+/* Avatar-first lobby: a fixed green horizon and a luminous hero. */
+.world-planet-wrap{--planet:min(60vw,65dvh,800px);top:73%;left:50%}
+.world-orbit{top:73%;opacity:.45}
+.world-globe{inset:-10.4%}
+.world-globe img{animation:none!important;transform:none!important;filter:drop-shadow(0 0 23px #8262fd60)}
+.world-player{bottom:calc(100% - 13px)}
+.world-player .world-athlete{width:clamp(240px,49dvh,540px)!important}
+.world-player::before{content:'';position:absolute;z-index:-1;pointer-events:none;left:50%;bottom:-1%;width:180%;height:130%;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 91%,#f4deffdb 0%,#bd8bffb5 8%,#8d47f085 26%,#6a35c739 50%,transparent 73%),repeating-conic-gradient(from -8deg at 50% 94%,#aa79ff58 0deg,#a16afe41 4deg,transparent 11deg,transparent 19deg);mask-image:radial-gradient(ellipse at 50% 75%,#000 5%,#000 43%,#0000 78%);filter:blur(4px)}
+.world-player::after{content:'';position:absolute;pointer-events:none;z-index:-1;left:50%;bottom:-8px;width:62%;height:18px;transform:translateX(-50%);background:radial-gradient(ellipse,#fff9ffdd,#c488ff7d 35%,transparent 72%);filter:blur(4px)}
+.world-avatar-idle{filter:drop-shadow(0 0 3px #f4d0ff6b) drop-shadow(0 0 20px #bd7dffa1) drop-shadow(0 8px 6px #0e072977)}
+.world-player-shadow{bottom:2%;opacity:.5}
+.world-edit{background:#1b1044e8;border-color:#c5b3ffb3;box-shadow:0 3px 14px #0006}
+@media(max-width:700px),(orientation:portrait){
+  .world-planet-wrap{--planet:min(111vw,570px);top:73%}
+  .world-orbit{top:73%;opacity:.4}
+  .world-player .world-athlete{width:min(111vw,59dvh,465px)!important}
+  .world-player{bottom:calc(100% - 9px)}
+  .world-player::before{width:142%;height:123%;filter:blur(3px)}
+  .world-edit{top:calc(100% + 13px)}
+  .world-player-name+.world-edit{top:calc(100% + 30px)}
+  .world-mobile-play{bottom:max(25px,calc(env(safe-area-inset-bottom) + 15px))}
+  .world-vs-combatant.f0{right:-7%;bottom:32%;width:55vw}
+  .world-vs-combatant.f3{left:-7%;bottom:32%;width:55vw}
+  .world-vs-combatant.f1{right:7%;bottom:55%;width:46vw}
+  .world-vs-combatant.f2{left:7%;bottom:55%;width:46vw}
+  .world-vs-reveal{inset:auto 0 13%;gap:8px}
+}
+@media (max-height:620px) and (orientation:portrait){
+  .world-planet-wrap{top:66%}.world-orbit{top:66%}
+  .world-player .world-athlete{width:min(101vw,49dvh,365px)!important}
+  .world-mobile-play{bottom:12px;min-height:44px}
+  .world-edit{min-height:32px;padding:5px 13px;top:calc(100% + 7px)}
+  .world-player-name+.world-edit{top:calc(100% + 21px)}
+  .world-vs-combatant.f0,.world-vs-combatant.f3{width:min(52vw,38dvh);bottom:33%}
+  .world-vs-combatant.f1,.world-vs-combatant.f2{width:min(44vw,32dvh);bottom:52%}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .world-planet-wrap{top:63%}.world-orbit{top:63%}
+ .world-player .world-athlete{width:46dvh!important}
+ .world-edit{min-height:32px}
+}

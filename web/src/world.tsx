@@ -26,10 +26,9 @@ export function WorldLogo() {
 }
 
 
-// Use the atmospheric illustration from the approved design, with a slow orbital
-// drift rather than sacrificing its artwork to a flat map texture.
+// A steady raised-terrain illustration leaves the moving stars and avatar as the focus.
 export function WorldGlobe(){
-  return <div class="world-globe" aria-hidden="true"><img src={img('planet-earth.webp')} alt="" draggable={false}/></div>
+  return <div class="world-globe" aria-hidden="true"><img src={img('planet-green.webp')} alt="" draggable={false}/></div>
 }
 export function WorldCourt(){
   useEffect(()=>{void prewarmRig().catch(()=>{})},[])
