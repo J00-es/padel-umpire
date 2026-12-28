@@ -1,6 +1,6 @@
 // The intro (IntroPop.dc.html): the 8-bit Los Dos Patatas Studios card with two pixel frenchies and a chiptune,
 // then the PadelPop logo slams in and the ball bounces in from the right onto the P. Tap during the studio card to
-// skip it; tap the logo to go on.
+// skip it; tap the logo to go on. Only the Android and iOS apps show it: the website opens straight on the home screen.
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Bg, Frame, img, reducedMotion, useViewport } from './kit'
 import { music } from './music'
@@ -81,19 +81,11 @@ function chiptune() {
 }
 const hush = () => { if (jingle) { jingle.disconnect(); jingle = null } }
 
-/** Browsers keep a page silent until the first tap, so when sound is still locked the intro waits on a blinking
- * PRESS START, like an old console. The tap turns the sound on and the studio card plays with its jingle. */
+/** The studio card plays straight away, with no PRESS START first: the app's web view may play sound without a tap. */
 export function Intro(p: { done: () => void }) {
-  const [locked, setLocked] = useState(() => music.locked())
-  // Fetch the logo sound right away, so it is ready when the logo lands.
-  useEffect(() => { void sfx.loadLogo() }, [])
-  if (!locked) return <IntroRun done={p.done} />
-  const go = () => { music.unlock(); music.blip(); setLocked(false) }
-  return (
-    <button class="press-start" onClick={go} onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && go()} aria-label="Press start" autoFocus>
-      <span>PRESS START</span>
-    </button>
-  )
+  // Turn the sound on (the app allows it without a tap) and fetch the logo sound, so it is ready when the logo lands.
+  useState(() => { music.unlock(); void sfx.loadLogo() })
+  return <IntroRun done={p.done} />
 }
 
 function IntroRun(p: { done: () => void }) {

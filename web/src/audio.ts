@@ -15,8 +15,8 @@ export const myClipKey = (lang: Lg, id: string) => `myvoice/${lang}/${id}`
 /** Which clip folder a voice uses in each language. */
 export function voiceFolder(voice: string, lang: Lg): string | null {
   const es = lang === 'ES'
-  // Català and 한국어: each announcer speaks them in its own voice, from folders like george_ko.
-  if (lang === 'CA' || lang === 'KO') {
+  // Català: each announcer speaks it in its own voice, from folders like george_ca.
+  if (lang === 'CA') {
     const base = voice === 'mine' ? 'george' : voice
     return ['george', 'emma', 'arena'].includes(base) ? `${base}_${lang.toLowerCase()}` : null
   }

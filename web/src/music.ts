@@ -270,10 +270,6 @@ class Music {
     const g = this.duckGain.gain, t = this.c.currentTime
     g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.linearRampToValueAtTime(on ? 0.18 : 1, t + (on ? 0.08 : 0.6))
   }
-
-  /** A short start blip for the studio gate. */
-  blip() { const c = this.ctx(); new Kit(c, this.out()).blip(c.currentTime + 0.02, ['E6', 'B6', 'E7'], 0.06, 0.08) }
-
 }
 
 export const music = new Music()

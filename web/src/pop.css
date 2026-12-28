@@ -431,15 +431,6 @@
 }
 
 /* Before the first tap: a black screen with a blinking PRESS START (sound turns on with the tap). */
-.press-start {
-  position: fixed; inset: 0; width: 100%; border: 0; background: #000; color: #fff; cursor: pointer;
-  display: flex; align-items: center; justify-content: center;
-  font-family: 'Press Start 2P', monospace; font-size: clamp(14px, 4.4vw, 22px); letter-spacing: .06em;
-}
-.press-start span { animation: pressBlink 1.06s steps(1) infinite; text-shadow: 2px 2px 0 #555; }
-@keyframes pressBlink { 0%, 55% { opacity: 1 } 56%, 100% { opacity: 0 } }
-@media (prefers-reduced-motion: reduce) { .press-start span { animation: none; } }
-
 /* My voice recorder and the RECORD button on the announcer card. */
 .voice .sample.rec .dot, .rb .dot { width: 9px; height: 9px; border-radius: 50%; background: #FF3550; display: inline-block; }
 .rec-list { display: flex; flex-direction: column; gap: 6px; }

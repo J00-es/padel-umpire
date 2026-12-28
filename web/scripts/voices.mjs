@@ -22,6 +22,8 @@ for (const src of sources) {
   for (const folder of readdirSync(src)) {
     const dir = join(src, folder)
     if (!statSync(dir).isDirectory()) continue
+    // The web and Android apps speak English, Spanish and Català only: the classic apps' Korean clips stay out.
+    if (folder.endsWith('_ko')) continue
     mkdirSync(join(out, folder), { recursive: true })
     for (const f of readdirSync(dir)) {
       if (!f.endsWith('.ogg')) continue

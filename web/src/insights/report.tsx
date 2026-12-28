@@ -351,8 +351,8 @@ function Reasons(p: { tl: Timeline; lg: Lg; us: any; them: any }) {
 }
 
 const SHOT: Record<string, Row> = {
-  FOREHAND: ['Forehand', 'Derecha', 'Dreta', '포핸드'], BACKHAND: ['Backhand', 'Revés', 'Revés', '백핸드'], VOLLEY: ['Volley', 'Volea', 'Volea', '발리'],
-  BANDEJA: ['Bandeja', 'Bandeja', 'Safata', '반데하'], SMASH: ['Smash', 'Remate', 'Remat', '스매시'], LOB: ['Lob', 'Globo', 'Globus', '로브'], SERVE: ['Serve', 'Saque', 'Servei', '서브'],
+  FOREHAND: ['Forehand', 'Derecha', 'Dreta'], BACKHAND: ['Backhand', 'Revés', 'Revés'], VOLLEY: ['Volley', 'Volea', 'Volea'],
+  BANDEJA: ['Bandeja', 'Bandeja', 'Safata'], SMASH: ['Smash', 'Remate', 'Remat'], LOB: ['Lob', 'Globo', 'Globus'], SERVE: ['Serve', 'Saque', 'Servei'],
 }
 
 function Watch(p: { w: WatchSum; lg: Lg; tl: Timeline }) {

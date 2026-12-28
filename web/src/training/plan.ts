@@ -17,62 +17,62 @@ const WARM = ['armcircles', 'legswing', 'lungetwist', 'splitstep']
 export const PROGRAMS: Program[] = [
   {
     id: 'ready', sports: ['padel', 'tennis'], cover: 'squat', color: '#7BE33D',
-    name: ['Court Ready', 'Listo para la pista', 'A punt per a la pista', '코트 레디'],
-    focus: ['All-round basics', 'Base completa', 'Base completa', '기본기 전반'],
-    blurb: ['Legs, core and shoulders for players starting out or coming back. The best first program.', 'Piernas, core y hombros para quien empieza o vuelve. El mejor primer programa.', 'Cames, core i espatlles per a qui comença o torna. El millor primer programa.', '처음 시작하거나 다시 돌아온 선수를 위한 다리, 코어, 어깨. 첫 프로그램으로 가장 좋아요.'],
+    name: ['Court Ready', 'Listo para la pista', 'A punt per a la pista'],
+    focus: ['All-round basics', 'Base completa', 'Base completa'],
+    blurb: ['Legs, core and shoulders for players starting out or coming back. The best first program.', 'Piernas, core y hombros para quien empieza o vuelve. El mejor primer programa.', 'Cames, core i espatlles per a qui comença o torna. El millor primer programa.'],
     warm: WARM, cool: ['hipflexor', 'hamstretch', 'crossbody'],
     sessions: [
-      { name: ['Legs and core', 'Piernas y core', 'Cames i core', '다리와 코어'], ex: ['squat', 'revlunge', 'bridge', 'plank', 'birddog', 'calfraise'] },
-      { name: ['Move and protect', 'Moverse y protegerse', 'Moure’s i protegir-se', '움직임과 보호'], ex: ['splitstep', 'latlunge', 'pullapart', 'extrot', 'deadbug', 'balance'] },
-      { name: ['Full body', 'Cuerpo entero', 'Cos sencer', '전신'], ex: ['squat', 'pushup', 'woodchop', 'sideplank', 'shuffle', 'wristecc'] },
+      { name: ['Legs and core', 'Piernas y core', 'Cames i core'], ex: ['squat', 'revlunge', 'bridge', 'plank', 'birddog', 'calfraise'] },
+      { name: ['Move and protect', 'Moverse y protegerse', 'Moure’s i protegir-se'], ex: ['splitstep', 'latlunge', 'pullapart', 'extrot', 'deadbug', 'balance'] },
+      { name: ['Full body', 'Cuerpo entero', 'Cos sencer'], ex: ['squat', 'pushup', 'woodchop', 'sideplank', 'shuffle', 'wristecc'] },
     ],
   },
   {
     id: 'feet', sports: ['padel', 'tennis'], cover: 'shuffle', color: '#2F8BFF',
-    name: ['Fast Feet', 'Pies rápidos', 'Peus ràpids', '패스트 피트'],
-    focus: ['Speed and agility', 'Velocidad y agilidad', 'Velocitat i agilitat', '스피드와 민첩성'],
-    blurb: ['Split steps, side steps and quick bursts so you reach more balls and recover sooner.', 'Split step, desplazamientos y arrancadas para llegar a más bolas y recuperar antes.', 'Split step, desplaçaments i arrencades per arribar a més pilotes i recuperar abans.', '스플릿 스텝, 사이드 스텝, 짧은 질주로 더 많은 공을 잡고 빨리 복귀해요.'],
+    name: ['Fast Feet', 'Pies rápidos', 'Peus ràpids'],
+    focus: ['Speed and agility', 'Velocidad y agilidad', 'Velocitat i agilitat'],
+    blurb: ['Split steps, side steps and quick bursts so you reach more balls and recover sooner.', 'Split step, desplazamientos y arrancadas para llegar a más bolas y recuperar antes.', 'Split step, desplaçaments i arrencades per arribar a més pilotes i recuperar abans.'],
     warm: ['pogo', 'legswing', 'lungetwist', 'splitstep'], cool: ['hipflexor', 'calfstretch', 'hamstretch'],
     sessions: [
-      { name: ['Agility', 'Agilidad', 'Agilitat', '민첩성'], ex: ['splitstep', 'shuffle', 'shuttle', 'skater', 'highknees', 'plank'] },
-      { name: ['Leg power', 'Potencia de piernas', 'Potència de cames', '다리 파워'], ex: ['squatjump', 'revlunge', 'latlunge', 'balance', 'calfraise', 'sideplank'] },
-      { name: ['Rally engine', 'Motor de punto', 'Motor de punt', '랠리 엔진'], ex: ['highknees', 'mountain', 'shuffle', 'skater', 'squatjump', 'shuttle'] },
+      { name: ['Agility', 'Agilidad', 'Agilitat'], ex: ['splitstep', 'shuffle', 'shuttle', 'skater', 'highknees', 'plank'] },
+      { name: ['Leg power', 'Potencia de piernas', 'Potència de cames'], ex: ['squatjump', 'revlunge', 'latlunge', 'balance', 'calfraise', 'sideplank'] },
+      { name: ['Rally engine', 'Motor de punto', 'Motor de punt'], ex: ['highknees', 'mountain', 'shuffle', 'skater', 'squatjump', 'shuttle'] },
     ],
   },
   {
     id: 'power', sports: ['padel', 'tennis'], cover: 'smash', color: '#FF3550',
-    name: ['Smash Power', 'Potencia de remate', 'Potència de rematada', '스매시 파워'],
-    focus: ['Rotation and power', 'Rotación y potencia', 'Rotació i potència', '회전과 파워'],
-    blurb: ['Hips, trunk and shoulders working together for harder smashes and drives.', 'Cadera, tronco y hombros juntos para remates y drives más fuertes.', 'Maluc, tronc i espatlles junts per a rematades i drives més forts.', '골반, 몸통, 어깨가 함께 움직여 더 강한 스매시와 포핸드를 만들어요.'],
+    name: ['Smash Power', 'Potencia de remate', 'Potència de rematada'],
+    focus: ['Rotation and power', 'Rotación y potencia', 'Rotació i potència'],
+    blurb: ['Hips, trunk and shoulders working together for harder smashes and drives.', 'Cadera, tronco y hombros juntos para remates y drives más fuertes.', 'Maluc, tronc i espatlles junts per a rematades i drives més forts.'],
     warm: WARM, cool: ['crossbody', 'forearm', 'hipflexor'],
     sessions: [
-      { name: ['Rotation', 'Rotación', 'Rotació', '회전'], ex: ['woodchop', 'smash', 'sideplank', 'deadbug', 'pushup', 'lungetwist'] },
-      { name: ['Lower body power', 'Potencia de piernas', 'Potència de cames', '하체 파워'], ex: ['squatjump', 'skater', 'revlunge', 'bridge', 'calfraise', 'plank'] },
-      { name: ['Strong shoulders', 'Hombros fuertes', 'Espatlles fortes', '튼튼한 어깨'], ex: ['pushup', 'pullapart', 'extrot', 'smash', 'wristecc', 'birddog'] },
+      { name: ['Rotation', 'Rotación', 'Rotació'], ex: ['woodchop', 'smash', 'sideplank', 'deadbug', 'pushup', 'lungetwist'] },
+      { name: ['Lower body power', 'Potencia de piernas', 'Potència de cames'], ex: ['squatjump', 'skater', 'revlunge', 'bridge', 'calfraise', 'plank'] },
+      { name: ['Strong shoulders', 'Hombros fuertes', 'Espatlles fortes'], ex: ['pushup', 'pullapart', 'extrot', 'smash', 'wristecc', 'birddog'] },
     ],
   },
   {
     id: 'shield', sports: ['padel', 'tennis'], cover: 'extrot', color: '#9B5CFF',
-    name: ['Injury Shield', 'Escudo antilesiones', 'Escut antilesions', '부상 방지'],
-    focus: ['Elbow, shoulder, knee, back', 'Codo, hombro, rodilla, espalda', 'Colze, espatlla, genoll, esquena', '팔꿈치, 어깨, 무릎, 허리'],
-    blurb: ['Targets the spots padel players hurt most: elbow, shoulder, calves, knees, ankles and lower back.', 'Trabaja las zonas que más se lesionan en pádel: codo, hombro, gemelos, rodillas, tobillos y lumbar.', 'Treballa les zones que més es lesionen en pàdel: colze, espatlla, bessons, genolls, turmells i lumbar.', '파델에서 가장 많이 다치는 팔꿈치, 어깨, 종아리, 무릎, 발목, 허리를 집중 관리해요.'],
+    name: ['Injury Shield', 'Escudo antilesiones', 'Escut antilesions'],
+    focus: ['Elbow, shoulder, knee, back', 'Codo, hombro, rodilla, espalda', 'Colze, espatlla, genoll, esquena'],
+    blurb: ['Targets the spots padel players hurt most: elbow, shoulder, calves, knees, ankles and lower back.', 'Trabaja las zonas que más se lesionan en pádel: codo, hombro, gemelos, rodillas, tobillos y lumbar.', 'Treballa les zones que més es lesionen en pàdel: colze, espatlla, bessons, genolls, turmells i lumbar.'],
     warm: ['armcircles', 'legswing', 'pogo', 'lungetwist'], cool: ['forearm', 'crossbody', 'calfstretch', 'childpose'],
     sessions: [
-      { name: ['Elbow and shoulder', 'Codo y hombro', 'Colze i espatlla', '팔꿈치와 어깨'], ex: ['wristecc', 'extrot', 'pullapart', 'pushup', 'sideplank', 'birddog'] },
-      { name: ['Knees and ankles', 'Rodillas y tobillos', 'Genolls i turmells', '무릎과 발목'], ex: ['balance', 'calfraise', 'latlunge', 'revlunge', 'bridge', 'squat'] },
-      { name: ['Back and core', 'Espalda y core', 'Esquena i core', '허리와 코어'], ex: ['birddog', 'deadbug', 'bridge', 'plank', 'sideplank', 'woodchop'] },
+      { name: ['Elbow and shoulder', 'Codo y hombro', 'Colze i espatlla'], ex: ['wristecc', 'extrot', 'pullapart', 'pushup', 'sideplank', 'birddog'] },
+      { name: ['Knees and ankles', 'Rodillas y tobillos', 'Genolls i turmells'], ex: ['balance', 'calfraise', 'latlunge', 'revlunge', 'bridge', 'squat'] },
+      { name: ['Back and core', 'Espalda y core', 'Esquena i core'], ex: ['birddog', 'deadbug', 'bridge', 'plank', 'sideplank', 'woodchop'] },
     ],
   },
   {
     id: 'engine', sports: ['tennis', 'padel'], cover: 'shuttle', color: '#E6FF1A',
-    name: ['Baseline Engine', 'Motor de fondo', 'Motor de fons', '베이스라인 엔진'],
-    focus: ['Stamina for long matches', 'Resistencia para partidos largos', 'Resistència per a partits llargs', '긴 경기를 위한 체력'],
-    blurb: ['Intervals and strength for tennis players and long padel matches: stay sharp in the third set.', 'Intervalos y fuerza para tenistas y partidos largos de pádel: llega fresco al tercer set.', 'Intervals i força per a tennistes i partits llargs de pàdel: arriba fresc al tercer set.', '테니스와 긴 파델 경기를 위한 인터벌과 근력. 3세트에도 날카롭게.'],
+    name: ['Baseline Engine', 'Motor de fondo', 'Motor de fons'],
+    focus: ['Stamina for long matches', 'Resistencia para partidos largos', 'Resistència per a partits llargs'],
+    blurb: ['Intervals and strength for tennis players and long padel matches: stay sharp in the third set.', 'Intervalos y fuerza para tenistas y partidos largos de pádel: llega fresco al tercer set.', 'Intervals i força per a tennistes i partits llargs de pàdel: arriba fresc al tercer set.'],
     warm: ['pogo', 'armcircles', 'legswing', 'splitstep'], cool: ['hamstretch', 'hipflexor', 'crossbody'],
     sessions: [
-      { name: ['Intervals', 'Intervalos', 'Intervals', '인터벌'], ex: ['shuttle', 'shuffle', 'highknees', 'mountain', 'skater', 'splitstep'] },
-      { name: ['Strength', 'Fuerza', 'Força', '근력'], ex: ['squat', 'revlunge', 'pushup', 'bridge', 'pullapart', 'plank'] },
-      { name: ['Rotation and speed', 'Rotación y velocidad', 'Rotació i velocitat', '회전과 스피드'], ex: ['woodchop', 'smash', 'latlunge', 'skater', 'sideplank', 'extrot'] },
+      { name: ['Intervals', 'Intervalos', 'Intervals'], ex: ['shuttle', 'shuffle', 'highknees', 'mountain', 'skater', 'splitstep'] },
+      { name: ['Strength', 'Fuerza', 'Força'], ex: ['squat', 'revlunge', 'pushup', 'bridge', 'pullapart', 'plank'] },
+      { name: ['Rotation and speed', 'Rotación y velocidad', 'Rotació i velocitat'], ex: ['woodchop', 'smash', 'latlunge', 'skater', 'sideplank', 'extrot'] },
     ],
   },
 ]
@@ -80,12 +80,12 @@ export const PROG: Record<string, Program> = Object.fromEntries(PROGRAMS.map(p =
 
 /** Ten minutes before a match: no program needed. */
 export const MATCH_WARMUP: Template = {
-  name: ['Match warm-up', 'Calentamiento de partido', 'Escalfament de partit', '경기 전 워밍업'],
+  name: ['Match warm-up', 'Calentamiento de partido', 'Escalfament de partit'],
   ex: ['pogo', 'armcircles', 'legswing', 'lungetwist', 'splitstep', 'shuffle', 'smash', 'highknees'],
 }
 /** Ten minutes after playing. */
 export const COOL_DOWN: Template = {
-  name: ['After-match stretch', 'Estiramientos tras el partido', 'Estiraments després del partit', '경기 후 스트레칭'],
+  name: ['After-match stretch', 'Estiramientos tras el partido', 'Estiraments després del partit'],
   ex: ['hamstretch', 'hipflexor', 'calfstretch', 'crossbody', 'forearm', 'childpose'],
 }
 

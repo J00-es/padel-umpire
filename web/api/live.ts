@@ -86,7 +86,7 @@ return 1`
 // ---------- Alerts ----------
 
 type Snap = Record<string, any>
-type Lang = 'en' | 'es' | 'ca' | 'ko'
+type Lang = 'en' | 'es' | 'ca'
 type Event = 'point' | 'game' | 'set' | 'match'
 
 /** What just happened, from the score before and after. An undo or a new match sends nothing. */
@@ -102,7 +102,6 @@ const WORDS: Record<Lang, { vs: string; match: string; set: string; game: string
   en: { vs: 'vs', match: '{} win the match', set: 'Set to {}', game: 'Game to {}', games: 'Games', sets: 'Sets' },
   es: { vs: 'vs', match: '{} ganan el partido', set: 'Set para {}', game: 'Juego para {}', games: 'Juegos', sets: 'Sets' },
   ca: { vs: 'contra', match: '{} guanyen el partit', set: 'Set per a {}', game: 'Joc per a {}', games: 'Jocs', sets: 'Sets' },
-  ko: { vs: '대', match: '{} 경기 승리', set: '{} 세트 획득', game: '{} 게임 획득', games: '게임', sets: '세트' },
 }
 
 function message(e: { kind: Event; team: 'A' | 'B' }, s: Snap, lang: Lang) {
@@ -187,7 +186,7 @@ async function post(b: any): Promise<Response> {
       const sub = b.sub
       const endpoint = String(sub?.endpoint ?? '')
       if (!/^https:\/\//.test(endpoint) || !sub?.keys?.p256dh || !sub?.keys?.auth) return json({ error: 'sub' }, 400)
-      const lang: Lang = ['en', 'es', 'ca', 'ko'].includes(b.lang) ? b.lang : 'en'
+      const lang: Lang = ['en', 'es', 'ca'].includes(b.lang) ? b.lang : 'en'
       const level = ['points', 'games', 'sets'].includes(b.level) ? b.level : 'games'
       const row = JSON.stringify({ sub: { endpoint, keys: { p256dh: String(sub.keys.p256dh), auth: String(sub.keys.auth) } }, lang, level })
       const r = await redis(['EVAL', SUB, 2, k.m, k.s, sha(endpoint), row])
