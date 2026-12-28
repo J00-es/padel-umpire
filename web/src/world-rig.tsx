@@ -76,7 +76,7 @@ function cut(image:HTMLImageElement, rect:Rect, key:string, kind:Tint, app:RigAp
 // Each pose is a complete original illustration. Render it unmodified, with
 // no animated mesh, limb parts, or artificial stretching.
 type V={x:number;y:number}
-type Sprite={canvas:HTMLCanvasElement;w:number;h:number;kind:'idle'|'ready'|'emote'}
+type Sprite={canvas:HTMLCanvasElement;w:number;h:number;kind:'idle'|'ready'|'emote';hd:boolean}
 const v=(x:number,y:number):V=>({x,y})
 const spriteCache=new Map<string,Sprite>()
 const sourceDefs:Record<string,{sheet:number;col:number;skin:string;hair:string}>={
@@ -86,6 +86,34 @@ const sourceDefs:Record<string,{sheet:number;col:number;skin:string;hair:string}
   'Buzz cut':{sheet:5,col:3,skin:'#CF9670',hair:'#2F2445'},'Bald':{sheet:5,col:2,skin:'#F4C7A5',hair:'#5A3A2A'},
 }
 type SpriteDef={sheet:number;col:number;row:number;skin:string;hair:string;nativeCap:boolean;gesture:number}
+type HDSource={file:string;col:number;cols:number}
+const hdSources:Record<string,HDSource>={
+  '5:0:0':{file:'hd-bun.webp',col:0,cols:1},
+  '4:0:0':{file:'hd-bob-long.webp',col:0,cols:2},
+  '4:3:0':{file:'hd-bob-long.webp',col:1,cols:2},
+  '5:1:0':{file:'hd-curly-short.webp',col:0,cols:2},
+  '5:2:0':{file:'hd-curly-short.webp',col:1,cols:2},
+  '4:1:0':{file:'hd-caps.webp',col:0,cols:2},
+  '4:2:0':{file:'hd-caps.webp',col:1,cols:2},
+  '12:0:0':{file:'hd-pony-buzz.webp',col:0,cols:2},
+  '12:1:0':{file:'hd-pony-buzz.webp',col:1,cols:2},
+  '12:2:0':{file:'hd-bald.webp',col:0,cols:1},
+  '6:1:0':{file:'hd-kim-lily.webp',col:0,cols:2},
+  '9:3:0':{file:'hd-kim-lily.webp',col:1,cols:2},
+  '6:2:0':{file:'hd-pere-irina.webp',col:0,cols:2},
+  '9:2:1':{file:'hd-pere-irina.webp',col:1,cols:2},
+  '9:0:0':{file:'hd-paula-vicente.webp',col:0,cols:2},
+  '10:1:0':{file:'hd-paula-vicente.webp',col:1,cols:2},
+}
+const hdImages=new Map<string,Promise<HTMLImageElement|undefined>>()
+function loadHD(source:HDSource){
+  let pending=hdImages.get(source.file)
+  if(!pending){
+    pending=new Promise(resolve=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>resolve(undefined);image.src=img(source.file)})
+    hdImages.set(source.file,pending)
+  }
+  return pending
+}
 function spriteDef(app:RigAppearance,kind:'idle'|'ready'|'emote',gesture=-1):SpriteDef{
   let d=sourceDefs[app.hairstyle]||sourceDefs.Short
   // Caps use the original fully illustrated capped character, not a pasted hat.
@@ -130,7 +158,7 @@ function cleanAndTint(canvas:HTMLCanvasElement,def:SpriteDef,app:RigAppearance,t
   const maxSkin=Math.max(...srcSkin),maxHair=Math.max(...srcHair),blueTeam=kh>190&&kh<230
   for(let i=0;i<d.length;i+=4){
     if(d[i+3]===0)continue
-    const j=i/4,x=j%w,y=Math.floor(j/w),r=d[i],gg=d[i+1],b=d[i+2],[hh,s,vl]=hsv(r,gg,b)
+    const j=i/4,x=(j%w)*400/w,y=Math.floor(j/w)*400/w,r=d[i],gg=d[i+1],b=d[i+2],[hh,s,vl]=hsv(r,gg,b)
     // Only the saturated blue painted fabric and racket face are recolored.
     // The dark navy frame, eyebrows, eyes, outlines and shorts stay intact.
     const blues=ease(178,195,hh)*(1-ease(231,248,hh))*ease(.19,.42,s)*ease(.40,.64,vl)
@@ -156,10 +184,10 @@ function compositeHead(canvas:HTMLCanvasElement,images:HTMLImageElement[],app:Ri
   // Visor and headband sit on top of the existing continuous painted head.
   // Never erase or replace a hairstyle or face to attach another part.
   if(app.headwear!=='Visor'&&app.headwear!=='Headband')return
-  const g=canvas.getContext('2d')!,headW=canvas.height===500?182:168,visor=app.headwear==='Visor'
+  const g=canvas.getContext('2d')!,headW=canvas.height/canvas.width>1.1?182:168,visor=app.headwear==='Visor'
   const i=HEADWEAR.indexOf(app.headwear)-1,gear=cut(images[2],GEAR[i],'gear'+i,'kit',app,team)
   const ww=visor?headW*1.04:headW*.88,hh=gear.height/gear.width*ww,x=l.head.x-ww*.51+4,y=l.head.y-(visor?53:58)
-  g.drawImage(gear,x,y,ww,hh)
+  g.save();g.setTransform(canvas.width/400,0,0,canvas.width/400,0,0);g.drawImage(gear,x,y,ww,hh);g.restore()
 }
 function gestureLandmarks(col:number){
   const l=landmarks('emote',0,true)
@@ -167,14 +195,28 @@ function gestureLandmarks(col:number){
   if(col===2)return {...l,raised:true,head:v(163,116),neck:v(171,201),hip:v(169,280),el:v(98,185),wl:v(68,139),er:v(244,215),wr:v(270,186),rk:v(300,106),k1:v(143,340),k2:v(229,335),f1:v(104,380),f2:v(182,414)}
   return {...l,raised:true,head:v(172,155),neck:v(181,240),hip:v(160,326),el:v(61,234),wl:v(47,223),er:v(226,267),wr:v(268,291),rk:v(337,282),k1:v(108,383),k2:v(237,381),f1:v(63,448),f2:v(254,450)}
 }
-function spriteArt(images:HTMLImageElement[],app:RigAppearance,team:string,kind:Sprite['kind'],choice:RigPose=kind==='emote'?'emote':kind){
+async function spriteArt(images:HTMLImageElement[],app:RigAppearance,team:string,kind:Sprite['kind'],choice:RigPose=kind==='emote'?'emote':kind,portrait=false){
   const name=choice==='emote'?app.emote:choice,gesture=kind==='emote'?['Wave','Peace sign','Victory jump','Racket swing'].indexOf(name):-1
-  const key=JSON.stringify([app.hairstyle,app.headwear,app.skin,app.hair,app.racket,team,kind,gesture])
+  const key=JSON.stringify([app.hairstyle,app.headwear,app.skin,app.hair,app.racket,team,kind,gesture,portrait])
   const cached=spriteCache.get(key);if(cached)return cached
   const def=spriteDef(app,kind,gesture),image=images[def.sheet],cols=def.sheet===12?3:4,rows=def.sheet===12?3:def.sheet>=9?2:kind==='emote'?1:2,sw=image.naturalWidth/cols,sh=image.naturalHeight/rows,w=400,h=kind==='emote'?500:400
-  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
-  const g=canvas.getContext('2d')!
-  if(def.sheet>=9){
+  const source=kind!=='ready'&&!portrait?hdSources[def.sheet+':'+def.col+':'+def.row]:undefined
+  const hd=source?await loadHD(source):undefined
+  // Large portraits use independently rendered high-resolution original artwork,
+  // not interpolated 400px cells. Keep the approved selection portraits unchanged.
+  const pixelScale=hd&&source?Math.min(3,Math.max(1,Math.min(hd.naturalWidth/source.cols,hd.naturalHeight)/400)):1
+  const canvas=document.createElement('canvas');canvas.width=Math.round(w*pixelScale);canvas.height=Math.round(h*pixelScale)
+  const g=canvas.getContext('2d')!;g.scale(canvas.width/w,canvas.height/h)
+  if(hd)g.imageSmoothingQuality='high'
+  if(hd&&source){
+    const raw=document.createElement('canvas'),cellW=hd.naturalWidth/source.cols
+    raw.width=Math.floor(cellW);raw.height=hd.naturalHeight
+    raw.getContext('2d')!.drawImage(hd,cellW*source.col,0,cellW,hd.naturalHeight,0,0,raw.width,raw.height)
+    const box=cleanMatte(raw),maxH=kind==='idle'?380:def.gesture===2?421:455
+    const scale=Math.min(382/Math.max(1,box.w),maxH/Math.max(1,box.h)),dw=box.w*scale,dh=box.h*scale
+    const base=kind==='idle'?392:def.gesture===2?446:479
+    if(box.w>0&&box.h>0)g.drawImage(raw,box.x,box.y,box.w,box.h,(w-dw)/2,base-dh,dw,dh)
+  }else if(def.sheet>=9){
     // Fit each authored drawing proportionally; never stretch a character
     // to the aspect ratio of an atlas cell. Align the feet to the same floor.
     const raw=document.createElement('canvas');raw.width=Math.floor(sw);raw.height=Math.floor(sh)
@@ -186,8 +228,8 @@ function spriteArt(images:HTMLImageElement[],app:RigAppearance,team:string,kind:
   const l=def.gesture>=0?gestureLandmarks(def.gesture):landmarks(kind,def.sheet===12?0:def.col,def.sheet===5||def.sheet===7)
   cleanAndTint(canvas,def,app,team,l)
   compositeHead(canvas,images,app,team,l,def)
-  const sprite:Sprite={canvas,w,h,kind}
-  if(spriteCache.size>100)spriteCache.clear()
+  const sprite:Sprite={canvas,w:canvas.width,h:canvas.height,kind,hd:!!hd}
+  if(spriteCache.size>32)spriteCache.clear()
   spriteCache.set(key,sprite);return sprite
 }
 function drawSprite(ctx:CanvasRenderingContext2D,s:Sprite,portrait:boolean){
@@ -206,10 +248,11 @@ export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:str
   useEffect(()=>{
     const canvas=cv.current;if(!canvas||props.look.photo)return
     let stopped=false
-    prewarmRig().then(images=>{
+    prewarmRig().then(async images=>{
       if(stopped)return
-      const art=spriteArt(images,app,team,kind,props.pose),g=canvas.getContext('2d');if(!g)return
-      const scale=props.portrait?1:1.6;canvas.width=Math.round(art.w*scale);canvas.height=Math.round(art.h*scale);g.setTransform(scale,0,0,scale,0,0)
+      const art=await spriteArt(images,app,team,kind,props.pose,!!props.portrait);if(stopped)return
+      const g=canvas.getContext('2d');if(!g)return
+      const scale=art.hd||props.portrait?1:1.6;canvas.width=Math.round(art.w*scale);canvas.height=Math.round(art.h*scale);g.setTransform(scale,0,0,scale,0,0)
       drawSprite(g,art,!!props.portrait)
     }).catch(()=>{if(!stopped)setFailed(true)})
     return()=>{stopped=true}
