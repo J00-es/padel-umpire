@@ -430,21 +430,21 @@ details > * + * { margin-top: 8px; }
 
 /* Portrait: Team A on top, Team B below, the net across the middle; the card a strip over the net. */
 .aboard.tall .ahalf { left: 0; right: 0; height: 50%; }
-.aboard.tall .ahalf.a { top: 0; } .aboard.tall .ahalf.b { bottom: 0; }
+.aboard.tall .ahalf.is-top { top: 0; } .aboard.tall .ahalf.is-bottom { bottom: 0; }
 .aboard.tall .asvc { left: 0; right: 0; height: 0; border-top: 1.5px solid var(--line); }
-.aboard.tall .ahalf.a .asvc { top: 30.4%; } .aboard.tall .ahalf.b .asvc { bottom: 30.4%; }
+.aboard.tall .ahalf.is-top .asvc { top: 30.4%; } .aboard.tall .ahalf.is-bottom .asvc { bottom: 30.4%; }
 .aboard.tall .actr { top: 0; bottom: 0; left: 50%; width: 0; border-left: 1.5px solid var(--line); }
 .aboard.tall .abox { width: 50%; height: 100%; font-size: 3.4cqw; }
-.aboard.tall .ahalf.a .abox { top: 0; } .aboard.tall .ahalf.b .abox { bottom: 0; }
+.aboard.tall .ahalf.is-top .abox { top: 0; } .aboard.tall .ahalf.is-bottom .abox { bottom: 0; }
 .aboard.tall .abox.k1 { right: 0; }
 .aboard.tall .abox.k2 { left: 0; }
 .aboard.tall .aname { left: 0; right: 0; justify-content: center; font-size: 6.4cqw; }
-.aboard.tall .ahalf.a .aname { top: 36%; } .aboard.tall .ahalf.b .aname { bottom: 36%; }
+.aboard.tall .ahalf.is-top .aname { top: 36%; } .aboard.tall .ahalf.is-bottom .aname { bottom: 36%; }
 .aboard.tall .apts { left: 0; right: 0; font-size: min(21cqh, 58cqw); }
 .aboard.tall .apill { left: 50%; }
-.aboard.tall .ahalf.a .apill { top: 15.2%; transform: translate(-50%, -50%); }
-.aboard.tall .ahalf.b .apill { bottom: 15.2%; transform: translate(-50%, 50%); }
-.aboard.tall .ahalf.a .apts { top: 44%; bottom: 14%; } .aboard.tall .ahalf.b .apts { top: 14%; bottom: 44%; }
+.aboard.tall .ahalf.is-top .apill { top: 15.2%; transform: translate(-50%, -50%); }
+.aboard.tall .ahalf.is-bottom .apill { bottom: 15.2%; transform: translate(-50%, 50%); }
+.aboard.tall .ahalf.is-top .apts { top: 44%; bottom: 14%; } .aboard.tall .ahalf.is-bottom .apts { top: 14%; bottom: 44%; }
 .aboard.tall .anet { top: 50%; left: 0; right: 0; height: 10px; margin-top: -5px; border-top: 1.5px solid var(--net); border-bottom: 1.5px solid var(--net); }
 .aboard.tall .apost.p1 { top: 50%; left: 0; } .aboard.tall .apost.p2 { top: 50%; left: 100%; }
 .aboard.tall .acard { top: 50%; left: 6%; right: 6%; transform: translateY(-50%); height: 13cqh; flex-direction: row; padding: 0 3%; }
@@ -483,8 +483,8 @@ details > * + * { margin-top: 8px; }
 .aboard.wide .ahalf.a .aserver-name { left: calc(100% + .4em); }
 .aboard.wide .ahalf.b .aserver-name { right: calc(100% + .4em); }
 .aboard.tall .aserver-cluster { left: 50%; }
-.aboard.tall .ahalf.a .aserver-cluster { top: 15.2%; transform: translate(-50%, -50%); }
-.aboard.tall .ahalf.b .aserver-cluster { bottom: 15.2%; transform: translate(-50%, 50%); }
+.aboard.tall .ahalf.is-top .aserver-cluster { top: 15.2%; transform: translate(-50%, -50%); }
+.aboard.tall .ahalf.is-bottom .aserver-cluster { bottom: 15.2%; transform: translate(-50%, 50%); }
 .aboard.tall .aserver-name { top: calc(100% + .26em); left: 50%; transform: translateX(-50%); max-width: 42cqw; }
 .aboard.tall .abox.has-server-name { font-size: min(3.4cqw, 1.95cqh); }
 .server-picker { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 18px; background: #041A14C9; }
@@ -514,3 +514,4 @@ details > * + * { margin-top: 8px; }
 .foot-server-name { background:var(--serve-bg); color:var(--serve-ink); font-size:clamp(12px,3.5cqw,19px); max-width:45%; }
 .board.tall .serve-foot-group.named { flex-direction:column; align-items:flex-start; }
 .board.tall .foot-server-name { max-width:100%; }
+

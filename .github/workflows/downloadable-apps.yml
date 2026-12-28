@@ -33,7 +33,7 @@ jobs:
       - name: Web app
         working-directory: web
         run: npm ci && npm run build
-      - name: Watch protocol, UI and scoring tests
+      - name: Watch protocol, UI, perspective and scoring tests
         run: ./gradlew --no-daemon :engine:jvmTest :watchshared:test :wear:testDebugUnitTest
       - name: Build signed debug phone and watch APKs
         run: |

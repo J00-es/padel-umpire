@@ -82,6 +82,10 @@ class WatchSharedTest {
         val old = WatchScore.decode(oldJson)!!
         assertEquals("", old.playerCountry(true, 0))
         assertEquals("", old.serverCountry)
+        assertEquals("us", old.uprightTeamAt(true))
+        assertEquals("them", old.uprightTeamAt(false))
+        assertEquals("them", old.copy(nearTeam = "them").uprightTeamAt(true))
+        assertEquals("us", old.copy(nearTeam = "them").uprightTeamAt(false))
         val current = old.copy(playersA = listOf("KIM", "LILY"), playersB = listOf("PERE", "IRINA"),
             countriesA = listOf("PH", "KR"), countriesB = listOf("ES", ""), serverCountry = "PH")
         assertEquals(current, WatchScore.decode(current.encode()))

@@ -100,8 +100,12 @@ data class WatchScore(
     val countriesA: List<String> = emptyList(),
     val countriesB: List<String> = emptyList(),
     val serverCountry: String = "",
+    /** The holder’s team is nearest (bottom) in an upright view; old phones default to Team A. */
+    val nearTeam: String = "us",
 
 ) {
+    val nearIsUs: Boolean get() = nearTeam != "them"
+    fun uprightTeamAt(bottom: Boolean): String = if (bottom == nearIsUs) "us" else "them"
     fun playerCountry(us: Boolean, index: Int): String =
         (if (us) countriesA else countriesB).getOrElse(index) { "" }
     /** "LEFT" or "RIGHT", spelled out, for the serve pill. */

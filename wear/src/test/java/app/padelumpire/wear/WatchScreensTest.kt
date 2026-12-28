@@ -97,6 +97,8 @@ class WatchScreensTest {
             playersA = listOf("LILY", "KIM"), playersB = listOf("DANI", "ANA")))
         app()
         shot("serve_first")
+        rule.onNodeWithText("KIM").assertExists()
+        rule.onNodeWithText("ANA").assertExists()
         rule.onNodeWithText("BLUE").performClick()
         rule.waitForIdle()
         shot("serve_player")
@@ -110,11 +112,30 @@ class WatchScreensTest {
             playersA = listOf("LILY", "KIM"), playersB = listOf("DANI", "ANA"),
             countriesA = listOf("KR", "PH"), countriesB = listOf("ES", "")))
         app()
+        rule.onNodeWithText("🇵🇭 KIM").assertExists()
+        rule.onNodeWithText("🇪🇸 DANI").assertExists()
         rule.onNodeWithText("BLUE").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("🇵🇭 KIM").performClick()
         rule.waitForIdle()
         assertEquals(listOf(WatchProtocol.first("us", "RIGHT")), sent)
+    }
+
+    @Test fun uprightBottomTapScoresTheHoldersTeam() {
+        PhoneLink.show(score.copy(nearTeam = "us"))
+        app()
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("LOOK").performClick(); rule.waitForIdle()
+        tap("Top and bottom")
+        tap("Done")
+        rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.50f, height * 0.78f)) }
+        rule.waitForIdle()
+        assertEquals(listOf(WatchProtocol.POINT_US), sent)
+        PhoneLink.show(score.copy(nearTeam = "them"))
+        rule.waitForIdle()
+        rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.50f, height * 0.78f)) }
+        rule.waitForIdle()
+        assertEquals(listOf(WatchProtocol.POINT_US, WatchProtocol.POINT_THEM), sent)
     }
 
     @Test fun themes() {

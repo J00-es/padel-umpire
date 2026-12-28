@@ -103,6 +103,17 @@ function playerCountry(name?: string): string {
   if ((me.name.trim() && n === me.name.trim().toUpperCase())) return countryCode(me.country)
   return countryCode(roster.byName(n)?.country)
 }
+/** In portrait, the player's own end is nearest the phone holder. The score identities never move. */
+function holderTeam(s: S): Team {
+  const me = profileOf().name.trim().toUpperCase()
+  const name = me
+  if (!name) return 'US'
+  const L = s.lineup ?? {}
+  const has = (players: unknown[]) => players.some(n => String(n ?? '').trim().toUpperCase() === name)
+  const a = has([L.usLeft, L.usRight]), b = has([L.themLeft, L.themRight])
+  return b && !a ? 'THEM' : 'US'
+}
+function otherTeam(team: Team): Team { return team === 'US' ? 'THEM' : 'US' }
 const profileLook = (p: Profile, shirt?: string): Look => ({ skin: SKINS[p.skin], hair: HAIRS[p.hair], shirt: shirt ?? KITS[p.kit], style: STYLES[p.style] })
 
 const setsLabel = (s: S, n: number) => n === 1 ? tr(s, '1 SET', '1 SET') : tr(s, `BEST OF ${n * 2 - 1}`, `AL MEJOR DE ${n * 2 - 1}`)
@@ -956,6 +967,7 @@ function watchScore(s: S, v: View, avatars: string[] = []) {
     countriesA: [L.usLeft, L.usRight].map(playerCountry),
     countriesB: [L.themLeft, L.themRight].map(playerCountry),
     serverCountry: v.winner ? '' : playerCountry(String(v.serverName ?? '')),
+    nearTeam: holderTeam(s) === 'THEM' ? 'them' : 'us',
     voiceOn: s.voice !== 'off',
     voiceLang: voiceLang(s),
     voiceName: s.voice === 'off' ? '' : announcerName(s),
@@ -986,6 +998,9 @@ function Board(p: BoardProps) {
   if (p.aerial) return <AerialBoard {...p} />
   if (p.court) return <CourtBoard {...p} />
   const { s, v } = p
+  const near = p.embed ? 'US' : holderTeam(s)
+  const upper: Team = p.portrait ? otherTeam(near) : 'US'
+  const lower: Team = otherTeam(upper)
   const team = (t: Team) => v.defaultNames ? defaultName(s, t) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
   const box: 'RIGHT' | 'LEFT' | null = v.box ?? null
   const badge = badgeOf(s, v)
@@ -996,7 +1011,7 @@ function Board(p: BoardProps) {
       <div class={`half ${t === 'US' ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t)}, ${pts}${serving ? ', serving' : ''}. Tap to score, double tap or swipe down to take one off.`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
-        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
+        {serving && v.box && <i class={`szone ${(v.box === 'RIGHT') !== (p.portrait && t === upper) ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
         <i class="stripe" />
         <span class="name">{namesOf(s, v, t)}</span>
         <span class="pts"><Roll value={pts} /></span>
@@ -1014,7 +1029,7 @@ function Board(p: BoardProps) {
   }
   return (
     <div class={`board ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''} ${p.actions && p.portrait ? 'acts' : ''}`} {...p.handlers}>
-      {half('US')}
+      {half(upper)}
       <div class="strip">
         <span class="set">{tr(s, 'SET', 'SET')} {v.setNumber}</span>
         <span class="label">{tr(s, 'GAMES', 'JUEGOS')}</span>
@@ -1025,7 +1040,7 @@ function Board(p: BoardProps) {
         {p.tools}
         {!p.portrait && p.actions}
       </div>
-      {half('THEM')}
+      {half(lower)}
       {p.portrait && p.actions}
       {p.overlay}
     </div>
@@ -1039,6 +1054,9 @@ function Board(p: BoardProps) {
  */
 function CourtBoard(p: BoardProps) {
   const { s, v } = p
+  const near = p.embed ? 'US' : holderTeam(s)
+  const upper: Team = p.portrait ? otherTeam(near) : 'US'
+  const lower: Team = otherTeam(upper)
   const badge = badgeOf(s, v, true)
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t
@@ -1047,7 +1065,7 @@ function CourtBoard(p: BoardProps) {
       <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
-        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" data-box={v.box} aria-hidden="true" />}
+        {serving && v.box && <i class={`szone ${(v.box === 'RIGHT') !== (p.portrait && t === upper) ? 'r' : 'l'}`} data-test="serveZone" data-box={v.box} aria-hidden="true" />}
         <span class="cname"><span>{defaultName(s, t, true)}</span></span>
         <span class="cpts"><Roll value={pts} /></span>
         {serving && v.box && (() => {
@@ -1067,7 +1085,7 @@ function CourtBoard(p: BoardProps) {
   const hist = (v.completedSets ?? []).map((x: any) => x.label).join('  ')
   return (
     <div class={`cboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
-      {half('US')}
+      {half(upper)}
       <div class="cmid">
         <span class="cset">{tr(s, 'Set', 'Set')} {v.setNumber}</span>
         {badge && <span class="cbadge">{badge}</span>}
@@ -1077,7 +1095,7 @@ function CourtBoard(p: BoardProps) {
         {pair('sets', v.setsUs, v.setsThem)}
         {hist && <span class="chist">{hist}</span>}
       </div>
-      {half('THEM')}
+      {half(lower)}
       {p.tools}
       {p.actions}
       {p.overlay}
@@ -1090,17 +1108,20 @@ function CourtBoard(p: BoardProps) {
  * games and sets on a card over it; each half has its back wall, service line and centre line. The box the server
  * serves from (behind the service line, on their left or right) is lit and pulses, with a SERVE LEFT or RIGHT pill.
  * In landscape Team A faces right, so its left is the top; Team B faces left, so its left is the bottom. In portrait
- * Team A is on top facing down (its left is screen right) and Team B faces up (its left is screen left).
+ * the holder’s team is below facing up; the opponent faces down, so their left is screen right.
  */
 function AerialBoard(p: BoardProps) {
   const { s, v } = p
+  const near = p.embed ? 'US' : holderTeam(s)
+  const upper: Team = p.portrait ? otherTeam(near) : 'US'
+  const lower: Team = otherTeam(upper)
   const badge = badgeOf(s, v, true)
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t && !!v.box
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     const left = v.box === 'LEFT'
     // Which way the lit box sits across the half: top or bottom in landscape, right or left in portrait.
-    const first = t === 'US' ? left : !left
+    const first = t === upper ? left : !left
     const hasName = hasServingPlayer(p, t)
     const serveButton = (
       <button class="apill" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
@@ -1109,7 +1130,7 @@ function AerialBoard(p: BoardProps) {
       </button>
     )
     return (
-      <div class={`ahalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+      <div class={`ahalf ${t === 'US' ? 'a' : 'b'} ${t === upper ? 'is-top' : 'is-bottom'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? `, ${tr(s, 'serving from the', 'saca desde la')} ${left ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}` : ''}`}>
         <i class="asvc" aria-hidden="true" /><i class="actr" aria-hidden="true" />
         {serving && <div class={`abox ${first ? 'k1' : 'k2'} ${hasName ? 'has-server-name' : ''}`} data-test="serveZone" data-box={v.box}>
@@ -1129,8 +1150,8 @@ function AerialBoard(p: BoardProps) {
   return (
     <div class={`aboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
       <div class="acourt">
-        {half('US')}
-        {half('THEM')}
+        {half(upper)}
+        {half(lower)}
         <i class="anet" aria-hidden="true" /><i class="apost p1" aria-hidden="true" /><i class="apost p2" aria-hidden="true" />
         <div class="acard">
           <div class="ac-set"><span class="aset">SET {v.setNumber}</span>{badge && <span class="abadge">{badge}</span>}</div>
@@ -1415,7 +1436,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
           <button class="server-picker-cancel" onClick={() => setEditingServer(null)}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
         </div>
       </div>}
-      {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
+      {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} nearTeam={holderTeam(s)} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
       {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
         save={json => act.setScore(json)} close={() => setEditing(null)} />}
