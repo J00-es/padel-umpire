@@ -18,7 +18,7 @@ import { Versus, type Duo } from './vs'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
-import { inApp, nativeClicker, onWatch, publishWatch } from './native'
+import { inApp, nativeClicker, onWatch, publishWatch, watchSynced } from './native'
 import { avatarPng } from './watchav'
 import { Insights } from './insights/report'
 import { f, W, type Row } from './insights/copy'
@@ -268,7 +268,17 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'lang': if (LANGS.some(l => l.id === x)) a.settings({ voiceLanguage: x }); break
       case 'hello': publishWatch(watchScore(s, v, avRef.current), true); break
     }
-  }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }), [])
+  }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }, json => {
+    // A quick match played on the watch alone: it joins Your matches like one played here, then the watch forgets it.
+    try {
+      const r = JSON.parse(json)
+      if (!r?.id || !Array.isArray(r.rallies)) return
+      const fresh = !store.history()[r.id]
+      store.archive([r]) // again after "one more set" on the watch: the longer match wins
+      watchSynced([r.id])
+      if (fresh) say(tr(sRef.current, 'Match from your watch added to Your matches.', 'Partido del reloj añadido a Tus partidos.'))
+    } catch {}
+  }), [])
   // Live score sharing: the score goes to the relay, and taps from other phones score here (with the rally count
   // they saw, so a tap on a point that has already moved on is dropped).
   const [share, setShareState] = useState<Share | null>(() => shareStore.get())

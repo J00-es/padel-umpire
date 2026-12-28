@@ -222,6 +222,16 @@ class WatchScreensTest {
         assertEquals("nothing went to the phone", emptyList<String>(), sent)
         Solo.handle(WatchProtocol.END_MATCH)
         assertEquals(null, Solo.score.value)
+        // It waits on the watch for the phone, as the phone's own match record.
+        val box = Solo.outbox(rule.activity)
+        assertEquals(1, box.size)
+        val rec = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(app.padelumpire.engine.MatchRecord.serializer(), box.values.first())
+        assertEquals(3, rec.rallies.size) // four points, then one undone
+        assertEquals(app.padelumpire.engine.Team.THEM, rec.config.firstServer)
+        assertEquals(1, rec.config.setsToWin)
+        assertEquals(true, rec.quit)
+        Solo.forget(rule.activity, "[\"${rec.id}\"]")
+        assertEquals(0, Solo.outbox(rule.activity).size)
     }
 
     @Test fun phoneAppClosedIsSaidNotFrozen() {

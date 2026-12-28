@@ -46,6 +46,10 @@ class Bridge(private val activity: MainActivity, private val web: WebView) {
     @JavascriptInterface
     fun watchScore(json: String) = WatchLink.publish(activity, json)
 
+    /** The watch matches now in Your matches (JSON array of ids): the watch forgets them. */
+    @JavascriptInterface
+    fun watchSynced(idsJson: String) = WatchLink.synced(activity, idsJson)
+
     @JavascriptInterface
     fun share(text: String) = main.post { activity.share(text) }.let {}
 
