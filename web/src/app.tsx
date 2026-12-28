@@ -43,6 +43,9 @@ type Team = 'US' | 'THEM'
 const history = WebHistory.getInstance()
 const listener = new Listener()
 const THEMES: Theme[] = ['court', 'aerial', 'midnight', 'sunlight', 'clash', 'arcade']
+const WEB_THEMES: Theme[] = ['aerial', 'court', 'midnight', 'sunlight', 'clash', 'arcade']
+const displayTeams = (redFirst = worldEnabled()): [Team, Team] => redFirst ? ['THEM','US'] : ['US','THEM']
+const displaySet = (label: string, redFirst: boolean) => redFirst ? String(label||'').replace(/^(\d+)([–-])(\d+)/, '$3$2$1') : label
 /** Aerial is a test copy of Court: the same board, but the serve half is shown as seen from above the court. */
 const isCourt = (t: Theme) => t === 'court' || t === 'aerial'
 const themeClass = (t: Theme) => t === 'aerial' ? 'theme-court theme-aerial' : `theme-${t}`
@@ -774,7 +777,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
           <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
           <div class="cs-floor" style={{ height: Math.round(fsz * (world ? 1.74 : 1.12)) }}>
             {world && <WorldCourt />}
-            {((world ? ['THEM', 'US'] : ['US', 'THEM']) as Team[]).map(t => {
+            {displayTeams(world).map(t => {
               const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
               const label = own ? own.toUpperCase() : t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')
               return <button key={t} class={`cs-team ${(world ? t === 'THEM' : t === 'US') ? 'l' : 'r'} it`} style={{ '--c': t === 'US' ? C.blue : C.red, pointerEvents: 'auto', cursor: 'pointer', border: 0 } as any}
@@ -946,6 +949,8 @@ type BoardProps = {
   handlers?: Record<string, (e: any) => void>
   /** The Aerial test theme: the court seen from above. */
   aerial?: boolean
+  /** Browser presentation order, not a change to the scoring engine's team IDs. */
+  redFirst?: boolean
   /** Tapping the serve ball gives the serve to the other team. */
   switchServer?: () => void
 }
@@ -1003,6 +1008,7 @@ function Board(p: BoardProps) {
   if (p.aerial) return <AerialBoard {...p} />
   if (p.court) return <CourtBoard {...p} />
   const { s, v } = p
+  const [first, second] = displayTeams(!!p.redFirst)
   const team = (t: Team) => v.defaultNames ? defaultName(s, t) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
   const box: 'RIGHT' | 'LEFT' | null = v.box ?? null
   const badge = badgeOf(s, v)
@@ -1026,18 +1032,18 @@ function Board(p: BoardProps) {
   }
   return (
     <div class={`board ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''} ${p.actions && p.portrait ? 'acts' : ''}`} {...p.handlers}>
-      {half('US')}
+      {half(first)}
       <div class="strip">
         <span class="set">{tr(s, 'SET', 'SET')} {v.setNumber}</span>
         <span class="label">{tr(s, 'GAMES', 'JUEGOS')}</span>
-        <span class="games"><b class="ua" data-num="games-US"><Roll value={v.gamesUs} /></b><b class="ub" data-num="games-THEM"><Roll value={v.gamesThem} /></b></span>
+        <span class="games">{[first,second].map(t=><b class={t==='US'?'ua':'ub'} data-num={`games-${t}`}><Roll value={t==='US'?v.gamesUs:v.gamesThem} /></b>)}</span>
         <span class="label">{tr(s, 'SETS', 'SETS')}</span>
-        <span class="sets"><b data-num="sets-US"><Roll value={v.setsUs} /></b><b data-num="sets-THEM"><Roll value={v.setsThem} /></b></span>
+        <span class="sets">{[first,second].map(t=><b data-num={`sets-${t}`}><Roll value={t==='US'?v.setsUs:v.setsThem} /></b>)}</span>
         {badge && <span class="badge">{badge}</span>}
         {p.tools}
         {!p.portrait && p.actions}
       </div>
-      {half('THEM')}
+      {half(second)}
       {p.portrait && p.actions}
       {p.overlay}
     </div>
@@ -1051,16 +1057,17 @@ function Board(p: BoardProps) {
  */
 function CourtBoard(p: BoardProps) {
   const { s, v } = p
+  const [first, second] = displayTeams(!!p.redFirst)
   const badge = badgeOf(s, v, true)
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     return (
-      <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
-        aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
+      <div class={`chalf ${t === first ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+        aria-label={`${namesOf(s, v, t, !p.redFirst)}, ${pts}${serving ? ', serving' : ''}`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
         {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" data-box={v.box} aria-hidden="true" />}
-        <span class="cname"><span>{defaultName(s, t, true)}</span></span>
+        <span class="cname"><span>{defaultName(s, t, !p.redFirst)}</span></span>
         <span class="cpts"><Roll value={pts} /></span>
         {serving && v.box && <button class="cserve" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
           onClick={() => p.switchServer?.()} aria-label={`${tr(s, 'Serving from the', 'Saca desde la')} ${v.box === 'RIGHT' ? tr(s, 'right', 'derecha') : tr(s, 'left', 'izquierda')}. ${tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}`}>
@@ -1070,13 +1077,13 @@ function CourtBoard(p: BoardProps) {
   }
   const pair = (kind: 'games' | 'sets', a: number, b: number) => (
     <span class={`cpair p-${kind}`}>
-      <b class="ca" data-num={`${kind}-US`}><Roll value={a} /></b><i>–</i><b class="cb" data-num={`${kind}-THEM`}><Roll value={b} /></b>
+      <b class="ca" data-num={`${kind}-${first}`}><Roll value={first==='US'?a:b} /></b><i>–</i><b class="cb" data-num={`${kind}-${second}`}><Roll value={second==='US'?a:b} /></b>
     </span>
   )
-  const hist = (v.completedSets ?? []).map((x: any) => x.label).join('  ')
+  const hist = (v.completedSets ?? []).map((x: any) => displaySet(x.label, !!p.redFirst)).join('  ')
   return (
     <div class={`cboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
-      {half('US')}
+      {half(first)}
       <div class="cmid">
         <span class="cset">{tr(s, 'Set', 'Set')} {v.setNumber}</span>
         {badge && <span class="cbadge">{badge}</span>}
@@ -1086,7 +1093,7 @@ function CourtBoard(p: BoardProps) {
         {pair('sets', v.setsUs, v.setsThem)}
         {hist && <span class="chist">{hist}</span>}
       </div>
-      {half('THEM')}
+      {half(second)}
       {p.tools}
       {p.actions}
       {p.overlay}
@@ -1103,39 +1110,40 @@ function CourtBoard(p: BoardProps) {
  */
 function AerialBoard(p: BoardProps) {
   const { s, v } = p
+  const [first, second] = displayTeams(!!p.redFirst)
   const badge = badgeOf(s, v, true)
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t && !!v.box
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     const left = v.box === 'LEFT'
     // Which way the lit box sits across the half: top or bottom in landscape, right or left in portrait.
-    const first = t === 'US' ? left : !left
+    const firstBox = t === first ? left : !left
     return (
-      <div class={`ahalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
-        aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? `, ${tr(s, 'serving from the', 'saca desde la')} ${left ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}` : ''}`}>
+      <div class={`ahalf ${t === first ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+        aria-label={`${namesOf(s, v, t, !p.redFirst)}, ${pts}${serving ? `, ${tr(s, 'serving from the', 'saca desde la')} ${left ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}` : ''}`}>
         <i class="asvc" aria-hidden="true" /><i class="actr" aria-hidden="true" />
-        {serving && <div class={`abox ${first ? 'k1' : 'k2'}`} data-test="serveZone" data-box={v.box}>
+        {serving && <div class={`abox ${firstBox ? 'k1' : 'k2'}`} data-test="serveZone" data-box={v.box}>
           <button class="apill" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
             onClick={() => p.switchServer?.()} aria-label={tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}>
             <Ball /><span>{left ? tr(s, 'SERVE LEFT', 'SAQUE IZQ.') : tr(s, 'SERVE RIGHT', 'SAQUE DER.')}</span>
           </button>
         </div>}
-        <span class="aname"><span>{defaultName(s, t, true)}</span></span>
+        <span class="aname"><span>{defaultName(s, t, !p.redFirst)}</span></span>
         <span class="apts"><Roll value={pts} /></span>
       </div>
     )
   }
   const pair = (kind: 'games' | 'sets', a: number, b: number) => (
     <span class={`apair p-${kind}`}>
-      <b class="ca" data-num={`${kind}-US`}><Roll value={a} /></b><i>–</i><b class="cb" data-num={`${kind}-THEM`}><Roll value={b} /></b>
+      <b class="ca" data-num={`${kind}-${first}`}><Roll value={first==='US'?a:b} /></b><i>–</i><b class="cb" data-num={`${kind}-${second}`}><Roll value={second==='US'?a:b} /></b>
     </span>
   )
-  const hist = (v.completedSets ?? []).map((x: any) => x.label).join('  ')
+  const hist = (v.completedSets ?? []).map((x: any) => displaySet(x.label, !!p.redFirst)).join('  ')
   return (
     <div class={`aboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
       <div class="acourt">
-        {half('US')}
-        {half('THEM')}
+        {half(first)}
+        {half(second)}
         <i class="anet" aria-hidden="true" /><i class="apost p1" aria-hidden="true" /><i class="apost p2" aria-hidden="true" />
         <div class="acard">
           <div class="ac-set"><span class="aset">SET {v.setNumber}</span>{badge && <span class="abadge">{badge}</span>}</div>
@@ -1158,7 +1166,7 @@ const STEP_PX = 44
 function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
   const vp = useViewport()
-  const court = isCourt(p.theme)
+  const court = isCourt(p.theme), redFirst = worldEnabled()
   const [panel, setPanel] = useState(false)
   const [askQuit, setAskQuit] = useState(false)
   const [editing, setEditing] = useState<Start | null>(null)
@@ -1322,8 +1330,9 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       <button class="b-edit it" data-test="edit" onClick={openEdit} aria-label={tr(s, 'Edit score', 'Corregir marcador')}>✎{vp.portrait ? ' ' + tr(s, 'EDIT', 'EDITAR') : ''}</button>
     </div>
   )
-  const nameA = namesOf(s, v, 'US', court), nameB = namesOf(s, v, 'THEM', court)
-  const colA = court ? '#E4F44A' : C.blue, colB = court ? '#8FD8FF' : C.red
+  const nameA = namesOf(s, v, 'US', court && !redFirst), nameB = namesOf(s, v, 'THEM', court && !redFirst)
+  // Aerial/Court keep their yellow-left and sky-blue-right theme palette.
+  const colA = court ? (redFirst?'#8FD8FF':'#E4F44A') : C.blue, colB = court ? (redFirst?'#E4F44A':'#8FD8FF') : C.red
   const overlay = (
     <>
       {(v.lastHeard || p.micNote) && <div class={`heard ${v.lastHeardWasCommand ? 'cmd' : ''}`}>{p.micNote || `“${v.lastHeard}”`}</div>}
@@ -1344,11 +1353,11 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   )
   return (
     <>
-      <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
+      <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} redFirst={redFirst} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
         switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }} />
-      {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
+      {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={redFirst?C.blue:colA} colorB={redFirst?C.red:colB} portrait={vp.portrait} redFirst={redFirst} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
-      {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
+      {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} redFirst={redFirst}
         save={json => act.setScore(json)} close={() => setEditing(null)} />}
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { act.quit(); setAskQuit(false); setPanel(false); p.go('home') }} />}
     </>
@@ -1642,7 +1651,7 @@ function Mini(p: { s: S; theme: Theme; v: View }) {
   }, [])
   return (
     <div ref={ref} class={`mini ${themeClass(p.theme)}`}>
-      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={isCourt(p.theme)} aerial={p.theme === 'aerial'} /></div>
+      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={isCourt(p.theme)} aerial={p.theme === 'aerial'} redFirst={worldEnabled()} /></div>
     </div>
   )
 }
@@ -1656,8 +1665,8 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
     sunlight: tr(s, 'Black on white. Dark screens wash out in direct sun, so this is the one for outdoor courts at midday.', 'Negro sobre blanco. Las pantallas oscuras no se ven al sol, así que este es para pistas exteriores a mediodía.'),
     clash: tr(s, 'Solid blue and orange halves, so you know whose side is whose at a glance.', 'Mitades azul y naranja sólidas, para saber de un vistazo de quién es cada lado.'),
     arcade: tr(s, 'Neon digits on black: cyan for Blue, amber for Red. For fun nights.', 'Cifras neón sobre negro: cian para azules, ámbar para rojos. Para noches divertidas.'),
-    aerial: tr(s, 'Test: the court seen from above, in the Court colours. The score card sits on the net, and the box the server serves from lights up with SERVE LEFT or SERVE RIGHT. Team A faces right, so its left is the top; Team B faces left, so its left is the bottom.', 'Prueba: la pista vista desde arriba, con los colores de Court. El marcador está sobre la red y se ilumina la zona desde donde se saca, con SAQUE IZQ. o SAQUE DER. El Equipo A mira a la derecha, así que su izquierda es arriba; el Equipo B mira a la izquierda, así que su izquierda es abajo.'),
-    court: tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle. The default.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro. El predeterminado.'),
+    aerial: worldEnabled() ? tr(s, 'The default: a court seen from above. Red is on the left (top in portrait), Blue on the right (bottom in portrait). The active service box lights up.', 'El predeterminado: la pista desde arriba. Rojo a la izquierda (arriba en vertical), azul a la derecha (abajo en vertical). Se ilumina la zona de saque.') : tr(s, 'Test: the court seen from above, in the Court colours. The score card sits on the net, and the box the server serves from lights up with SERVE LEFT or SERVE RIGHT. Team A faces right, so its left is the top; Team B faces left, so its left is the bottom.', 'Prueba: la pista vista desde arriba, con los colores de Court. El marcador está sobre la red y se ilumina la zona desde donde se saca, con SAQUE IZQ. o SAQUE DER. El Equipo A mira a la derecha, así que su izquierda es arriba; el Equipo B mira a la izquierda, así que su izquierda es abajo.'),
+    court: worldEnabled() ? tr(s, 'The original scoreboard: court green, yellow and sky blue numbers, and finished sets in the middle.', 'El marcador original: verde pista, números amarillo y azul cielo y sets terminados en el centro.') : tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle. The default.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro. El predeterminado.'),
   }
   const t = p.theme
   return (
@@ -1668,7 +1677,7 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
           {!vp.portrait && <span class="it" style={{ fontSize: 13, color: '#E9E3FF' }}>{tr(s, 'You can also switch mid-match from Settings', 'También puedes cambiarlo a mitad de partido')}</span>}
         </Header>
         <div class={`themes-row ${vp.portrait ? 'tall' : ''}`}>
-          {THEMES.map(x => (
+          {(worldEnabled()?WEB_THEMES:THEMES).map(x => (
             <button class={`th-card ${t === x ? 'on' : ''}`} onClick={() => p.setTheme(x)} aria-pressed={t === x}>
               <Mini s={s} theme={x} v={SAMPLE_VIEW} />
               <span class="lab it"><span>{x.toUpperCase()}</span>{t === x && <b>{tr(s, 'ON', 'ACTIVO')}</b>}</span>

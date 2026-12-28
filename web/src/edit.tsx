@@ -100,7 +100,7 @@ type Engine = { editSet(us: number, them: number): string; canReach(targetJson: 
  * Save puts the match straight there; Undo on the scoreboard takes the edit back.
  */
 export function EditScore(p: {
-  lang: Lg; start: Start; engine: Engine; nameA: string; nameB: string; colorA: string; colorB: string
+  lang: Lg; start: Start; engine: Engine; nameA: string; nameB: string; colorA: string; colorB: string; redFirst?: boolean
   save: (targetJson: string) => boolean; close: () => void
 }) {
   const { lang, start: c } = p
@@ -117,7 +117,7 @@ export function EditScore(p: {
     </span>
   )
   const row = (title: string, a: ReturnType<typeof step>, b: ReturnType<typeof step>) => (
-    <div class="erow"><span class="lab it">{title}</span>{a}{b}</div>
+    <div class="erow"><span class="lab it">{title}</span>{p.redFirst?b:a}{p.redFirst?a:b}</div>
   )
   const tb = Rules.tiebreak(d, c)
   return (
@@ -125,7 +125,7 @@ export function EditScore(p: {
       <div class="edit-body">
         <h2 class="it">{tr(lang, 'EDIT SCORE', 'CORREGIR MARCADOR')}</h2>
         <p class="sub">{tr(lang, 'Set the score as it really is. Undo on the scoreboard takes this change back.', 'Pon el marcador como va de verdad. Deshacer en el marcador quita este cambio.')}</p>
-        <div class="erow head"><span /><b class="it" style={{ color: p.colorA }}>{p.nameA}</b><b class="it" style={{ color: p.colorB }}>{p.nameB}</b></div>
+        <div class="erow head"><span />{(p.redFirst?['THEM','US']:['US','THEM']).map(t=><b class="it" style={{color:t==='US'?p.colorA:p.colorB}}>{t==='US'?p.nameA:p.nameB}</b>)}</div>
         {row(tb ? tr(lang, 'TIEBREAK', 'TIE-BREAK') : tr(lang, 'POINTS', 'PUNTOS'),
           step(p.nameA + ' points', Rules.pointLabel(d, c, 'US'), () => Rules.pointDown(d, c, 'US'), () => Rules.pointUp(d, c, 'US'), 'points-A'),
           step(p.nameB + ' points', Rules.pointLabel(d, c, 'THEM'), () => Rules.pointDown(d, c, 'THEM'), () => Rules.pointUp(d, c, 'THEM'), 'points-B'))}
@@ -136,12 +136,12 @@ export function EditScore(p: {
           step(`Set ${i + 1} ${p.nameA}`, s.matchTiebreak ? `${s.tiebreakUs}` : String(s.us), () => Rules.setGames(d, i, 'US', -1, make), () => Rules.setGames(d, i, 'US', 1, make), `set${i + 1}-A`),
           step(`Set ${i + 1} ${p.nameB}`, s.matchTiebreak ? `${s.tiebreakThem}` : String(s.them), () => Rules.setGames(d, i, 'THEM', -1, make), () => Rules.setGames(d, i, 'THEM', 1, make), `set${i + 1}-B`)))}
         <div class="eline">
-          <button class="ghost it" data-test="addSet" onClick={() => put({ ...d, sets: [...d.sets, make(c.gamesPerSet, 0)] })}>+ {tr(lang, 'FINISHED SET', 'SET TERMINADO')}</button>
+          <button class="ghost it" data-test="addSet" onClick={() => put({ ...d, sets: [...d.sets, p.redFirst?make(0,c.gamesPerSet):make(c.gamesPerSet,0)] })}>+ {tr(lang, 'FINISHED SET', 'SET TERMINADO')}</button>
           {d.sets.length > 0 && <button class="ghost it" data-test="removeSet" onClick={() => put({ ...d, sets: d.sets.slice(0, -1) })}>− {tr(lang, 'LAST SET', 'ÚLTIMO SET')}</button>}
         </div>
         <div class="erow serve">
           <span class="lab it">{tr(lang, 'SERVING', 'SAQUE')}</span>
-          {(['US', 'THEM'] as Team[]).map(t => (
+          {((p.redFirst?['THEM','US']:['US','THEM']) as Team[]).map(t => (
             <button class={`eserve it ${d.server === t ? 'on' : ''}`} data-test={t === 'US' ? 'serveA' : 'serveB'} aria-pressed={d.server === t}
               style={{ '--tc': t === 'US' ? p.colorA : p.colorB } as any} onClick={() => put({ ...d, server: t })}>
               {d.server === t ? '● ' : ''}{t === 'US' ? p.nameA : p.nameB}
@@ -160,7 +160,7 @@ export function EditScore(p: {
 }
 
 /** Before the first point: who serves? Tap a side, or with a clicker 1 press for the first team, 2 for the second. */
-export function ServeFirst(p: { lang: Lg; nameA: string; nameB: string; colorA: string; colorB: string; portrait: boolean; clicker: boolean; choose: (t: Team) => void; skip: () => void }) {
+export function ServeFirst(p: { lang: Lg; nameA: string; nameB: string; colorA: string; colorB: string; portrait: boolean; clicker: boolean; redFirst?: boolean; choose: (t: Team) => void; skip: () => void }) {
   const { lang } = p
   const side = (t: Team) => {
     const color = t === 'US' ? p.colorA : p.colorB
@@ -175,7 +175,7 @@ export function ServeFirst(p: { lang: Lg; nameA: string; nameB: string; colorA: 
   return (
     <div class={`serve-first ${p.portrait ? 'tall' : ''}`} role="dialog" aria-modal="true" data-test="serveFirst" onPointerDown={e => e.stopPropagation()} onPointerUp={e => e.stopPropagation()}>
       <div class="sf-top"><h2 class="it">{tr(lang, 'WHO SERVES FIRST?', '¿QUIÉN SACA PRIMERO?')}</h2><button class="sf-skip it" onClick={p.skip}>{tr(lang, 'SKIP', 'SALTAR')}</button></div>
-      <div class="sf-sides">{side('US')}{side('THEM')}</div>
+      <div class="sf-sides">{side(p.redFirst?'THEM':'US')}{side(p.redFirst?'US':'THEM')}</div>
     </div>
   )
 }
