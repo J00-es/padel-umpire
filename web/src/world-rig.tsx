@@ -29,7 +29,7 @@ export function readAppearance(key:string, look:Look): RigAppearance {
 export function saveAppearance(key:string,appearance:RigAppearance){const all=allLooks();all[key]=appearance;localStorage.setItem(STORAGE,JSON.stringify(all))}
 
 // One shared asset cache and animation clock for every character on a screen.
-const atlasNames=['rig-head.webp','rig-body.webp','rig-gear.webp','rig-hands.webp'] as const
+const atlasNames=['rig-head.webp','rig-body.webp','rig-gear.webp','rig-hands.webp','athletes.webp','athletes-extra.webp','athletes-emote.webp','athletes-extra-emote.webp','athletes-gestures.webp'] as const
 let atlasPromise:Promise<HTMLImageElement[]>|undefined
 export function prewarmRig(){
   if(!atlasPromise) atlasPromise=Promise.all(atlasNames.map(file=>new Promise<HTMLImageElement>((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=img(file)}))).catch(e=>{atlasPromise=undefined;throw e})
@@ -100,103 +100,197 @@ function buildArt(images:HTMLImageElement[],app:RigAppearance,team:string):Art{
   return {head:cut(heads,hr,'head'+ix,'head',app,team),face:FACE[ix].map(n=>n-8),torso:B(0,'kit'),shorts:B(1,'neutral'),upper:B(2,'skin'),lower:B(3,'skin'),fist:B(4,'skin'),thigh:B(5,'skin'),calf:B(6,'mixed'),shoe:B(7,'kit'),hat:app.headwear==='None'?undefined:G(HEADWEAR.indexOf(app.headwear)-1),racket:G(3+RACKETS.indexOf(app.racket)),hands:hs}
 }
 
-type P={x:number;y:number}
-const p=(x:number,y:number):P=>({x,y})
-function rotate(v:P,a:number):P{return {x:v.x*Math.cos(a)-v.y*Math.sin(a),y:v.x*Math.sin(a)+v.y*Math.cos(a)}}
-function add(a:P,b:P):P{return p(a.x+b.x,a.y+b.y)}
-// Two-bone inverse kinematics: hips/shoulders are attached to the torso, feet/hands retain their independent targets.
-function ik(start:P,target:P,a:number,b:number,side:number):[P,P]{
-  const dx=target.x-start.x,dy=target.y-start.y,d0=Math.hypot(dx,dy)||.01,d=clamp(d0,Math.abs(a-b)+.2,a+b-.2),angle=Math.atan2(dy,dx)
-  const theta=angle+side*Math.acos(clamp((a*a+d*d-b*b)/(2*a*d),-1,1))
-  return [add(start,p(Math.cos(theta)*a,Math.sin(theta)*a)),add(start,p(Math.cos(angle)*d,Math.sin(angle)*d))]
+// Each pose is a single, complete painted character. A connected deformable
+// mesh animates the artwork in place. No separate elbow/knee cutouts are used.
+type V={x:number;y:number}
+type Joint={p:V;dx:number;dy:number;r:number}
+type Sprite={canvas:HTMLCanvasElement;w:number;h:number;kind:'idle'|'ready'|'emote';pointing:boolean;raised:boolean;neck:V;head:V;hip:V;el:V;wl:V;er:V;wr:V;rk:V;k1:V;k2:V;f1:V;f2:V;mesh:Mesh;eye:V[];texture?:WebGLTexture}
+type Mesh={uv:Float32Array;xy:Float32Array;indices:Uint16Array;weights:Float32Array;count:number}
+const v=(x:number,y:number):V=>({x,y})
+const spriteCache=new Map<string,Sprite>()
+const sourceDefs:Record<string,{sheet:number;col:number;skin:string;hair:string}>={
+  'Bob':{sheet:4,col:0,skin:'#F4C7A5',hair:'#D98545'},'Long':{sheet:4,col:3,skin:'#8E5E40',hair:'#2F2445'},
+  'Bun':{sheet:5,col:0,skin:'#F4C7A5',hair:'#5A3A2A'},'Curly':{sheet:5,col:1,skin:'#8E5E40',hair:'#5A3A2A'},
+  'Short':{sheet:5,col:2,skin:'#F4C7A5',hair:'#5A3A2A'},'Ponytail':{sheet:5,col:0,skin:'#F4C7A5',hair:'#5A3A2A'},
+  'Buzz cut':{sheet:5,col:3,skin:'#CF9670',hair:'#2F2445'},'Bald':{sheet:5,col:2,skin:'#F4C7A5',hair:'#5A3A2A'},
 }
-function bone(ctx:CanvasRenderingContext2D,image:HTMLCanvasElement,a:P,b:P,width:number,over:number){
-  const dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)
-  ctx.save();ctx.translate(a.x,a.y);ctx.rotate(Math.atan2(dy,dx)-Math.PI/2);ctx.drawImage(image,-width/2,-over,width,len+2*over);ctx.restore()
+function spriteDef(app:RigAppearance,kind:'idle'|'ready'|'emote'){
+  let d=sourceDefs[app.hairstyle]||sourceDefs.Short
+  if(app.headwear==='Cap'&&app.hairstyle==='Short'){d=rgb(app.skin).reduce((a,b)=>a+b,0)<510?{sheet:4,col:1,skin:'#8E5E40',hair:'#5A3A2A'}:{sheet:4,col:2,skin:'#F4C7A5',hair:'#5A3A2A'}}
+  else if(app.hairstyle==='Short'&&rgb(app.hair).reduce((a,b)=>a+b,0)<130)d=sourceDefs['Buzz cut']
+  return {...d,sheet:kind==='emote'?d.sheet+2:d.sheet,row:kind==='ready'?1:0,nativeCap:d.sheet===4&&(d.col===1||d.col===2)}
 }
-function place(ctx:CanvasRenderingContext2D,image:HTMLCanvasElement,pos:P,w:number,h:number,angle=0,ox=.5,oy=.5,mirror=false){ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(angle);if(mirror)ctx.scale(-1,1);ctx.drawImage(image,-w*ox,-h*oy,w,h);ctx.restore()}
-
-type Frame={x:number;y:number;lean:number;head:number;lx:number;ly:number;rx:number;ry:number;lfx:number;lfy:number;rfx:number;rfy:number;ra:number;mood:number;hand:number}
-const base:Frame={x:200,y:287,lean:0,head:0,lx:141,ly:284,rx:266,ry:268,lfx:158,lfy:369,rfx:244,rfy:369,ra:.14,mood:0,hand:-1}
-const F=(patch:Partial<Frame>):Frame=>({...base,...patch})
-type Key=[number,Frame]
-const idle:Key[]=[[0,F({})],[.65,F({y:285,head:-.035,rx:267,ry:265,ra:.18})],[1.3,F({y:287,head:.025,lx:143,ly:282,ra:.10})],[2,F({})]]
-const ready:Key[]=[[0,F({y:301,lean:.10,head:-.04,lfx:142,rfx:259,lx:211,ly:270,rx:241,ry:263,ra:.36,mood:.4})],[.45,F({x:195,y:305,lean:.07,head:.06,lfx:138,rfx:254,lx:207,ly:275,rx:238,ry:268,ra:.43,mood:.4})],[.9,F({x:205,y:299,lean:.12,head:-.06,lfx:147,rfx:264,lx:218,ly:267,rx:247,ry:259,ra:.27,mood:.4})],[1.4,F({y:301,lean:.10,head:-.04,lfx:142,rfx:259,lx:211,ly:270,rx:241,ry:263,ra:.36,mood:.4})]]
-const MOVES:Record<Emote,Key[]>={
- 'Challenge':[[0,F({})],[.32,F({y:303,lean:.08,head:.06,lx:122,ly:235,rx:274,ry:254,lfx:143,rfx:260,ra:.35,mood:1,hand:1})],[.8,F({x:207,y:291,lean:-.06,head:-.10,lx:128,ly:211,rx:276,ry:243,lfx:145,rfx:260,ra:-.15,mood:1,hand:1})],[1.25,F({y:295,lean:.05,head:.02,lx:130,ly:233,rx:272,ry:251,lfx:145,rfx:260,ra:.18,mood:1,hand:1})],[2.5,F({y:294,lean:.02,head:-.02,lx:130,ly:235,rx:270,ry:251,lfx:145,rfx:260,ra:.15,mood:1,hand:1})]],
- 'Wave':[[0,F({})],[.35,F({lx:79,ly:206,head:-.08,hand:0})],[.65,F({lx:92,ly:182,head:.04,hand:0})],[.9,F({lx:76,ly:201,head:-.05,hand:0})],[1.15,F({lx:92,ly:182,head:.04,hand:0})],[1.45,F({lx:78,ly:202,head:-.05,hand:0})],[1.9,F({})],[2.5,F({})]],
- 'Fist pump':[[0,F({})],[.28,F({y:301,lx:131,ly:267,lean:.08,hand:1})],[.56,F({y:277,lx:91,ly:182,lean:-.10,head:-.08,hand:1,lfy:354,rfy:354,mood:.6})],[.9,F({y:296,lx:134,ly:229,hand:1,mood:.6})],[1.25,F({y:283,lx:91,ly:195,hand:1,mood:.6})],[1.75,F({})],[2.5,F({})]],
- 'Racket swing':[[0,F({y:302,lean:.08,lfx:140,rfx:262,rx:253,ry:255,lx:214,ly:270,ra:.45,mood:.4})],[.35,F({x:191,y:295,lean:-.13,head:-.12,rx:286,ry:221,ra:1.55,lx:144,ly:247,lfx:139,rfx:261,mood:1})],[.67,F({x:209,y:288,lean:.17,head:.10,rx:225,ry:230,ra:-1.17,lx:150,ly:263,lfx:145,rfx:268,mood:1})],[1.05,F({x:208,y:297,lean:.13,rx:203,ry:228,ra:-1.65,lx:145,ly:269,lfx:145,rfx:263,mood:.4})],[1.55,F({})],[2.5,F({})]],
- 'Victory jump':[[0,F({})],[.28,F({y:315,lean:.08,lfx:144,rfx:259,rx:254,ry:261,lx:143,ly:284})],[.63,F({y:264,lfx:162,lfy:320,rfx:246,rfy:322,lx:83,ly:173,rx:278,ry:191,ra:.44,head:-.06,mood:.7,hand:1})],[.95,F({y:303,lfx:142,rfx:261,lx:124,ly:224,rx:277,ry:239,ra:.21,mood:.7,hand:1})],[1.35,F({y:285,lx:119,ly:203,rx:276,ry:231,hand:1,mood:.7})],[1.8,F({})],[2.5,F({})]],
- 'Peace sign':[[0,F({})],[.35,F({lx:88,ly:210,head:-.09,lean:.04,hand:3})],[.7,F({lx:93,ly:186,head:.07,lean:-.04,hand:3})],[1.25,F({lx:89,ly:189,head:-.06,hand:3})],[1.8,F({lx:92,ly:215,head:0,hand:3})],[2.5,F({})]]
+// Landmarks are measured against the original concept artwork rather than
+// approximating its anatomy with a generic stick figure.
+function landmarks(kind:Sprite['kind'],col:number,extra:boolean){
+  if(kind==='idle')return {pointing:false,raised:false,neck:v(199,195),head:v(197,99),hip:v(199,294),el:v(119,240),wl:v(155,284),er:v(265,250),wr:v(300,245),rk:v(325,142),k1:v(167,329),k2:v(238,329),f1:v(148,373),f2:v(263,373),eye:[v(188,124),v(240,120)]}
+  if(kind==='ready')return {pointing:false,raised:false,neck:v(204,205),head:v(207,106),hip:v(165,285),el:v(151,258),wl:v(241,278),er:v(229,260),wr:v(255,280),rk:v(325,184),k1:v(119,331),k2:v(253,329),f1:v(80,373),f2:v(266,374),eye:[v(212,124),v(263,122)]}
+  const pointing=col===2,raised=col===1||col===3
+  return {pointing,raised,neck:v(194,230),head:v(196,133),hip:v(173,323),el:pointing?v(104,302):raised?v(70,253):v(104,278),wl:pointing?v(86,304):raised?v(100,204):v(157,274),er:pointing?v(265,236):v(240,273),wr:pointing?v(329,217):v(287,261),rk:pointing?v(54,218):v(321,164),k1:v(114,380),k2:v(250,374),f1:v(70,442),f2:v(271,444),eye:[v(200,165),v(253,160)]}
 }
-function sample(keys:Key[],time:number,loop:boolean){const end=keys[keys.length-1][0],t=loop?time%end:Math.min(time,end);let i=1;while(i<keys.length-1&&t>keys[i][0])i++;const [a,f]=keys[i-1],[b,g]=keys[i];let z=clamp((t-a)/(b-a),0,1);z=z*z*(3-2*z);const out={...f};for(const k of Object.keys(f) as (keyof Frame)[])out[k]=k==='hand'?(z>.18?g[k]:f[k]):mix(f[k],g[k],z);return out}
-function skinFill(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,skin:string){const c=rgb(skin),g=ctx.createRadialGradient(x-rx*.35,y-ry*.35,rx*.08,x,y,rx*1.35);g.addColorStop(0,`rgb(${c.map(v=>Math.round(mix(v,255,.16))).join(',')})`);g.addColorStop(1,`rgb(${c.map(v=>Math.round(v*.78)).join(',')})`);ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
-function render(ctx:CanvasRenderingContext2D,art:Art,app:RigAppearance,f:Frame,t:number,emote:boolean,portrait:boolean){
-  const W=400,H=emote?500:400;ctx.clearRect(0,0,W,H);ctx.save()
-  if(emote){ctx.translate(-20,25);ctx.scale(1.1,1.1)}
-  if(portrait){ctx.translate(-118,-32);ctx.scale(1.47,1.47)}
-  const root=p(f.x,f.y),joint=(x:number,y:number)=>add(root,rotate(p(x,y),f.lean))
-  if(!portrait){ctx.fillStyle='rgba(12,7,30,.19)';ctx.beginPath();ctx.ellipse(f.x,380,69,7,0,0,Math.PI*2);ctx.fill()}
-  // Feet have their own targets and joint chains. Their soles don't slide during a planted pose.
-  const leg=(side:number,foot:P)=>{const start=joint(side*25,11),[knee,ankle]=ik(start,foot,41,38,-side);bone(ctx,art.thigh,start,knee,35,7);bone(ctx,art.calf,knee,ankle,27,6);place(ctx,art.shoe,add(ankle,p(side*5,1)),55,30,side*.025,.45,.37,side<0)}
-  leg(-1,p(f.lfx,f.lfy));leg(1,p(f.rfx,f.rfy))
-  place(ctx,art.shorts,joint(0,12),95,55,f.lean)
-  const lstart=joint(-45,-65),rstart=joint(45,-65),[le,lw]=ik(lstart,p(f.lx,f.ly),39,40,1),[re,rw]=ik(rstart,p(f.rx,f.ry),39,40,-1)
-  bone(ctx,art.upper,lstart,le,31,7);bone(ctx,art.upper,rstart,re,31,7)
-  const neck=joint(0,-90);skinFill(ctx,neck.x,neck.y,14,18,app.skin)
-  place(ctx,art.torso,joint(0,-43),124,94,f.lean)
-  // Forearms and hands animate independently on top of the shirt.
-  bone(ctx,art.lower,le,lw,26,6);bone(ctx,art.lower,re,rw,26,6)
-  const leftAngle=Math.atan2(lw.y-le.y,lw.x-le.x)-Math.PI/2
-  const rightAngle=Math.atan2(rw.y-re.y,rw.x-re.x)-Math.PI/2
-  // Racket grip is parented to the right wrist, including during the swing.
-  place(ctx,art.racket,rw,app.racket==='Diamond'?81:74,121,f.ra,.5,.88)
-  place(ctx,art.fist,rw,32,31,rightAngle,.5,.5)
-  if(f.hand<0)place(ctx,art.fist,lw,32,31,leftAngle,.5,.5,true)
-  // Neck and head are separate joints. The face is drawn live: blink, glance, smile and challenge eyebrows.
-  ctx.save();ctx.translate(neck.x,neck.y-2);ctx.rotate(f.lean*.32+f.head);const sc=.53;ctx.scale(sc,sc)
-  const [cx,cy,e1x,e1y,e2x,e2y,mx,my]=art.face;ctx.drawImage(art.head,-cx,-cy)
-  if(art.hat){const cap=app.headwear==='Cap',visor=app.headwear==='Visor';const hw=cap?342:visor?322:273,hh=cap?178:visor?106:73;ctx.drawImage(art.hat,-171,cap?-339:visor?-223:-189,hw,hh)}
-  const blinkPhase=t%4.1,blink=blinkPhase>3.78&&blinkPhase<4.02?Math.max(.09,Math.abs(blinkPhase-3.90)/.12):1
-  const glance=Math.sin(t*.8)*3.2,ink='#15101d'
-  ctx.fillStyle=ink
-  for(const [ex,ey] of [[e1x,e1y],[e2x,e2y]]){ctx.beginPath();ctx.ellipse(ex-cx+glance,ey-cy,12,17*blink,0,0,Math.PI*2);ctx.fill()}
-  if(f.mood>.35){ctx.strokeStyle=ink;ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(e1x-cx-15,e1y-cy-28);ctx.lineTo(e1x-cx+10,e1y-cy-18);ctx.moveTo(e2x-cx-10,e2y-cy-18);ctx.lineTo(e2x-cx+15,e2y-cy-29);ctx.stroke()}
-  ctx.strokeStyle=ink;ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(mx-cx-20,my-cy-6);ctx.quadraticCurveTo(mx-cx,my-cy+14+f.mood*4,mx-cx+23,my-cy-8);ctx.stroke();ctx.restore();
-  if(f.hand>=0){const palm=art.hands[Math.round(f.hand)]||art.fist;const ph=f.hand===1?42:52;place(ctx,palm,lw,ph*palm.width/palm.height,ph,-.1+Math.sin(t*7)*.22,.5,.87,true)}
-  ctx.restore()
+function brighten(c:number[],factor:number){return c.map(x=>Math.max(0,Math.min(255,x*factor)))}
+function skinTone(d:Uint8ClampedArray,i:number,src:number[],to:number[],strength:number){for(let j=0;j<3;j++){const out=d[i+j]*to[j]/Math.max(1,src[j]);d[i+j]=mix(d[i+j],clamp(out,0,255),strength)}}
+function cleanAndTint(canvas:HTMLCanvasElement,def:ReturnType<typeof spriteDef>,app:RigAppearance,team:string,l:ReturnType<typeof landmarks>){
+  const g=canvas.getContext('2d',{willReadFrequently:true})!,w=canvas.width,h=canvas.height,frame=g.getImageData(0,0,w,h),d=frame.data
+  const srcSkin=rgb(def.skin),srcHair=rgb(def.hair),skin=rgb(app.skin),hair=rgb(app.hair),kit=rgb(team),[kh,ks,kv]=hsv(kit[0],kit[1],kit[2])
+  const maxSkin=Math.max(...srcSkin),maxHair=Math.max(...srcHair)
+  // Remove tiny isolated matte pixels while preserving the original sprite's antialiased edge.
+  const mask=new Uint8Array(w*h),stack=new Int32Array(w*h);let best:number[]=[]
+  for(let i=0;i<mask.length;i++)mask[i]=d[i*4+3]>95?1:0
+  for(let i=0;i<mask.length;i++)if(mask[i]===1){let n=1,at=0;stack[0]=i;mask[i]=2;while(at<n){const u=stack[at++],x=u%w,y=Math.floor(u/w);for(const q of [x>0?u-1:-1,x<w-1?u+1:-1,y>0?u-w:-1,y<h-1?u+w:-1])if(q>=0&&mask[q]===1){mask[q]=2;stack[n++]=q}}if(n>best.length)best=Array.from(stack.subarray(0,n))}
+  const keep=new Uint8Array(w*h);for(const i of best)keep[i]=1
+  for(let j=0;j<mask.length;j++){let i=j*4;if(d[i+3]<25){d[i+3]=0;continue}if(!keep[j]){const x=j%w,y=Math.floor(j/w);let near=false;for(let a=-2;a<=2&&!near;a++)for(let b=-2;b<=2;b++){const xx=x+a,yy=y+b;if(xx>=0&&xx<w&&yy>=0&&yy<h&&keep[yy*w+xx]){near=true;break}}if(!near){d[i+3]=0;continue}}
+    const x=j%w,y=Math.floor(j/w),r=d[i],gg=d[i+1],b=d[i+2],[hh,s,vl]=hsv(r,gg,b),warm=hh<56&&r>gg*1.025&&r>b*1.07
+    if(hh>185&&hh<245&&s>.20&&vl>.42){const amount=Math.min(1,(s-.2)*7);const out=h2rgb((kh+(hh-215)*.23+360)%360,Math.min(.97,ks<.12?.04:s*.8+ks*.2),clamp(vl*(.91+.14*kv),.08,1));for(let k=0;k<3;k++)d[i+k]=mix(d[i+k],out[k],amount)}
+    else if(y<l.neck.y-2&&Math.abs(x-l.head.x)<125&&((warm&&(maxHair<maxSkin*.88?Math.max(r,gg,b)<maxSkin*.80:(s>.62&&b/r<.43)))||(hh>235&&hh<335&&s>.12&&vl<.72))){
+      // Hair is darkest at the roots; keep the actual painted highlights.
+      const level=Math.max(r,gg,b)/Math.max(1,maxHair),out=hair.map(k=>level>1?k+(255-k)*Math.min(.62,(level-1)*.52):k*level)
+      if(app.hair!==def.hair)for(let k=0;k<3;k++)d[i+k]=mix(d[i+k],out[k],.84)
+    }else if(warm&&vl>.26&&app.skin!==def.skin)skinTone(d,i,srcSkin,skin,.72)
+  }
+  g.putImageData(frame,0,0)
 }
-
+function compositeHead(canvas:HTMLCanvasElement,images:HTMLImageElement[],app:RigAppearance,team:string,l:ReturnType<typeof landmarks>,def:ReturnType<typeof spriteDef>){
+  // Keep the accepted entire sprite intact for its original six hair types.
+  // Additional haircuts use a single fitted head illustration, not segmented limbs.
+  const special=['Ponytail','Buzz cut','Bald'].includes(app.hairstyle)
+  const g=canvas.getContext('2d')!,headW=canvas.height===500?182:168,headH=canvas.height===500?185:180
+  if(special){
+    const base=buildArt(images,app,team),[cx,cy,e1x,e1y,e2x,e2y,mx,my]=base.face,sc=.48
+    const px=l.neck.x,py=l.neck.y-4
+    g.save();g.globalCompositeOperation='destination-out';g.beginPath();g.ellipse(l.head.x,l.head.y-8,headW*.64,headH*.62,0,0,Math.PI*2);g.fill();g.restore()
+    g.save();g.translate(px,py);g.scale(sc,sc);g.drawImage(base.head,-cx,-cy);g.fillStyle='#15101d'
+    for(const [x,y] of [[e1x,e1y],[e2x,e2y]]){g.beginPath();g.ellipse(x-cx,y-cy,12,17,0,0,Math.PI*2);g.fill()}
+    g.strokeStyle='#15101d';g.lineWidth=8;g.lineCap='round';g.beginPath();g.moveTo(mx-cx-20,my-cy-6);g.quadraticCurveTo(mx-cx,my-cy+14,mx-cx+23,my-cy-8);g.stroke();g.restore()
+  }
+  if(app.headwear!=='None'&&!def.nativeCap){
+    const i=HEADWEAR.indexOf(app.headwear)-1,gear=cut(images[2],GEAR[i],'gear'+i,'kit',app,team),cap=app.headwear==='Cap',visor=app.headwear==='Visor'
+    const ww=cap?headW*1.22:visor?headW*1.13:headW*.94,hh=gear.height/gear.width*ww,x=l.head.x-ww*.51,y=l.head.y-(cap?96:visor?55:64)
+    if(cap){g.save();g.globalCompositeOperation='destination-out';g.beginPath();g.rect(l.head.x-headW*.63,0,headW*1.30,y+hh*.72);g.fill();g.restore()}
+    g.drawImage(gear,x,y,ww,hh)
+  }
+}
+function createMesh(w:number,h:number,l:ReturnType<typeof landmarks>,canvas:HTMLCanvasElement):Mesh{
+  const cols=20,rows=22,uv=new Float32Array((cols+1)*(rows+1)*2),xy=new Float32Array(uv.length),inds:number[]=[],weights=new Float32Array((cols+1)*(rows+1)*12)
+  const centers=[l.head,l.neck,l.hip,l.el,l.wl,l.er,l.wr,l.rk,l.k1,l.k2,l.f1,l.f2],radii=[90,70,65,41,43,41,43,63,46,46,50,50]
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const k=j*(cols+1)+i,x=w*i/cols,y=h*j/rows;uv[k*2]=i/cols;uv[k*2+1]=j/rows;xy[k*2]=x;xy[k*2+1]=y
+    let total=0;for(let b=0;b<centers.length;b++){const q=centers[b],dist=Math.hypot(x-q.x,y-q.y)/radii[b];let a=Math.exp(-dist*dist*3.5)
+      // Shoes are fixed to the floor, racket and skull are treated like rigid surfaces.
+      if(y>h*.87&&(b===10||b===11))a*=5
+      if(y<l.neck.y-42&&b===0&&Math.abs(x-l.head.x)<90)a*=3.4
+      if(b===7&&Math.hypot(x-l.rk.x,y-l.rk.y)<56)a*=4
+      weights[k*12+b]=a;total+=a}
+    for(let b=0;b<centers.length;b++)weights[k*12+b]/=Math.max(total,.09)
+    if(i<cols&&j<rows){const a=k,b=k+1,c=k+cols+1,d=c+1;inds.push(a,c,b,b,c,d)}
+  }return {uv,xy,indices:new Uint16Array(inds),weights,count:xy.length/2}
+}
+function gestureLandmarks(col:number){
+  const l=landmarks('emote',0,true)
+  if(col===0||col===1)return {...l,raised:true,head:v(190,145),neck:v(197,235),hip:v(184,325),el:v(105,245),wl:v(77,199),er:v(254,279),wr:v(285,280),rk:v(314,192),k1:v(117,381),k2:v(250,385),f1:v(72,443),f2:v(267,447)}
+  if(col===2)return {...l,raised:true,head:v(163,116),neck:v(171,201),hip:v(169,280),el:v(98,185),wl:v(68,139),er:v(244,215),wr:v(270,186),rk:v(300,106),k1:v(143,340),k2:v(229,335),f1:v(104,380),f2:v(182,414)}
+  return {...l,raised:true,head:v(172,155),neck:v(181,240),hip:v(160,326),el:v(61,234),wl:v(47,223),er:v(226,267),wr:v(268,291),rk:v(337,282),k1:v(108,383),k2:v(237,381),f1:v(63,448),f2:v(254,450)}
+}
+function originalHeadOnGesture(canvas:HTMLCanvasElement,l:ReturnType<typeof landmarks>,original:Sprite,app:RigAppearance){
+  const g=canvas.getContext('2d')!,head=document.createElement('canvas');head.width=400;head.height=215;const h=head.getContext('2d')!
+  // Head cutout follows the existing painted head outline and excludes the racket.
+  h.beginPath();for(const [i,p] of [[30,0],[289,0],[302,86],[275,101],[277,180],[250,208],[125,209],[27,211]].entries())i?h.lineTo(p[0],p[1]):h.moveTo(p[0],p[1]);h.closePath();h.clip();h.drawImage(original.canvas,0,0)
+  // The head is a single patch at the neck seam, not an array of body pieces.
+  g.save();g.globalCompositeOperation='destination-out';g.beginPath();const x=l.head.x,y=l.head.y
+  g.ellipse(x-3,y-12,89,101,0,0,Math.PI*2);g.fill();g.restore()
+  const scale=1.02;g.drawImage(head,l.neck.x-199*scale,l.neck.y-195*scale,400*scale,215*scale)
+}
+function spriteArt(images:HTMLImageElement[],app:RigAppearance,team:string,kind:Sprite['kind'],choice:RigPose=kind==='emote'?'emote':kind){
+  const name=choice==='emote'?app.emote:choice,gesture=kind==='emote'?['Wave','Peace sign','Victory jump','Racket swing'].indexOf(name):-1
+  const key=JSON.stringify([app.hairstyle,app.headwear,app.skin,app.hair,app.racket,team,kind,gesture])
+  const cached=spriteCache.get(key);if(cached)return cached
+  const baseDef=spriteDef(app,kind),def=gesture>=0?{sheet:8,col:gesture,row:0,skin:'#F4C7A5',hair:'#5A3A2A',nativeCap:false}:baseDef,image=images[def.sheet],rows=kind==='emote'?1:2,sw=image.naturalWidth/4,sh=image.naturalHeight/rows,w=400,h=kind==='emote'?500:400
+  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
+  const g=canvas.getContext('2d')!;g.drawImage(image,sw*def.col,sh*def.row,sw,sh,0,0,w,h)
+  const l=gesture>=0?gestureLandmarks(gesture):landmarks(kind,def.col,def.sheet===5||def.sheet===7)
+  cleanAndTint(canvas,def,app,team,l)
+  if(gesture>=0&&app.hairstyle!=='Bun'){const orig=spriteArt(images,app,team,'idle','idle');originalHeadOnGesture(canvas,l,orig,app)}
+  else compositeHead(canvas,images,app,team,l,def)
+  const sprite:Sprite={canvas,w,h,kind,...l,mesh:createMesh(w,h,l,canvas)}
+  if(spriteCache.size>100){for(const x of spriteCache.values())if(x.texture&&gpu)gpu.gl.deleteTexture(x.texture);spriteCache.clear()}
+  spriteCache.set(key,sprite);return sprite
+}
+// A single shared WebGL surface batches each complete character in one draw.
+// Local weighted mesh deformation retains original continuous anatomy, cloth shading and painted silhouettes.
+let gpu:{canvas:HTMLCanvasElement;gl:WebGLRenderingContext;program:WebGLProgram;pos:WebGLBuffer;tex:WebGLBuffer;idx:WebGLBuffer;ap:number;au:number}|null|undefined
+function getGPU(){
+  if(gpu!==undefined)return gpu
+  try{
+    const c=document.createElement('canvas');c.width=680;c.height=850
+    const gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:true});if(!gl)return gpu=null
+    const compile=(type:number,source:string)=>{const s=gl.createShader(type)!;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)||'shader');return s}
+    const pr=gl.createProgram()!;gl.attachShader(pr,compile(gl.VERTEX_SHADER,'attribute vec2 aPos;attribute vec2 aUV;varying vec2 uv;void main(){uv=aUV;gl_Position=vec4(aPos,0.,1.);}'));gl.attachShader(pr,compile(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 uv;uniform sampler2D image;void main(){gl_FragColor=texture2D(image,uv);}'));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return gpu=null
+    gpu={canvas:c,gl,program:pr,pos:gl.createBuffer()!,tex:gl.createBuffer()!,idx:gl.createBuffer()!,ap:gl.getAttribLocation(pr,'aPos'),au:gl.getAttribLocation(pr,'aUV')};return gpu
+  }catch{return gpu=null}
+}
+function meshPose(sprite:Sprite,t:number,choice:RigPose,app:RigAppearance,portrait:boolean){
+  const {w,h,mesh}=sprite,kind=sprite.kind,phase=t*2.7
+  const live=choice==='idle'||choice==='ready',cycle=t%4.2
+  // Smooth in/out envelope with a neutral rest between performances.
+  const attack=Math.min(1,cycle/.42),release=clamp((3.0-cycle)/.52,0,1),a=live?0:(attack*attack*(3-2*attack))*(release*release*(3-2*release))
+  const sway=Math.sin(phase)*2.1,breath=Math.sin(phase*.72)*1.8,bend=kind==='ready'?Math.sin(phase)*2.2:0
+  const dx=[sway,sway*.7,sway*.4,-1.7,-2.4,1.3,1.8,1.8,-1.2,1.3,0,0],dy=[breath-.7,breath,breath*.55+bend,breath*.7,breath*.7,breath*.7,breath*.7,breath*.7,bend*.5,-bend*.4,0,0]
+  let headAngle=Math.sin(phase*.6)*.024,racketAngle=Math.sin(phase*.8)*.04,jump=0
+  const name=choice==='emote'?app.emote:choice
+  if(!live){
+    const pulse=Math.sin(cycle*6),smooth=Math.sin(cycle*3.1)
+    if(name==='Wave'||name==='Peace sign'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;dx[hand]+=a*(5+4*pulse);dy[hand]-=a*(4+5*smooth);dx[el]+=a*3;dy[el]-=a*3;headAngle+=a*.04}
+    else if(name==='Fist pump'||name==='Challenge'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;dy[hand]-=a*(6+5*pulse);dx[hand]-=a*4;dy[el]-=a*3;dy[0]-=a*2;headAngle+=a*.025}
+    else if(name==='Racket swing'){const hand=sprite.pointing?4:6,el=sprite.pointing?3:5;dx[hand]+=a*13*smooth;dy[hand]+=a*9*pulse;dx[el]+=a*4*smooth;dx[7]+=a*13*smooth;dy[7]+=a*9*pulse;racketAngle+=a*.23*smooth;dx[1]+=a*5*smooth;headAngle+=a*.04*smooth}
+    else if(name==='Victory jump'){jump=-a*(8+Math.max(0,Math.sin(cycle*3.0))*15);dy[4]-=a*(7+5*pulse);dy[6]-=a*6;dy[7]-=a*6;dy[8]+=a*4;dy[9]+=a*4;dy[2]+=a*2}
+  }
+  const pivots=[sprite.head,sprite.neck,sprite.hip,sprite.el,sprite.wl,sprite.er,sprite.wr,sprite.rk,sprite.k1,sprite.k2,sprite.f1,sprite.f2]
+  const pos=new Float32Array(mesh.xy.length)
+  for(let i=0;i<mesh.count;i++){
+    const x=mesh.xy[i*2],y=mesh.xy[i*2+1];let mx=0,my=jump
+    for(let k=0;k<12;k++){const ww=mesh.weights[i*12+k];let u=dx[k],vv=dy[k],a0=k===0?headAngle:k===7?racketAngle:0
+      if(a0){const pivot=k===0?sprite.neck:(sprite.pointing?sprite.wl:sprite.wr),xx=x-pivot.x,yy=y-pivot.y;u+=Math.cos(a0)*xx-Math.sin(a0)*yy-xx;vv+=Math.sin(a0)*xx+Math.cos(a0)*yy-yy}
+      if(k===7&&app.racket!=='Round'){const q=(y-sprite.rk.y)/55,width=app.racket==='Diamond'?1+.11*clamp(-q,-1,1)-.13*Math.max(0,Math.abs(q)-.42):1+.07*clamp(-q,-1,1);u+=(x-sprite.rk.x)*(width-1)}
+      mx+=ww*u;my+=ww*vv
+    }
+    let X=x+mx,Y=y+my
+    if(portrait){X=(X-w*.48)*1.7+w*.5;Y=(Y-h*.31)*1.7+h*.49}
+    pos[i*2]=X/w*2-1;pos[i*2+1]=1-Y/h*2
+  }
+  return pos
+}
+function drawSprite(ctx:CanvasRenderingContext2D,s:Sprite,t:number,choice:RigPose,app:RigAppearance,portrait:boolean){
+  const g=getGPU(),{w,h,mesh}=s;ctx.clearRect(0,0,w,h)
+  if(!g){ctx.save();if(portrait){ctx.translate(w*.5,h*.49);ctx.scale(1.7,1.7);ctx.translate(-w*.48,-h*.31)}ctx.drawImage(s.canvas,0,0,w,h);ctx.restore();return}
+  const {gl,canvas,program}=g
+  if(!s.texture){s.texture=gl.createTexture()!;gl.bindTexture(gl.TEXTURE_2D,s.texture);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s.canvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,s.texture)
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.pos);gl.bufferData(gl.ARRAY_BUFFER,meshPose(s,t,choice,app,portrait),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(g.ap);gl.vertexAttribPointer(g.ap,2,gl.FLOAT,false,0,0)
+  gl.bindBuffer(gl.ARRAY_BUFFER,g.tex);gl.bufferData(gl.ARRAY_BUFFER,mesh.uv,gl.STATIC_DRAW);gl.enableVertexAttribArray(g.au);gl.vertexAttribPointer(g.au,2,gl.FLOAT,false,0,0)
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.idx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0)
+  ctx.drawImage(canvas,0,0,w,h)
+}
 export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:string;portrait?:boolean;appearance?:RigAppearance;avatarKey?:string;personalKit?:boolean;replay?:number}){
   const cv=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState(false)
-  const app=props.appearance??readAppearance(props.avatarKey??avatarKey(props.label),props.look)
-  const team=props.personalKit?app.kit:props.look.shirt,emote=props.pose==='emote'||EMOTES.includes(props.pose as Emote)
-  const key=JSON.stringify(app)
+  const app=props.appearance??readAppearance(props.avatarKey??avatarKey(props.label),props.look),team=props.personalKit?app.kit:props.look.shirt
+  const emote=props.pose==='emote'||EMOTES.includes(props.pose as Emote),kind=emote?'emote':props.pose==='ready'?'ready':'idle',key=JSON.stringify(app)
   useEffect(()=>{
     const canvas=cv.current;if(!canvas||props.look.photo)return
     let stopped=false,stop=()=>{}
     prewarmRig().then(images=>{
       if(stopped)return
-      const art=buildArt(images,app,team),g=canvas.getContext('2d');if(!g)return
-      const H=emote?500:400,scale=props.portrait?1:1.7;canvas.width=Math.round(400*scale);canvas.height=Math.round(H*scale);g.setTransform(scale,0,0,scale,0,0)
-      const choice=props.pose==='emote'?app.emote:props.pose
-      const keys=choice==='idle'?idle:choice==='ready'?ready:MOVES[choice as Emote]||MOVES.Challenge
+      const art=spriteArt(images,app,team,kind,props.pose),g=canvas.getContext('2d');if(!g)return
+      const scale=props.portrait?1:1.6;canvas.width=Math.round(art.w*scale);canvas.height=Math.round(art.h*scale);g.setTransform(scale,0,0,scale,0,0)
       const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,t0=performance.now(),offset=(props.label||'').split('').reduce((n,c)=>n+c.charCodeAt(0),0)%13*.037
       let prev=-100
-      const draw=(now:number)=>{if(stopped||document.hidden)return;if(props.portrait&&now-prev<120)return;prev=now;let time=(now-t0)/1000+offset
-        if(reduced)time=choice==='idle'||choice==='ready'?0:.75
-        const loop=choice==='idle'||choice==='ready',cycle=time%4.2,pose=sample(keys,loop?time:cycle,loop)
-        render(g,art,app,pose,time,emote,!!props.portrait)
-      }
+      const draw=(now:number)=>{if(stopped||document.hidden)return;if(props.portrait&&now-prev<150)return;prev=now;drawSprite(g,art,reduced?0:(now-t0)/1000+offset,props.pose,app,!!props.portrait)}
       draw(t0);if(!reduced)stop=animate(draw)
     }).catch(()=>{if(!stopped)setFailed(true)})
     return()=>{stopped=true;stop()}
-  },[key,team,props.pose,props.portrait,props.look.photo,props.replay,props.label,emote])
+  },[key,team,props.pose,props.portrait,props.look.photo,props.replay,props.label,kind])
   if(props.look.photo||failed)return <Avatar look={props.look} size={props.size} label={props.label} bg="#191440"/>
   return <div role="img" aria-label={props.label||'Player'} class={'world-athlete rig-athlete'+(props.portrait?' portrait':'')+(emote?' emote':'')} style={{width:props.size,'--team':team} as any}><canvas ref={cv} aria-hidden="true"/></div>
 }
-
 const ESP:Record<string,string>={'Short':'Corto','Bob':'Melena corta','Bun':'Moño','Curly':'Rizado','Long':'Largo','Ponytail':'Coleta','Buzz cut':'Rapado','Bald':'Calvo','None':'Sin gorra','Cap':'Gorra','Visor':'Visera','Headband':'Cinta','Round':'Redonda','Teardrop':'Lágrima','Diamond':'Diamante','Challenge':'Desafío','Wave':'Saludo','Fist pump':'Puño','Racket swing':'Golpe de pala','Victory jump':'Salto de victoria','Peace sign':'Paz'}
 export function AvatarControls(p:{value:RigAppearance;change:(v:RigAppearance,preview:RigPose)=>void;es?:boolean;compact?:boolean}){
   const v=p.value,tx=(s:string)=>p.es?ESP[s]||s:s
@@ -216,3 +310,4 @@ export function EmoteControls(p:{pose:RigPose;onPlay:(pose:RigPose)=>void;es?:bo
   const labels:RigPose[]=['idle','ready',...EMOTES]
   return <div class="rig-emotes" role="group" aria-label="Animation preview">{labels.map(o=><button type="button" aria-pressed={p.pose===o} class={'rig-emote'+(p.pose===o?' selected':'')} onClick={()=>p.onPlay(o)}>{o==='idle'?(p.es?'Reposo':'Idle'):o==='ready'?(p.es?'Listo':'Ready'):p.es?ESP[o]||o:o}</button>)}</div>
 }
+

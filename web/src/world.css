@@ -297,3 +297,30 @@
 .rig-editor .pop-bg{background:radial-gradient(ellipse at 42% 42%,#352269,#17133d 53%,#090820 92%)}
 .rig-stage .rig-athlete.emote{width:min(100%,304px)!important}
 @media(max-width:720px){.rig-stage .rig-athlete.emote{width:min(60vw,216px)!important}}
+
+/* Protect the faces, hands and match rules from the close-up camera crop. */
+.world-vs-camera{transform-origin:50% 48%;animation-name:connected-faceoff-camera}
+@keyframes connected-faceoff-camera{0%,43%{transform:scale(.94)}58%{transform:scale(.92)}80%,100%{transform:scale(1.115)}}
+.world-vs-combatant.f0{right:12%;bottom:2%;width:min(27vw,58vh)}
+.world-vs-combatant.f3{left:12%;bottom:2%;width:min(27vw,58vh)}
+.world-vs-combatant.f1{right:49%;bottom:27%;width:min(22vw,48vh)}
+.world-vs-combatant.f2{left:49%;bottom:27%;width:min(22vw,48vh)}
+.world-vs-format{width:clamp(240px,25vw,560px);padding:16px clamp(10px,1.8vw,22px);box-sizing:border-box}
+.world-vs-format strong{font-size:clamp(29px,4.15vw,80px);white-space:nowrap;letter-spacing:-.03em}
+.world-vs-format small{font-size:clamp(10px,1.25vw,20px)}
+.world-vs-format span{font-size:clamp(13px,1.6vw,24px)}
+.world-vs-reveal{inset:38% 0 auto;gap:12px}
+.world-vs-teamnames{bottom:5%;left:5%;right:5%;font-size:clamp(19px,3.2vw,50px)}
+@media(max-width:700px),(orientation:portrait){
+  .world-vs-combatant.f0{right:-2%;bottom:26%;width:52vw}
+  .world-vs-combatant.f3{left:-2%;bottom:26%;width:52vw}
+  .world-vs-combatant.f1{right:36%;bottom:43%;width:40vw}
+  .world-vs-combatant.f2{left:36%;bottom:43%;width:40vw}
+  .world-vs-camera{transform-origin:50% 43%;animation-name:connected-faceoff-mobile}
+  .world-vs-reveal{inset:auto 0 15%;gap:8px}
+  .world-vs-format{width:min(65vw,430px);padding:10px 12px}
+  .world-vs-format strong{font-size:clamp(28px,6.6vw,48px)}
+  .world-vs-teamnames{bottom:5%;font-size:clamp(15px,4.5vw,25px)}
+}
+@keyframes connected-faceoff-mobile{0%,45%{transform:scale(.94)}75%,100%{transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.world-vs-camera{animation:none;transform:none}}
