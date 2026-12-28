@@ -16,7 +16,7 @@ import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
 import { worldEnabled, WorldLogo, WorldGlobe, WorldCourt, WorldVersus, WorldAvatar } from './world'
-import { AvatarControls, avatarKey, readAppearance, saveAppearance, type RigAppearance, type RigPose } from './world-rig'
+import { AvatarControls, avatarKey, isProfileName, profileRosterName, readAppearance, saveAppearance, type RigAppearance } from './world-rig'
 import './world.css'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
@@ -630,7 +630,7 @@ function SoundToggle(p: { s: S }) {
 
 // ---------- Character select (replaces Add players) ----------
 
-type Entry = { name: string; player?: Player }
+type Entry = { name: string; player?: Player; isMe?: boolean }
 
 function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
   const { s, act } = p
@@ -651,17 +651,21 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       if (!n || seen.has(n)) return
       seen.add(n); out.push({ name: n, player: player ?? roster.byName(n) })
     }
+    if(world){
+      const name=profileRosterName(me.name)
+      seen.add(name);out.push({name,isMe:true})
+    }
     for (const pl of roster.list()) add(pl.name, pl)
-    add(me.name)
+    if(!world)add(me.name)
     for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
       const l = r.lineup ?? {}
       for (const n of [l.usLeft, l.usRight, l.themLeft, l.themRight]) add(n)
     }
     for (const n of names) add(n)
     return out
-  }, [ver, names])
+  }, [ver, names, me.name, world])
   const look = (n: string, kit: string, fb: string) =>
-    rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
+    world&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
   const kitOf = (i: number) => i < 2 ? [C.blue, C.blueDeep] : [C.red, C.redDeep]
   const pick = (name: string) => {
     const a = names.slice()
@@ -690,7 +694,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
           <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
             <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
-              {n ? (world ? <WorldAvatar look={look(n, kit, `P${i}`)} size={fsz} pose="ready" label={n}/> : <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n}/>)
+              {n ? (world ? <WorldAvatar look={look(n, kit, `P${i}`)} size={fsz} pose="ready" label={n} avatarKey={avatarKey(n)}/> : <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n}/>)
                 : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
             </div>
           </div>
@@ -709,15 +713,15 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     const [kit, deep] = i >= 0 ? kitOf(i) : [C.violet, '#1A1440']
     const edit = () => { held.current.fired = true; setSheet({ entry: e }) }
     return (
-      <button class={`cs-tile ${i >= 0 ? 'in' : ''}`} style={{ '--c': kit } as any} role="listitem"
+      <button class={`cs-tile ${i >= 0 ? 'in' : ''} ${world&&e.isMe?'cs-own':''}`} style={{ '--c': kit } as any} role="listitem"
         onPointerDown={() => { held.current.fired = false; clearTimeout(held.current.t); held.current.t = window.setTimeout(edit, 550) }}
         onPointerUp={() => clearTimeout(held.current.t)} onPointerLeave={() => clearTimeout(held.current.t)}
         onContextMenu={ev => { ev.preventDefault(); clearTimeout(held.current.t); edit() }}
         onClick={() => { if (!held.current.fired) pick(e.name) }}
-        aria-label={`${e.name}${i >= 0 ? `, P${i + 1}` : ''}`}>
-        {world ? <WorldAvatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} pose="idle" portrait label={e.name}/> : <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />}
+        aria-label={`${e.name}${world&&e.isMe?' · '+tr(s,'YOUR AVATAR','TU AVATAR'):''}${i >= 0 ? `, P${i + 1}` : ''}`}>
+        {world ? <WorldAvatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} pose="idle" portrait label={e.name} avatarKey={e.isMe?'profile':avatarKey(e.name)} personalKit={i<0}/> : <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />}
         {i >= 0 && <span class="cs-badge it">P{i + 1}</span>}
-        <span class="cs-tn it">{e.name}</span>
+        <span class="cs-tn it">{e.name}</span>{world&&e.isMe&&<span class="cs-own-label">{tr(s,'YOUR AVATAR','TU AVATAR')}</span>}
       </button>
     )
   }
@@ -804,6 +808,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       {sheet && <PlayerSheet s={s} entry={sheet.entry} close={() => setSheet(null)}
         saved={(n, old) => {
           setSheet(null)
+          if(world)setVer(x=>x+1)
           if (old && old !== n) setNames(names.map(x => x === old ? n : x))
           else if (!sheet.entry) pick(n)
         }} />}
@@ -814,16 +819,15 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
 /** Add or edit one roster player: a name, and a photo from the camera or gallery turned into a cartoon on the phone. */
 function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: string, old?: string) => void }) {
   const { s } = p
-  const pl = p.entry?.player
-  const [name, setName] = useState(p.entry?.name ?? '')
-  const [photo, setPhoto] = useState<string | undefined>(pl?.photo)
+  const pl = p.entry?.player,world=worldEnabled(),es=s.language==='ES'
+  const own=world&&!!p.entry?.isMe
+  const [name, setName] = useState(own?profileOf().name:(p.entry?.name ?? ''))
+  const [photo, setPhoto] = useState<string | undefined>(own?undefined:pl?.photo)
   const [sex, setSex] = useState<Sex | undefined>(pl?.sex)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const world=worldEnabled(),es=s.language==='ES'
-  const [appearance,setAppearance]=useState(()=>readAppearance(avatarKey(p.entry?.name),{...withSex(lookForName(p.entry?.name||'NEW',C.violet),sex),photo:undefined}))
-  const [pose,setPose]=useState<RigPose>('idle'),[replay,setReplay]=useState(0)
-  const play=(v:RigPose)=>{setPose(v);setReplay(x=>x+1)}
+  const identity=own?'profile':pl?'roster:'+pl.id:avatarKey(p.entry?.name)
+  const [appearance,setAppearance]=useState(()=>readAppearance(identity,own?profileLook(profileOf()):{...withSex(lookForName(p.entry?.name||'NEW',C.violet),sex),photo:undefined}))
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
   const onFile = async (e: Event) => {
     const f = (e.target as HTMLInputElement).files?.[0]
@@ -835,31 +839,38 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   }
   const save = () => {
     const n = name.trim().toUpperCase().slice(0, 16)
+    if (own) {
+      try {saveAppearance('profile',appearance);local.set('profile',{...profileOf(),name:n});p.saved(profileRosterName(n),p.entry?.name)}
+      catch {setErr(tr(s,'Unable to save your avatar.','No se pudo guardar tu avatar.'))}
+      return
+    }
     if (!n) { setErr(tr(s, 'Give the player a name.', 'Ponle un nombre.')); return }
+    if(world&&(isProfileName(n)||(roster.byName(n)&&roster.byName(n)?.id!==pl?.id))){setErr(tr(s,'That name is already in your roster. Choose a different name.','Ese nombre ya está en tu lista. Elige otro.'));return}
     try {
-      if(world&&!photo)saveAppearance(avatarKey(n),appearance)
-      roster.save({ id: pl?.id ?? newId(), name: n, photo, sex, added: pl?.added ?? Date.now() })
+      const id=pl?.id??newId()
+      if(world&&!photo)saveAppearance('roster:'+id,appearance)
+      roster.save({ id, name: n, photo, sex, added: pl?.added ?? Date.now() })
       p.saved(n, p.entry?.name)
     } catch { setErr(tr(s, 'No room left on this phone for more photos. Remove a photo first.', 'No queda espacio en el móvil para más fotos. Quita una foto antes.')) }
   }
-  const look: Look = { ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
+  const look: Look = own?profileLook(profileOf()):{ ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
   return (
     <div class="cs-sheet-bg" onClick={p.close}>
       <div class={world ? "cs-sheet rig-sheet" : "cs-sheet"} role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
         onClick={e => e.stopPropagation()}>
-        <span class="cs-sh-t it">{p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
+        <span class="cs-sh-t it">{own?tr(s,'YOUR AVATAR','TU AVATAR'):p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
         <div class="cs-sh-av">
-          {world&&!photo?<WorldAvatar look={look} appearance={appearance} personalKit size={200} pose={pose} replay={replay} label={name||'Player'}/>:<Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />}
+          {world&&!photo?<WorldAvatar look={look} appearance={appearance} personalKit size={200} pose="idle" avatarKey={identity} label={name||'Player'}/>:<Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />}
           {busy && <span class="cs-busy it">{tr(s, 'DRAWING…', 'DIBUJANDO…')}</span>}
         </div>
         <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
           onInput={e => setName((e.target as HTMLInputElement).value.toUpperCase())} />
-        {world&&!photo&&<div class="rig-sheet-controls"><AvatarControls value={appearance} change={(v,anim)=>{setAppearance(v);play(anim)}} es={es} compact/></div>}
+        {world&&!photo&&<div class="rig-sheet-controls"><AvatarControls value={appearance} change={setAppearance} es={es} compact/></div>}
         {!photo && !world && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
           <Chip label={tr(s, 'MAN', 'HOMBRE')} on={sex === 'm'} onClick={() => setSex(sex === 'm' ? undefined : 'm')} />
           <Chip label={tr(s, 'WOMAN', 'MUJER')} on={sex === 'f'} onClick={() => setSex(sex === 'f' ? undefined : 'f')} />
         </div>}
-        <div class="cs-sh-row">
+        {!own&&<><div class="cs-sh-row">
           <button class="cs-sh-b it" onClick={() => cam.current?.click()}>{tr(s, 'TAKE PHOTO', 'HACER FOTO')}</button>
           <button class="cs-sh-b it" onClick={() => gal.current?.click()}>{tr(s, 'FROM GALLERY', 'DE LA GALERÍA')}</button>
           {photo && <button class="cs-sh-b ghost it" onClick={() => setPhoto(undefined)}>{tr(s, 'NO PHOTO', 'SIN FOTO')}</button>}
@@ -867,10 +878,10 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
         <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={onFile} />
         <input ref={gal} type="file" accept="image/*" hidden onChange={onFile} />
         <p class="cs-hint">{tr(s, 'The photo becomes a cartoon right here and stays on this phone. Ask before adding someone else’s photo.',
-          'La foto se convierte en dibujo aquí mismo y se queda en este móvil. Pide permiso antes de añadir la foto de otra persona.')}</p>
+          'La foto se convierte en dibujo aquí mismo y se queda en este móvil. Pide permiso antes de añadir la foto de otra persona.')}</p></>}
         {err && <p class="cs-err" role="alert">{err}</p>}
         <div class="cs-sh-row">
-          {pl && <button class="cs-sh-b ghost it" onClick={() => { roster.remove(pl.id); p.close() }}>{tr(s, 'DELETE', 'BORRAR')}</button>}
+          {pl && !own && <button class="cs-sh-b ghost it" onClick={() => { roster.remove(pl.id); p.close() }}>{tr(s, 'DELETE', 'BORRAR')}</button>}
           <button class="cs-sh-b ghost it" onClick={p.close}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
           <button class="start-btn it" disabled={busy} onClick={save}>{tr(s, 'SAVE', 'GUARDAR')}</button>
         </div>
@@ -890,7 +901,7 @@ function Vs(p: { s: S; play: () => void }) {
     const firstSide = (t === 'US' ? L.firstServerUs : L.firstServerThem) ?? 'RIGHT'
     const name = (side: string): string => (t === 'US' ? (side === 'LEFT' ? L.usLeft : L.usRight) : (side === 'LEFT' ? L.themLeft : L.themRight)) ?? ''
     const a = name(firstSide), b = name(firstSide === 'LEFT' ? 'RIGHT' : 'LEFT')
-    const look = (n: string, fb: string) => rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
+    const look = (n: string, fb: string) => worldEnabled()&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
     return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`) }
   }
   const names = (t: Team) => {
@@ -1749,9 +1760,7 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
   const {s}=p,es=s.language==='ES'
   const [pr,setPr]=useState<Profile>(profileOf)
   const [appearance,setAppearance]=useState(()=>readAppearance('profile',profileLook(pr)))
-  const [pose,setPose]=useState<RigPose>('idle'),[replay,setReplay]=useState(0)
-  const play=(v:RigPose)=>{setPose(v);setReplay(x=>x+1)}
-  const change=(v:RigAppearance,anim:RigPose)=>{saveAppearance('profile',v);setAppearance(v);play(anim)}
+  const change=(v:RigAppearance)=>{saveAppearance('profile',v);setAppearance(v)}
   const set=(patch:Partial<Profile>)=>{const n={...pr,...patch};local.set('profile',n);setPr(n)}
   return <div class="pop rig-editor">
     <Bg still/>
@@ -1760,7 +1769,7 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
       <div class="rig-editor-grid">
         <section class="rig-stage">
           <div class="rig-stage-glow" aria-hidden="true"/>
-          <WorldAvatar look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose={pose} replay={replay} label={pr.name||'Player'}/>
+          <WorldAvatar look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose="idle" label={pr.name||'Player'}/>
           <div class="rig-stage-name it">{pr.name||tr(s,'YOUR PLAYER','TU JUGADOR')}</div>
           
         </section>

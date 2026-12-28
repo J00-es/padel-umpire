@@ -555,3 +555,11 @@
 .world-player::before{animation:world-halo-shimmer 7.6s ease-in-out infinite;will-change:opacity}
 .world-player::after{animation:world-halo-base-glow 4.8s ease-in-out infinite;will-change:opacity}
 @media (prefers-reduced-motion:reduce){.world-player::before,.world-player::after{animation:none;will-change:auto}}
+
+/* The personal player is always first in the local web roster. */
+.world-arena .cs-own .world-athlete.portrait{box-shadow:0 0 0 2px #e6ff1a,0 0 15px #e6ff1a55}
+.world-arena .cs-own-label{display:block;color:#e6ff1a;font:700 9px/1.1 system-ui,sans-serif;letter-spacing:.025em;white-space:nowrap;margin-top:3px}
+.world-arena .cs-tile.cs-own{position:relative}
+@media(max-width:520px){.world-arena .cs-own-label{font-size:8px;letter-spacing:0;white-space:normal;line-height:1.04}}
+@media(max-height:520px) and (orientation:landscape){.world-arena .cs-own-label{font-size:7px;letter-spacing:0;white-space:normal}}
+.rig-panel .rig-preview-note,.rig-sheet-controls .rig-preview-note{margin-top:4px;line-height:1.45}
