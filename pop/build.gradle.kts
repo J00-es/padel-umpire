@@ -29,8 +29,8 @@ android {
         minSdk = 26
         targetSdk = 36
         // Play needs a higher number for every upload: CI passes PP_VERSION_CODE (the watch adds 1,000,000).
-        versionCode = System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 4
-        versionName = "4.3"
+        versionCode = System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 5
+        versionName = "4.4"
     }
 
     signingConfigs {
