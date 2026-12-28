@@ -131,3 +131,104 @@
   .world-select .cs-arena.world-arena{margin:0 -4px;width:calc(100% + 8px)}
   .world-select .cs-arena .cs-floor{min-height:176px}
 }
+
+/* High-detail second art direction. No shared native layout is modified. */
+.world-home .pop-bg{background:radial-gradient(ellipse at 63% 49%,#3d1a9470,transparent 46%),radial-gradient(ellipse at 60% 68%,#21115b,#0d0a29 52%,#09071e 86%)}
+.world-planet-wrap{--planet:min(86vw,130vh,1350px);top:45%;left:50%}
+.world-globe{inset:-7.1%;background:none;box-shadow:none;border-radius:0;overflow:visible;pointer-events:none}
+.world-globe img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 34px #7353fb50);animation:planet-drift 18s ease-in-out infinite;transform-origin:50% 50%}
+.world-orbit{top:45%;width:min(97vw,1250px);height:min(40vw,410px);border-color:#b369ffba;box-shadow:0 0 18px #9f4dff99;transform:translate(-50%,5%) rotate(-24deg)}
+.world-player{bottom:calc(100% - 5px)}
+.world-player-shadow{bottom:4%;height:12px;width:42%;filter:blur(4px)}
+.world-avatar-idle{animation:athlete-breathe 3s ease-in-out infinite;filter:drop-shadow(0 0 15px #8ce2ff4d) drop-shadow(0 9px 5px #09071d88)}
+.world-edit{background:#1b1044e0;border-color:#a9c5ffb3;top:calc(100% + 15px);font-size:13px}
+.world-player-name+.world-edit{top:calc(100% + 34px)}
+.world-athlete{position:relative;display:block;flex:none;aspect-ratio:1;max-width:100%;isolation:isolate}
+.world-athlete canvas{width:100%;height:100%;object-fit:contain;display:block}
+.world-athlete.emote{aspect-ratio:3/4}
+.world-athlete.portrait{aspect-ratio:1;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--team) 60%,#171034),#110b28 90%)}
+.world-athlete.portrait canvas{width:150%;height:150%;max-width:none;transform:translate(-16%,-2%);object-fit:contain}
+@keyframes planet-drift{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.4deg)}}
+@keyframes athlete-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.015,1.027)}}
+.world-select .cs-arena.world-arena{max-width:1230px;overflow:hidden}
+.world-arena .cs-floor{max-width:none;isolation:isolate;overflow:visible}
+.world-arena .cs-bg{background:radial-gradient(ellipse at 50% 78%,#5326b3 0%,#181047 47%,#080722 90%)}
+.world-arena .cs-floor:before{content:'';position:absolute;z-index:-1;left:8%;right:8%;top:82%;height:45%;background:url('/pop/planet-earth.webp') center top/100% auto no-repeat;opacity:.72;pointer-events:none}
+.world-arena .cs-floor .world-court-art{width:100%;height:94%;top:4%;object-fit:contain;z-index:0;filter:drop-shadow(0 11px 20px #5325d8a0)}
+.world-arena .cs-f{bottom:22%;height:68%;width:23%;z-index:2}
+.world-arena .cs-f.world-back-fighter{bottom:30%;scale:.82;transform-origin:bottom center;z-index:1}
+.world-arena .cs-f.empty{height:60%}
+.world-arena .cs-cap{bottom:-31px;gap:3px}
+.world-arena .cs-f:not(.on):not(.empty) .cs-fig{filter:none}
+.world-arena .cs-fig{filter:drop-shadow(0 6px 6px #03041a6b)}
+.world-arena .cs-f.on .cs-glow{opacity:.42}
+.world-arena .cs-f:not(.empty) .cs-breathe{animation:athlete-breathe 3.2s ease-in-out infinite}
+.world-arena .cs-roster{position:relative;background:linear-gradient(180deg,#100b2ee8,#0b0a16f2)}
+/* Original cinematic faceoff. Large overlapping teams are animated into a close-up,
+   followed by a central game-format reveal. Player names stay locked to screen. */
+.world-faceoff{position:absolute;inset:0;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;z-index:1}
+.world-versus .pop-bg{background:radial-gradient(ellipse at 50% 48%,#4723a6,#170d47 47%,#090722 83%)}
+.world-vs-wash{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 12% 72%,#1863f49c,transparent 53%),radial-gradient(ellipse at 88% 72%,#eb1c547f,transparent 53%),linear-gradient(126deg,transparent 17%,#7943ff2d 18%,#8c56ff66 24%,transparent 34%,transparent 55%,#a773ff44 58%,transparent 75%);animation:wash-slide 4s ease-out both}
+.world-vs-title{position:absolute;top:5%;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:6;font-size:clamp(17px,2.4vw,36px);letter-spacing:2px;color:#fff;text-align:center;text-shadow:0 0 22px #946aff;animation:title-hit .7s ease-out both}
+.world-vs-camera{position:absolute;inset:0;transform-origin:50% 33%;animation:faceoff-camera 3.2s cubic-bezier(.16,.88,.25,1) both;z-index:1;pointer-events:none}
+.world-vs-side{position:absolute;inset:0 50% 0 0;animation:team-in-left .64s cubic-bezier(.1,.8,.25,1.1) both}
+.world-vs-side.red{inset:0 0 0 50%;animation-name:team-in-right;animation-delay:.09s}
+.world-vs-combatant{position:absolute;bottom:2%;width:min(32vw,56vh);filter:drop-shadow(0 12px 10px #0008) drop-shadow(0 0 14px #256dff72);transform-origin:center bottom}
+.world-vs-combatant.f0{right:1%;z-index:3}
+.world-vs-combatant.f1{right:43%;bottom:13%;width:min(27vw,46vh);z-index:2}
+.world-vs-combatant.f2{left:43%;bottom:13%;width:min(27vw,46vh);z-index:2}
+.world-vs-combatant.f3{left:1%;z-index:3}
+.world-vs-side.red .world-vs-combatant{filter:drop-shadow(0 12px 10px #0008) drop-shadow(0 0 14px #ff275e82)}
+.world-vs-side.red .world-vs-gesture{scale:-1 1}
+.world-vs-gesture{animation:faceoff-gesture 1.15s ease-in-out .62s both;transform-origin:50% 72%}
+.world-vs-combatant.f1 .world-vs-gesture,.world-vs-combatant.f2 .world-vs-gesture{animation-delay:.75s}
+.world-vs-gesture>.world-athlete,.world-vs-gesture>.ph-av{width:100%!important;max-width:none}
+.world-vs-impact{position:absolute;left:50%;top:43%;z-index:4;font-size:clamp(70px,13vw,200px);color:#e6ff1a;font-weight:900;letter-spacing:-.08em;text-shadow:0 5px 0 #120a27,0 0 35px #d5f31a9c;transform:translate(-50%,-50%) rotate(-8deg);animation:vs-punch 2.45s cubic-bezier(.15,.83,.3,1) both;pointer-events:none}
+.world-vs-teamnames{position:absolute;z-index:6;left:5%;right:5%;bottom:7%;display:flex;justify-content:space-between;font-size:clamp(22px,3.8vw,54px);line-height:1;text-shadow:0 4px 0 #090722,0 0 22px #432caa;gap:20px;animation:team-name-in .5s ease .58s both}
+.world-vs-teamnames>span{max-width:46%;overflow-wrap:anywhere;white-space:normal;color:#b5e3ff}
+.world-vs-teamnames>span:last-child{text-align:right;color:#ffafbb}
+.world-vs-reveal{z-index:5;position:absolute;inset:36% 0 auto;display:flex;align-items:center;flex-direction:column;gap:14px;animation:format-in .65s cubic-bezier(.13,.82,.22,1.12) 2.15s both}
+.world-vs-format{width:min(55vw,780px);display:flex;flex-direction:column;gap:4px;padding:20px clamp(13px,3vw,40px);background:linear-gradient(110deg,#100b2af5,#211344fc 50%,#100b2af5);border:1px solid #ae8bff99;border-left:5px solid #96a4ff;border-right:5px solid #ff77bc;box-shadow:0 0 45px #6d3cf99e,0 16px 50px #090719a0;transform:skewX(-7deg);border-radius:16px;text-align:center}
+.world-vs-format small,.world-vs-format strong,.world-vs-format span{transform:skewX(7deg)}
+.world-vs-format small{color:#d8ccff;letter-spacing:.13em;font-size:clamp(13px,1.65vw,24px)}
+.world-vs-format strong{font-size:clamp(38px,6.6vw,104px);line-height:1.04;color:#fff;text-shadow:0 0 23px #9865ff}
+.world-vs-format span{color:#e6ff1a;font-size:clamp(15px,2vw,29px)}
+.world-vs-reveal .world-play{min-height:48px;font-size:clamp(15px,2vw,24px);padding:10px 24px;box-shadow:0 4px 0 #91ad08,0 0 22px #d4ef3355}
+.world-vs-flash{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse,#eff5ff 0%,#9c7aff66 32%,transparent 78%);animation:camera-flash 3s linear both}
+@keyframes team-in-left{from{transform:translateX(-100%) rotate(-5deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes team-in-right{from{transform:translateX(100%) rotate(5deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes title-hit{from{opacity:0;transform:translate(-50%,-20px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes wash-slide{from{opacity:.35;transform:scale(1.36) translateX(12%)}to{opacity:1;transform:none}}
+@keyframes faceoff-gesture{0%,100%{transform:none}25%{transform:translate(6%,-5%) rotate(-6deg) scale(1.045)}52%{transform:translate(-4%,1%) rotate(2deg) scale(1.015)}74%{transform:translate(3%,-2%) rotate(-2deg)}}
+@keyframes faceoff-camera{0%,48%{transform:scale(.94)}59%{transform:scale(.91)}78%,100%{transform:scale(1.58) translateY(3%)}}
+@keyframes vs-punch{0%{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(2.3)}23%,62%{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(1)}90%,100%{opacity:0;transform:translate(-50%,-50%) rotate(10deg) scale(2.6)}}
+@keyframes format-in{from{opacity:0;transform:scale(1.5) translateY(-10px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@keyframes team-name-in{from{opacity:0;translate:0 15px}to{opacity:1;translate:0 0}}
+@keyframes camera-flash{0%,55%,100%{opacity:0}64%{opacity:.72}73%{opacity:0}}
+@media(max-width:700px),(orientation:portrait){
+  .world-planet-wrap{--planet:min(130vw,890px);top:44%}.world-orbit{width:125vw;height:37vw;top:44%}
+  .world-arena .cs-floor{min-height:175px}
+  .world-arena .cs-f{bottom:23%}
+  .world-arena .cs-f.world-back-fighter{bottom:31%;scale:.85}
+  .world-arena .cs-cap{bottom:-18px;gap:0}
+  .world-vs-combatant{width:53vw;bottom:12%}
+  .world-vs-combatant.f1,.world-vs-combatant.f2{width:40vw;bottom:27%}
+  .world-vs-combatant.f0{right:-10%}.world-vs-combatant.f3{left:-10%}
+  .world-vs-combatant.f1{right:42%}.world-vs-combatant.f2{left:42%}
+  .world-vs-title{top:10%}
+  .world-vs-camera{transform-origin:50% 51%}
+  .world-vs-impact{top:39%;font-size:23vw}
+  .world-vs-reveal{inset:31% 0 auto;gap:12px}
+  .world-vs-format{width:76vw;padding:15px 12px}
+  .world-vs-format strong{font-size:clamp(34px,8.5vw,62px)}
+  .world-vs-teamnames{bottom:9%;font-size:clamp(16px,5vw,30px)}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .world-vs-reveal{inset:30% 0 auto;gap:7px}.world-vs-format{padding:9px 15px}
+ .world-vs-format strong{font-size:clamp(28px,6vw,68px)}.world-vs-reveal .world-play{min-height:38px;padding:6px 15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .world-globe img,.world-avatar-idle,.world-arena .cs-breathe,.world-vs-wash,.world-vs-title,.world-vs-camera,.world-vs-side,.world-vs-gesture,.world-vs-teamnames,.world-vs-reveal{animation:none}
+  .world-vs-camera{transform:scale(1.45)}
+  .world-vs-impact,.world-vs-flash{display:none}
+}

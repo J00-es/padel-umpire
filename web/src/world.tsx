@@ -23,95 +23,117 @@ export function WorldLogo() {
   </div>
 }
 
-const vert = 'attribute vec2 a; varying vec2 uv; void main(){uv=a;gl_Position=vec4(a,0.,1.);}'
-const frag = 'precision mediump float; varying vec2 uv; uniform sampler2D tex; uniform float angle; void main(){float rr=dot(uv,uv);if(rr>1.){gl_FragColor=vec4(0.);return;}float z=sqrt(max(0.,1.-rr));vec3 n=vec3(uv,z);float u=fract(0.5+atan(n.x,n.z)/6.2831853+angle);float v=0.5-asin(n.y)/3.14159265;vec3 col=texture2D(tex,vec2(u,v)).rgb;float lit=max(0.,dot(n,normalize(vec3(-.5,.9,1.))));float rim=pow(1.-z,3.);col=col*(.45+.70*lit)+vec3(.055,.105,.28)*rim;col=mix(col,vec3(.30,.58,1.),rim*.74);gl_FragColor=vec4(col,1.);}'
 
-// A genuine rotating spherical Earth; CSS supplies a useful fallback if WebGL is not available.
-export function WorldGlobe() {
-  const ref = useRef<HTMLCanvasElement>(null)
-  useEffect(() => {
-    const cv = ref.current
-    if (!cv) return
-    const gl = cv.getContext('webgl', { alpha: true, antialias: true, powerPreference: 'low-power' })
-    if (!gl) return
-    const build = (type: number, src: string) => {
-      const sh = gl.createShader(type)
-      if (!sh) return null
-      gl.shaderSource(sh,src); gl.compileShader(sh)
-      if (!gl.getShaderParameter(sh,gl.COMPILE_STATUS)) {gl.deleteShader(sh);return null}
-      return sh
-    }
-    const a=build(gl.VERTEX_SHADER,vert), b=build(gl.FRAGMENT_SHADER,frag)
-    if (!a || !b) return
-    const prog=gl.createProgram(), buf=gl.createBuffer(), tex=gl.createTexture()
-    if (!prog || !buf || !tex) return
-    gl.attachShader(prog,a);gl.attachShader(prog,b);gl.linkProgram(prog)
-    if (!gl.getProgramParameter(prog,gl.LINK_STATUS)) return
-    gl.useProgram(prog)
-    gl.bindBuffer(gl.ARRAY_BUFFER,buf)
-    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)
-    const loc=gl.getAttribLocation(prog,'a')
-    gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0)
-    gl.bindTexture(gl.TEXTURE_2D,tex)
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR)
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR)
-    const angle=gl.getUniformLocation(prog,'angle')
-    const motion=matchMedia('(prefers-reduced-motion: reduce)')
-    let raf=0, stopped=false, last=0
-    const texture=new Image()
-    const draw=(now:number) => {
-      if(stopped)return
-      if(!document.hidden && (now-last>34 || last===0)){
-        const size=Math.max(256,Math.min(880,Math.round(cv.clientWidth*Math.min(devicePixelRatio,1.5))))
-        if(cv.width!==size || cv.height!==size){cv.width=size;cv.height=size}
-        gl.viewport(0,0,size,size)
-        gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT)
-        gl.uniform1f(angle,motion.matches ? .02 : .02+((now/1000)/100)%1)
-        gl.drawArrays(gl.TRIANGLE_STRIP,0,4)
-        last=now
+// Original PadelPop concept art, drawn as independent full-body sprites.
+// Team colors are mapped only on bright blue fabric and racket pixels, leaving
+// the face, hair, navy shorts and shading intact. The same art is reused between scenes.
+type Pose = 'idle' | 'ready' | 'emote'
+const spriteCache = new Map<string, HTMLImageElement>()
+function sheet(path:string):Promise<HTMLImageElement>{
+  const found=spriteCache.get(path)
+  if(found?.complete && found.naturalWidth)return Promise.resolve(found)
+  return new Promise((resolve,reject)=>{
+    const image=new Image()
+    image.onload=()=>{spriteCache.set(path,image);resolve(image)}
+    image.onerror=reject;image.src=img(path)
+  })
+}
+function hsv(r:number,g:number,b:number){
+  const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min
+  const h=d===0?0:max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4
+  return [h*60,max?d/max:0,max/255]
+}
+function rgb(h:number,s:number,v:number){
+  const k=(n:number)=>(n+h/60)%6
+  const f=(n:number)=>Math.round(255*(v-v*s*Math.max(0,Math.min(k(n),4-k(n),1))))
+  return [f(5),f(3),f(1)]
+}
+function color(hex:string){const n=parseInt(hex.replace('#','').slice(0,6),16);return [(n>>16)&255,(n>>8)&255,n&255]}
+function spriteFor(look:Look,pose:Pose){
+  const [r,,b]=color(look.hair)
+  const [sr,sg,sb]=color(look.skin)
+  const light=sr+sg+sb>500
+  const warm=r>b*1.35 && r>120
+  let i=0, extra=false
+  if(look.style==='cap'){i=light?2:1}
+  else if(look.style==='bun'){extra=true;i=0}
+  else if(look.style==='curly'){extra=true;i=1}
+  else if(look.style==='short'){extra=true;i=light?2:3}
+  else{i=warm?0:3}
+  // Matching challenge poses keep each hairstyle recognizable during the close-up.
+  if(pose==='emote')return {file:extra?'athletes-extra-emote.webp':'athletes-emote.webp',col:i,row:0,rows:1}
+  return {file:extra?'athletes-extra.webp':'athletes.webp',col:i,row:pose==='idle'?0:1,rows:2}
+}
+export function WorldAvatar(p:{look:Look;size:number;pose:Pose;label?:string;portrait?:boolean}){
+  const ref=useRef<HTMLCanvasElement>(null)
+  const s=spriteFor(p.look,p.pose)
+  useEffect(()=>{
+    const cv=ref.current
+    if(!cv||p.look.photo)return
+    let cancelled=false
+    sheet(s.file).then(image=>{
+      if(cancelled)return
+      const ctx=cv.getContext('2d',{willReadFrequently:true})
+      if(!ctx)return
+      const sw=image.naturalWidth/4,sh=image.naturalHeight/s.rows
+      const w=Math.round(sw),h=Math.round(sh)
+      cv.width=w;cv.height=h
+      ctx.clearRect(0,0,w,h)
+      ctx.drawImage(image,sw*s.col,sh*s.row,sw,sh,0,0,w,h)
+      const target=color(p.look.shirt),[hue,sat]=hsv(target[0],target[1],target[2])
+      if(!(hue>=190&&hue<=235)){
+        const frame=ctx.getImageData(0,0,w,h),d=frame.data
+        for(let i=0;i<d.length;i+=4){
+          if(d[i+3]<8)continue
+          const [h0,s0,v0]=hsv(d[i],d[i+1],d[i+2])
+          if(h0>190 && h0<238 && s0>.48 && v0>.35){
+            const blend=Math.min(1,(s0-.48)*7)
+            const c=rgb((hue+(h0-215)*.23+360)%360,Math.min(.97,s0*.76+sat*.24),Math.min(1,v0*1.05))
+            d[i]=d[i]*(1-blend)+c[0]*blend;d[i+1]=d[i+1]*(1-blend)+c[1]*blend;d[i+2]=d[i+2]*(1-blend)+c[2]*blend
+          }
+        }
+        ctx.putImageData(frame,0,0)
       }
-      raf=requestAnimationFrame(draw)
-    }
-    texture.onload=()=>{
-      if(stopped)return
-      gl.bindTexture(gl.TEXTURE_2D,tex)
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,texture)
-      cv.classList.add('ready')
-      raf=requestAnimationFrame(draw)
-    }
-    texture.src=img('world-map.webp')
-    return ()=>{stopped=true;cancelAnimationFrame(raf);texture.onload=null;gl.deleteTexture(tex);gl.deleteBuffer(buf);gl.deleteProgram(prog);gl.deleteShader(a);gl.deleteShader(b)}
-  },[])
-  return <div class="world-globe" aria-hidden="true"><canvas ref={ref} /></div>
+    }).catch(()=>{})
+    return()=>{cancelled=true}
+  },[s.file,s.col,s.row,s.rows,p.look.shirt,p.look.photo])
+  if(p.look.photo)return <Avatar look={p.look} size={p.size} label={p.label} bg="#191440"/>
+  return <div role="img" aria-label={p.label||'Player'} class={'world-athlete'+(p.portrait?' portrait':'')+(s.rows===1?' emote':'')} style={{width:p.size, '--team':p.look.shirt} as any}>
+    <canvas ref={ref} aria-hidden="true"/>
+  </div>
 }
-
-export function WorldCourt() {
-  return <img class="world-court-art" src={img('cosmic-court.webp')} alt="" draggable={false} aria-hidden="true"/>
+// Use the atmospheric illustration from the approved design, with a slow orbital
+// drift rather than sacrificing its artwork to a flat map texture.
+export function WorldGlobe(){
+  return <div class="world-globe" aria-hidden="true"><img src={img('planet-earth.webp')} alt="" draggable={false}/></div>
 }
-
-export function WorldVersus(p: {blue:Duo;red:Duo;nameL:string;nameR:string;format:string;rule:string;serves:string;friendly:string;formatWord:string;tapLabel:string;play:()=>void}) {
-  const fighter = (look:Look,name:string,i:number) => <div class={'world-vs-fighter f'+i} key={i}>
-    <div class="world-vs-pose"><Avatar look={look} size={180} fullBody turn={i<2?1:0} label={name || 'Player'}/></div>
-    <span class="it">{name || (i<2?'BLUE':'RED')}</span>
+export function WorldCourt(){
+  return <img class="world-court-art" src={img('arena-art.webp')} alt="" draggable={false} aria-hidden="true"/>
+}
+export function WorldVersus(p:{blue:Duo;red:Duo;nameL:string;nameR:string;format:string;rule:string;serves:string;friendly:string;formatWord:string;tapLabel:string;play:()=>void}){
+  const fighter=(look:Look,name:string,i:number)=><div class={'world-vs-combatant f'+i} key={i}>
+    <div class="world-vs-gesture"><WorldAvatar look={look} size={480} pose="emote" label={name||'Player'}/></div>
   </div>
   return <div class="pop world-versus">
     <Bg/>
-    <div class="world-vs-stage">
-      <div class="world-vs-horizon" aria-hidden="true"/>
+    <div class="world-faceoff">
+      <div class="world-vs-wash" aria-hidden="true"/>
+      <div class="world-vs-flash" aria-hidden="true"/>
       <div class="world-vs-title it">{p.friendly}</div>
-      <div class="world-vs-court">
-        <WorldCourt/>
-        {fighter(p.blue.leadLook,p.blue.lead,0)}
-        {fighter(p.blue.partnerLook,p.blue.partner,1)}
-        {fighter(p.red.partnerLook,p.red.partner,2)}
-        {fighter(p.red.leadLook,p.red.lead,3)}
-        <span class="world-vs-stamp it">VS</span>
+      <div class="world-vs-camera">
+        <div class="world-vs-side blue">
+          {fighter(p.blue.partnerLook,p.blue.partner,1)}
+          {fighter(p.blue.leadLook,p.blue.lead,0)}
+        </div>
+        <div class="world-vs-side red">
+          {fighter(p.red.partnerLook,p.red.partner,2)}
+          {fighter(p.red.leadLook,p.red.lead,3)}
+        </div>
       </div>
-      <div class="world-vs-names it"><span>{p.nameL}</span><span>{p.nameR}</span></div>
-      <div class="world-vs-detail">
-        <small>{p.formatWord}</small><strong class="it">{p.format}</strong><span class="it">{p.rule}</span>
+      <div class="world-vs-impact it" aria-hidden="true">VS</div>
+      <div class="world-vs-teamnames it"><span>{p.nameL}</span><span>{p.nameR}</span></div>
+      <div class="world-vs-reveal">
+        <div class="world-vs-format"><small class="it">{p.formatWord}</small><strong class="it">{p.format}</strong><span class="it">{p.rule}</span></div>
         <button class="world-play world-action it" onClick={p.play}>{p.tapLabel} <span aria-hidden="true">▶</span></button>
       </div>
     </div>

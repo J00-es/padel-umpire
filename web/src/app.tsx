@@ -15,7 +15,7 @@ import { O as SO, f as sf } from './social/copy'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
-import { worldEnabled, WorldLogo, WorldGlobe, WorldCourt, WorldVersus } from './world'
+import { worldEnabled, WorldLogo, WorldGlobe, WorldCourt, WorldVersus, WorldAvatar } from './world'
 import './world.css'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
@@ -371,7 +371,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
-    <div class={`app ${themeClass(theme)}`}>
+    <div class={`app ${themeClass(theme)} ${worldEnabled() && !['home','add','vs'].includes(screen) ? 'web-no-stars' : ''}`}>
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
       <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
@@ -473,7 +473,7 @@ function WorldHome(p: { s: S; go: (s: Screen) => void; live: boolean; mic: strin
         <div class="world-planet-wrap">
           <WorldGlobe/>
           <div class="world-player">
-            <div class="world-avatar-idle"><Avatar look={profileLook(profile)} size={Math.round(Math.max(100,Math.min(v.w*.23,v.h*.26,250)))} fullBody label={profile.name||tr(s,'Player','Jugador')}/></div>
+            <div class="world-avatar-idle"><WorldAvatar look={profileLook(profile)} size={Math.round(Math.max(110,Math.min(v.w*.30,v.h*.33,320)))} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/></div>
             <div class="world-player-shadow" aria-hidden="true"/>
             {profile.name && <span class="world-player-name it">{profile.name}</span>}
             <button class="world-edit it" onClick={()=>go('card')}>{tr(s,'EDIT AVATAR','EDITAR AVATAR')}</button>
@@ -666,20 +666,20 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   }
   // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
   const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - 32) * 0.23))
-  const fsz = Math.round(world ? (v.portrait ? Math.min(colW * 1.15, v.h * .24) : Math.min(colW * .92, v.h * .28)) : v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
+  const fsz = Math.round(world ? (v.portrait ? Math.min(colW * 1.35, v.h * .23) : Math.min(colW * 1.03, v.h * .30)) : v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
   const overlap = world ? 0 : Math.round(fsz * 0.26)
   const fighter = (i: number) => {
     const [kit] = kitOf(i)
     const n = names[i], red = i >= 2
     return (
-      <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'}`} style={{ '--c': kit, left: `${(world ? [5, 24, 53, 72] : [0, 23, 54, 77])[i]}%`, '--ov': `${overlap}px` } as any}
+      <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'} ${world && (i === 1 || i === 2) ? 'world-back-fighter' : ''}`} style={{ '--c': kit, left: `${(world ? [7, 26, 51, 70] : [0, 23, 54, 77])[i]}%`, '--ov': `${overlap}px` } as any}
         onClick={() => tapSlot(i)} aria-pressed={at === i}
         aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
         <span class="cs-glow" aria-hidden="true" />
         <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
           <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
             <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
-              {n ? <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n} fullBody={world} />
+              {n ? (world ? <WorldAvatar look={look(n, kit, `P${i}`)} size={fsz} pose="ready" label={n}/> : <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n}/>)
                 : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
             </div>
           </div>
@@ -704,7 +704,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         onContextMenu={ev => { ev.preventDefault(); clearTimeout(held.current.t); edit() }}
         onClick={() => { if (!held.current.fired) pick(e.name) }}
         aria-label={`${e.name}${i >= 0 ? `, P${i + 1}` : ''}`}>
-        <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />
+        {world ? <WorldAvatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} pose="idle" portrait label={e.name}/> : <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />}
         {i >= 0 && <span class="cs-badge it">P{i + 1}</span>}
         <span class="cs-tn it">{e.name}</span>
       </button>
@@ -755,7 +755,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
         <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
         <div class={`cs-arena ${v.portrait ? 'tall' : ''} ${world ? 'world-arena' : ''}`}>
           <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
-          <div class="cs-floor" style={{ height: Math.round(fsz * (world ? 1.94 : 1.12)) }}>
+          <div class="cs-floor" style={{ height: Math.round(fsz * (world ? 1.74 : 1.12)) }}>
             {world && <WorldCourt />}
             {(['US', 'THEM'] as Team[]).map(t => {
               const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
@@ -1817,7 +1817,7 @@ export function SharedReport(p: { lg: Lg; data: { record: any; level: string; wa
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
   const lg = p.lg
   return (
-    <div class="app theme-court">
+    <div class={`app theme-court ${worldEnabled() ? 'web-no-stars' : ''}`}>
       <div class="pop">
         <Bg still />
         <div class="pop-scroll">
