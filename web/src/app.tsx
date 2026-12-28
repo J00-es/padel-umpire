@@ -1158,11 +1158,12 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   }
   const handlers = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onCancel, onWheel }
 
-  // A Bluetooth clicker or presenter remote, always on: 1 press = Blue, 2 = Red, 3 = undo, hold = read the score.
+  // On the website, a Bluetooth clicker or presenter remote, always on: 1 press = Blue, 2 = Red, 3 = undo, hold = read the score.
   // Before the first point it answers "Who serves first?" instead: 1 press Blue, 2 presses Red.
   // A press that comes just after a 1- or 2-press pattern was taken (within LATE ms) joins it, so three quick
   // presses with a slower last one still count as three: the point the first two gave is taken back in silence.
   useEffect(() => {
+    if (inApp) return
     const GAP = 550, LATE = 450
     let count = 0, timer = 0, downAt = 0, held = false, holdTimer = 0
     let lastN = 0, lastAt = 0, lastWasServe = false, joined = 0
@@ -1212,16 +1213,66 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       downAt = Date.now()
       press()
     }
-    // In the Android app the buttons come from the app itself (volume and media buttons as key presses).
-    const arm = () => { if (!inApp) startRemote(media) }
+    const arm = () => startRemote(media)
     arm()
-    nativeClicker(true)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('pointerdown', arm)
     return () => {
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('pointerdown', arm)
-      clearTimeout(timer); clearTimeout(holdTimer); stopRemote(); nativeClicker(false)
+      clearTimeout(timer); clearTimeout(holdTimer); stopRemote()
+    }
+  }, [])
+
+  // In the Android app the clicker is: short press = Blue, long press = Red, double press = undo.
+  // The app hands over each button's down and up, so a hold can be timed. A short press scores Blue at once; if a
+  // second short press follows within DOUBLE ms, that Blue point is taken back in silence and the last point undone.
+  // A press held for LONG ms scores Red while still held. Before the first point: short = Blue serves, long = Red.
+  useEffect(() => {
+    if (!inApp) return
+    const LONG = 450, DOUBLE = 400
+    let downAt = 0, held = false, holdTimer = 0
+    let lastShort = 0, lastWasPoint = false
+    const mine = (e: KeyboardEvent) => CLICK_KEYS.has(e.key) && !(blocked.current && !vRef.current.askServe) && !(e.target as HTMLElement)?.closest?.('input, textarea, .edit')
+    const down = (e: KeyboardEvent) => {
+      if (!mine(e)) return
+      e.preventDefault()
+      if (e.repeat || downAt) return
+      announcer.unlock()
+      downAt = Date.now(); held = false
+      clearTimeout(holdTimer)
+      holdTimer = window.setTimeout(() => {
+        held = true; lastShort = 0
+        if (vRef.current.askServe) act.firstServer('THEM'); else if (!vRef.current.winner) act.tap('THEM')
+      }, LONG)
+    }
+    const up = (e: KeyboardEvent) => {
+      if (!mine(e)) return
+      e.preventDefault()
+      clearTimeout(holdTimer)
+      const wasHeld = held
+      downAt = 0; held = false
+      if (wasHeld) return
+      const n = Date.now()
+      if (lastShort && n - lastShort < DOUBLE) {
+        // The second press of a double: take back the Blue point the first one gave, then undo the point before.
+        lastShort = 0
+        const before = vRef.current.rallies - (lastWasPoint ? 1 : 0)
+        if (lastWasPoint) act.undoQuiet()
+        if (before > 0) act.undo()
+        return
+      }
+      lastShort = n
+      if (vRef.current.askServe) { lastWasPoint = false; act.firstServer('US'); return }
+      lastWasPoint = !vRef.current.winner
+      if (lastWasPoint) act.tap('US')
+    }
+    nativeClicker(true)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => {
+      window.removeEventListener('keydown', down); window.removeEventListener('keyup', up)
+      clearTimeout(holdTimer); nativeClicker(false)
     }
   }, [])
 
@@ -1509,8 +1560,13 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
           </div>
           <div class="pcard">
             <div class="row"><h2 class="it">{tr(s, 'CLICKER', 'MANDO')}</h2><span class="it" style={{ color: C.yellow, fontSize: 13 }}>{tr(s, 'ALWAYS ON', 'SIEMPRE ACTIVO')}</span></div>
-            <p><span class="key it">1×</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">2×</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">3×</span>{tr(s, 'Undo', 'Deshacer')} <span class="key it">{tr(s, 'Hold', 'Mantener')}</span>{tr(s, 'Read score', 'Leer marcador')}</p>
-            <p>{tr(s, 'A Bluetooth presenter remote, media remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones, de música o un teclado Bluetooth, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
+            {inApp ? <>
+              <p><span class="key it">{tr(s, 'Short', 'Corta')}</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">{tr(s, 'Long', 'Larga')}</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">2×</span>{tr(s, 'Undo', 'Deshacer')}</p>
+              <p>{tr(s, 'A Bluetooth clicker, media remote or keyboard, while the scoreboard is open. A long press is held about half a second: Red scores while you still hold it.', 'Un mando Bluetooth, de música o un teclado, con el marcador abierto. Una pulsación larga dura medio segundo: el punto rojo entra mientras aún mantienes.')}</p>
+            </> : <>
+              <p><span class="key it">1×</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">2×</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">3×</span>{tr(s, 'Undo', 'Deshacer')} <span class="key it">{tr(s, 'Hold', 'Mantener')}</span>{tr(s, 'Read score', 'Leer marcador')}</p>
+              <p>{tr(s, 'A Bluetooth presenter remote, media remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones, de música o un teclado Bluetooth, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
+            </>}
             <ClickerTest s={s} />
           </div>
           <div class="pcard">

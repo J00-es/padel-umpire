@@ -1,4 +1,5 @@
 // "Edit score" and "Who serves first?", the same as the Android PadelPop screens.
+import { inApp } from './native'
 import { useMemo, useState } from 'preact/hooks'
 import { T, type Lg } from './i18n'
 
@@ -168,7 +169,9 @@ export function ServeFirst(p: { lang: Lg; nameA: string; nameB: string; colorA: 
       <button class="sf-side" data-test={t === 'US' ? 'firstA' : 'firstB'} style={{ '--tc': color } as any} onClick={() => p.choose(t)}>
         <b class="it">{t === 'US' ? p.nameA : p.nameB}</b>
         <span class="it">{tr(lang, 'SERVES', 'SACA')}</span>
-        {p.clicker && <small class="it">{t === 'US' ? tr(lang, 'clicker: 1 press', 'mando: 1 pulsación') : tr(lang, 'clicker: 2 presses', 'mando: 2 pulsaciones')}</small>}
+        {p.clicker && <small class="it">{inApp
+          ? (t === 'US' ? tr(lang, 'clicker: short press', 'mando: pulsación corta') : tr(lang, 'clicker: long press', 'mando: pulsación larga'))
+          : (t === 'US' ? tr(lang, 'clicker: 1 press', 'mando: 1 pulsación') : tr(lang, 'clicker: 2 presses', 'mando: 2 pulsaciones'))}</small>}
       </button>
     )
   }
