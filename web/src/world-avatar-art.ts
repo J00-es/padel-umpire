@@ -33,6 +33,7 @@ function hsv(r:number,g:number,b:number):RGB {const max=Math.max(r,g,b),min=Math
 function h2rgb(h:number,s:number,v:number):RGB {const k=(n:number)=>(n+h/60)%6;const f=(n:number)=>Math.round(255*(v-v*s*Math.max(0,Math.min(k(n),4-k(n),1))));return [f(5),f(3),f(1)]}
 const lum=(r:number,g:number,b:number)=>.2126*r+.7152*g+.0722*b
 export type MaterialMasks = {hair:Uint8Array;skin:Uint8Array;kit:Uint8Array}
+const HAIR_CROWN:Partial<Record<ArtId,number>>={bun:.165,bob:.116,long:.13,curly:.125,short:.13,pony:.155,buzz:.115,lily:.105,irina:.12,paula:.10,vicente:.11}
 export function makeMasks(pixels:Uint8ClampedArray,zone:Uint8ClampedArray,w:number,h:number,id:ArtId):MaterialMasks{
  const a=ART[id],hair=new Uint8Array(w*h),skin=new Uint8Array(w*h),kit=new Uint8Array(w*h)
  for(let j=0;j<w*h;j++){
@@ -55,18 +56,20 @@ export function makeMasks(pixels:Uint8ClampedArray,zone:Uint8ClampedArray,w:numb
     } else if(a.hairKind==='black'){
       hm=z*(1-ease(.32,.54,s))*(1-ease(.49,.78,v))*ease(.07,.13,v)
     } else {
-      const darkness=1-ease(a.dark?.62:.65,a.dark?.81:.91,v)
+      const darkness=a.cap?(1-ease(a.dark?.41:.52,a.dark?.53:.66,v)):(1-ease(a.dark?.62:.65,a.dark?.81:.91,v))
       const brownTone=(1-ease(55,80,hh))*ease(.09,.24,s)
       const neutralHighlight=(1-ease(.19,.42,s))*(1-ease(.68,.92,v))
       hm=z*Math.max(brownTone*darkness,neutralHighlight*.9)*ease(.035,.10,v)
     }
   }
+  // The crown contains hair only, including its light specular streaks.
+  if(HAIR_CROWN[id]&&y<HAIR_CROWN[id]!)hm=Math.max(hm,z)
   hm=clamp(hm*(1-blue))
   hair[j]=Math.round(hm*255)
   // Faces, ears, arms, neck and legs share one paint mask. Eyes and dark
   // outlines are never tinted. A warm hair pixel cannot also be skin.
-  const skinConfidence=warm*ease(.16,.33,v)
-  const excludeHair=Math.max(hm,z*hm**.45)
+  const skinConfidence=ease(.03,.24,warm)*ease(.105,.235,v)
+  const excludeHair=ease(.21,.76,hm)
   skin[j]=Math.round(255*clamp(skinConfidence*(1-excludeHair)*(1-blue)))
  }
  return {hair,skin,kit}
@@ -84,6 +87,28 @@ function tone(r:number,g:number,b:number,ref:RGB,target:RGB,blush:boolean):RGB{
  })
  return out as RGB
 }
+// Skin needs a different tone curve from a flat dye such as hair: dark
+// complexions have warm reflected light, pronounced specular highlights,
+// and chromatic (not grey/brown) shadows. Map the source illumination relative
+// to the original material, without stretching it toward white or black.
+function skinTone(r:number,g:number,b:number,ref:RGB,target:RGB):RGB{
+ const baseL=Math.max(1,lum(...ref)),l=lum(r,g,b),rel=l/baseL,targetL=lum(...target)
+ const dark=1-ease(80,155,targetL)
+ if(dark<.001)return tone(r,g,b,ref,target,true)
+ const mid=target.map((c,k)=>c+[13,7,5][k]*dark)
+ const base=mid.map((c,k)=>{
+   const delta=l-baseL
+   // Preserve the actual light/shadow gradient. A deep colour does not
+   // imply lower contrast: warm shadows and warmer reflected highlights.
+   return clamp(c+delta*[.91,.73,.58][k],c*.46,255)
+ })
+ // Preserve source chromatic shading, particularly the pink/red blush.
+ const pink=ease(.025,.20,b/Math.max(1,g)-ref[2]/Math.max(1,ref[1]))*ease(.035,.18,r/Math.max(1,g)-ref[0]/Math.max(1,ref[1]))
+ const warmDetail=[r,g,b].map((c,k)=>(c-ref[k]*rel)*.46)
+ const darkColor=base.map((c,k)=>clamp(c+warmDetail[k]+pink*[19,0,9][k],0,255)) as RGB
+ const regular=tone(r,g,b,ref,target,true)
+ return regular.map((c,k)=>mix(c,darkColor[k],dark)) as RGB
+}
 export function tintMaterials(original:Uint8ClampedArray,masks:MaterialMasks,id:ArtId,skin:string,hair:string,team:string):Uint8ClampedArray{
  const a=ART[id],out=new Uint8ClampedArray(original),targetSkin=rgb(skin),targetHair=rgb(hair),targetKit=rgb(team),[kh,ks,kv]=hsv(...targetKit)
  const changeSkin=skin.toUpperCase()!==a.skin,changeHair=hair.toUpperCase()!==a.hair&&a.hairKind!=='none',changeKit=team.toUpperCase()!=='#2F8BFF'
@@ -94,7 +119,7 @@ export function tintMaterials(original:Uint8ClampedArray,masks:MaterialMasks,id:
   let t=masks.hair[j]/255
   if(changeHair&&t>.006){const c=tone(r,g,b,a.hairRef,targetHair,false);for(let k=0;k<3;k++)out[i+k]=mix(out[i+k],c[k],t)}
   t=masks.skin[j]/255
-  if(changeSkin&&t>.006){const c=tone(r,g,b,a.skinRef,targetSkin,true);for(let k=0;k<3;k++)out[i+k]=mix(out[i+k],c[k],t)}
+  if(changeSkin&&t>.006){const c=skinTone(r,g,b,a.skinRef,targetSkin);for(let k=0;k<3;k++)out[i+k]=mix(out[i+k],c[k],t)}
   t=masks.kit[j]/255
   if(changeKit&&t>.006){
    const [h,s,v]=hsv(r,g,b)

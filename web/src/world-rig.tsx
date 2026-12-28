@@ -74,6 +74,9 @@ function artFor(key:string,app:RigAppearance,pose:RigPose):ArtId{
   const base=ART[p.idle]
   if(app.skin===base.skin&&app.hair===base.hair)return pose==='emote'?p.action:p.idle
  }
+ // The two complete cap paintings have the same pose. For deeper tones,
+ // use the naturally warmer original cap artwork before applying the tint.
+ if(app.hairstyle==='Cap'&&SKIN_COLORS.indexOf(app.skin)>=3)return 'cap-dark'
  return heads[app.hairstyle]
 }
 const imagePromises=new Map<string,Promise<HTMLImageElement>>()

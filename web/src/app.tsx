@@ -666,7 +666,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   }, [ver, names, me.name, world])
   const look = (n: string, kit: string, fb: string) =>
     world&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
-  const kitOf = (i: number) => i < 2 ? [C.blue, C.blueDeep] : [C.red, C.redDeep]
+  // Display red (THEM) first in the world preview, while preserving the engine's US=blue / THEM=red identity.
+  const kitOf = (i: number) => (world ? i < 2 : i >= 2) ? [C.red, C.redDeep] : [C.blue, C.blueDeep]
   const pick = (name: string) => {
     const a = names.slice()
     const prev = a.indexOf(name)
@@ -679,21 +680,21 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     if (i === at && names[i]) { const a = names.slice(); a[i] = ''; setNames(a) }
     setAt(i)
   }
-  // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
+  // The world preview presents Red on the left and Blue on the right, matching the cinematic intro.
   const colW = Math.max(70, Math.floor((Math.min(v.w, world ? 1650 : 1400) - 32) * 0.23))
   const fsz = Math.round(world ? (v.portrait ? Math.min(colW * 1.35, v.h * .23) : Math.min(colW * 1.03, v.h * .30)) : v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
   const overlap = world ? 0 : Math.round(fsz * 0.26)
   const fighter = (i: number) => {
     const [kit] = kitOf(i)
-    const n = names[i], red = i >= 2
+    const n = names[i], onRight = i >= 2
     return (
-      <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'} ${world && (i === 1 || i === 2) ? 'world-back-fighter' : ''}`} style={{ '--c': kit, left: `${(world ? [7, 26, 51, 70] : [0, 23, 54, 77])[i]}%`, '--ov': `${overlap}px` } as any}
+      <button class={`cs-f ${onRight ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'} ${world && (i === 1 || i === 2) ? 'world-back-fighter' : ''}`} style={{ '--c': kit, left: `${(world ? [7, 26, 51, 70] : [0, 23, 54, 77])[i]}%`, '--ov': `${overlap}px` } as any}
         onClick={() => tapSlot(i)} aria-pressed={at === i}
         aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
         <span class="cs-glow" aria-hidden="true" />
-        <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
+        <div key={n || `empty${i}`} class={`cs-fig ${onRight ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
           <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
-            <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
+            <div style={{ transform: onRight && n ? 'scaleX(-1)' : undefined }}>
               {n ? (world ? <WorldAvatar look={look(n, kit, `P${i}`)} size={fsz} pose="ready" label={n} avatarKey={avatarKey(n)}/> : <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n}/>)
                 : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
             </div>
@@ -726,7 +727,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     )
   }
   const start = () => {
-    const [usLeft, usRight, themLeft, themRight] = names.map(n => n.trim())
+    const ordered = world ? [names[2], names[3], names[0], names[1]] : names
+    const [usLeft, usRight, themLeft, themRight] = ordered.map(n => n.trim())
     const nm = (a: string, b: string, d: string) => [a, b].filter(Boolean).join(' · ') || d
     act.settings({
       usName: nm(usLeft, usRight, 'Team A'), themName: nm(themLeft, themRight, 'Team B'),
@@ -772,10 +774,10 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
           <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
           <div class="cs-floor" style={{ height: Math.round(fsz * (world ? 1.74 : 1.12)) }}>
             {world && <WorldCourt />}
-            {(['US', 'THEM'] as Team[]).map(t => {
+            {((world ? ['THEM', 'US'] : ['US', 'THEM']) as Team[]).map(t => {
               const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
               const label = own ? own.toUpperCase() : t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')
-              return <button key={t} class={`cs-team ${t === 'US' ? 'l' : 'r'} it`} style={{ '--c': t === 'US' ? C.blue : C.red, pointerEvents: 'auto', cursor: 'pointer', border: 0 } as any}
+              return <button key={t} class={`cs-team ${(world ? t === 'THEM' : t === 'US') ? 'l' : 'r'} it`} style={{ '--c': t === 'US' ? C.blue : C.red, pointerEvents: 'auto', cursor: 'pointer', border: 0 } as any}
                 aria-label={tr(s, 'Rename team', 'Cambiar nombre del equipo') + ': ' + label}
                 onClick={() => {
                   const n = window.prompt(tr(s, 'Team name (empty = Blue or Red)', 'Nombre del equipo (vacío = Azules o Rojos)'), own ?? '')

@@ -563,3 +563,6 @@
 @media(max-width:520px){.world-arena .cs-own-label{font-size:8px;letter-spacing:0;white-space:normal;line-height:1.04}}
 @media(max-height:520px) and (orientation:landscape){.world-arena .cs-own-label{font-size:7px;letter-spacing:0;white-space:normal}}
 .rig-panel .rig-preview-note,.rig-sheet-controls .rig-preview-note{margin-top:4px;line-height:1.45}
+
+/* The original arena art is blue-left; mirror only the scenery to match the world preview matchup. */
+.world-arena .cs-floor .world-court-art{transform:scaleX(-1)}
