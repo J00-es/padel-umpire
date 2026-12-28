@@ -14,9 +14,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -40,10 +37,6 @@ object PhoneLink {
     val status: StateFlow<Status> = _status
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
-
-    /** What the watch shows and counts shots against: a quick match on the watch when there is one, else the phone's. */
-    val current: StateFlow<WatchScore?> = combine(score, Solo.score) { phone, solo -> solo ?: phone }
-        .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), SharingStarted.Eagerly, null)
     private var started = false
     private var lastOwnTap = 0L
     /** When the phone app last sent a score (it answers "hello" and every point or undo with one). */
@@ -51,32 +44,8 @@ object PhoneLink {
     private lateinit var app: Context
 
     private val listener = DataClient.OnDataChangedListener { events ->
-        val changed = events.filter { it.type == DataEvent.TYPE_CHANGED }
-        changed.lastOrNull { it.dataItem.uri.path == WatchProtocol.SYNCED_PATH }
-            ?.let { synced(DataMapItem.fromDataItem(it.dataItem).dataMap.getString("ids")) }
-        changed.lastOrNull { it.dataItem.uri.path == WatchProtocol.SCORE_PATH }
-            ?.let { read(DataMapItem.fromDataItem(it.dataItem).dataMap.getString("json")) }
-    }
-
-    private fun synced(ids: String?) { if (ids != null && ::app.isInitialized) Solo.forget(app, ids) }
-
-    private var lastSync = 0L
-
-    /** The phone app is open: hand it the quick matches played on the watch alone (and their shots), at most every 10 s. */
-    private fun sendQuickMatches() {
-        if (!::app.isInitialized) return
-        val now = SystemClock.uptimeMillis()
-        if (now - lastSync < 10_000) return
-        val box = Solo.outbox(app)
-        if (box.isEmpty()) return
-        lastSync = now
-        scope.launch {
-            val store = MotionStore(app)
-            for ((id, rec) in box) {
-                store.match(id)?.let { sendTo(WatchProtocol.STATS_PATH, it.encodeForPhone().toByteArray()) }
-                sendTo(WatchProtocol.MATCH_PATH, rec.toByteArray())
-            }
-        }
+        events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == WatchProtocol.SCORE_PATH }
+            .lastOrNull()?.let { read(DataMapItem.fromDataItem(it.dataItem).dataMap.getString("json")) }
     }
 
     fun start(ctx: Context) {
@@ -87,7 +56,6 @@ object PhoneLink {
         scope.launch {
             runCatching {
                 val items = Wearable.getDataClient(app).dataItems.await()
-                items.lastOrNull { it.uri.path == WatchProtocol.SYNCED_PATH }?.let { synced(DataMapItem.fromDataItem(it).dataMap.getString("ids")) }
                 items.filter { it.uri.path == WatchProtocol.SCORE_PATH }.lastOrNull()
                     ?.let { read(DataMapItem.fromDataItem(it).dataMap.getString("json")) }
                 items.release()
@@ -113,7 +81,6 @@ object PhoneLink {
         _score.value = s
         lastHeard = SystemClock.uptimeMillis()
         _status.value = Status.CONNECTED
-        sendQuickMatches()
         if (!::app.isInitialized) return
         when (moment(before, s)) {
             Moment.MATCH -> Buzz.match(app)

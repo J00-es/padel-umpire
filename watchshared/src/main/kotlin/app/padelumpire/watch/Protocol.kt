@@ -13,10 +13,6 @@ object WatchProtocol {
     const val SCORE_PATH = "/padelpop/score"
     const val COMMAND_PATH = "/padelpop/cmd"
     const val STATS_PATH = "/padelpop/stats"
-    /** A match played on the watch alone (quick match), as the phone's own match record (JSON), for Your matches. */
-    const val MATCH_PATH = "/padelpop/match"
-    /** The phone's list of watch matches it has kept (data item, JSON array of ids): the watch can forget them. */
-    const val SYNCED_PATH = "/padelpop/synced"
     const val PREFIX = "/padelpop"
 
     const val POINT_US = "point:us"

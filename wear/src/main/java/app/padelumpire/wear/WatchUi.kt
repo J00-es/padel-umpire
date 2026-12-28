@@ -138,7 +138,7 @@ fun T(text: String, size: TextUnit, color: Color = Color.White, modifier: Modifi
     Text(text, modifier, color = color, fontSize = size, fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, textAlign = align,
         maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-private enum class Page { MAIN, SERVER, EDIT, VOICE, LANG, MATCH, STATS, TEACH, THIS_MATCH, THEME, QUICK }
+private enum class Page { MAIN, SERVER, EDIT, VOICE, LANG, MATCH, STATS, TEACH, THIS_MATCH, THEME }
 
 /** How the score looks on the watch. Chosen on the watch and kept there. */
 enum class Look { SIDE, CLASSIC, PIZZA, BIG }
@@ -156,11 +156,8 @@ fun WatchApp(
     onTeach: (ShotType?) -> Unit,
     onForget: (ShotType?) -> Unit,
 ) {
-    val score by PhoneLink.current.collectAsState()
-    val solo by Solo.score.collectAsState()
-    val phoneStatus by PhoneLink.status.collectAsState()
-    // A quick match on the watch needs no phone.
-    val status = if (solo != null) PhoneLink.Status.CONNECTED else phoneStatus
+    val score by PhoneLink.score.collectAsState()
+    val status by PhoneLink.status.collectAsState()
     val motion by Motion.state.collectAsState()
     var page by remember { mutableStateOf(Page.MAIN) }
     var track by remember { mutableStateOf(tracking) }
@@ -185,8 +182,7 @@ fun WatchApp(
                 Page.EDIT -> if (s != null) EditScreen(s, tr, onCommand, home) else home()
                 Page.VOICE -> VoiceScreen(s, tr, onCommand, onLanguage = { page = Page.LANG }, onBack = home)
                 Page.LANG -> LanguageScreen(s, tr) { code -> onCommand(WatchProtocol.lang(code)); page = Page.VOICE }
-                Page.MATCH -> MatchScreen(s, tr, onCommand, home, solo = solo != null, onQuick = { page = Page.QUICK })
-                Page.QUICK -> QuickMatchScreen(tr, onBack = home)
+                Page.MATCH -> MatchScreen(s, tr, onCommand, home)
                 Page.STATS -> StatsMenu(tr, track, motion,
                     onTracking = { track = it; onTracking(it) },
                     onThisMatch = { page = Page.THIS_MATCH }, onTeach = { page = Page.TEACH }, onBack = home)
@@ -201,8 +197,8 @@ fun WatchApp(
                     VerticalPager(pager, Modifier.fillMaxSize()) { p ->
                         if (p == 0) {
                             if (s != null && s.askServe) ServeFirstScreen(s, tr, onCommand, side = look == Look.SIDE)
-                            else ScoreScreen(s, status, motion, tr, onCommand, look, onQuick = { page = Page.QUICK })
-                        } else ControlsScreen(tr, solo = solo != null) { item ->
+                            else ScoreScreen(s, status, motion, tr, onCommand, look)
+                        } else ControlsScreen(tr) { item ->
                             when (item) {
                                 Ctl.UNDO -> { onCommand(WatchProtocol.UNDO); scope.launch { pager.animateScrollToPage(0) } }
                                 Ctl.READ -> { onCommand(WatchProtocol.READ); scope.launch { pager.animateScrollToPage(0) } }
@@ -289,7 +285,7 @@ private fun ListScreen(title: String, content: androidx.wear.compose.foundation.
 
 /** The score: Blue on top, Red below. Tap a half to score, hold anywhere to undo. The ball pill says who serves and from where. */
 @Composable
-fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE, onQuick: () -> Unit = {}) {
+fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE) {
     val ctx = LocalContext.current
     if (score == null) {
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -298,10 +294,8 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
             Text(
                 if (status == PhoneLink.Status.NO_PHONE) tr("Phone not connected. Keep it near and open PadelPop.", "Móvil no conectado. Tenlo cerca y abre PadelPop.")
                 else tr("Open PadelPop on your phone and start a match.", "Abre PadelPop en el móvil y empieza un partido."),
-                color = P.muted, fontSize = 13.sp, textAlign = TextAlign.Center,
+                color = P.muted, fontSize = 14.sp, textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(8.dp))
-            QuickButton(tr, onQuick)
         }
         return
     }
@@ -383,10 +377,8 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
                     Text(
                         if (status == PhoneLink.Status.NO_APP) tr("Open PadelPop on your phone to score from the watch.", "Abre PadelPop en el móvil para puntuar desde el reloj.")
                         else tr("Phone not connected. Keep it near and open PadelPop.", "Móvil no conectado. Tenlo cerca y abre PadelPop."),
-                        color = Color.White, fontSize = 12.sp, textAlign = TextAlign.Center,
+                        color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
                     )
-                    Spacer(Modifier.height(6.dp))
-                    QuickButton(tr, onQuick)
                 }
             }
         }
@@ -773,7 +765,7 @@ private val CTL_ICON = mapOf(
 
 /** Swipe up from the score: seven big buttons. */
 @Composable
-fun ControlsScreen(tr: Tr, solo: Boolean = false, onPick: (Ctl) -> Unit) {
+fun ControlsScreen(tr: Tr, onPick: (Ctl) -> Unit) {
     val ctx = LocalContext.current
     val label = mapOf(
         Ctl.UNDO to tr("UNDO", "DESHACER"), Ctl.SERVER to tr("SERVER", "SAQUE"), Ctl.EDIT to tr("EDIT", "EDITAR"),
@@ -792,8 +784,7 @@ fun ControlsScreen(tr: Tr, solo: Boolean = false, onPick: (Ctl) -> Unit) {
     }
     Column(Modifier.fillMaxSize().testTag("controls"), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { Cell(Ctl.UNDO); Cell(Ctl.SERVER) }
-        // A quick match on the watch has no umpire voice, and edits go through undo.
-        if (!solo) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { Cell(Ctl.EDIT); Cell(Ctl.READ); Cell(Ctl.VOICE) }
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { Cell(Ctl.EDIT); Cell(Ctl.READ); Cell(Ctl.VOICE) }
         Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) { Cell(Ctl.MATCH); Cell(Ctl.STATS); Cell(Ctl.THEME) }
     }
 }
@@ -901,16 +892,15 @@ fun LanguageScreen(s: WatchScore?, tr: Tr, onPick: (String) -> Unit) {
 
 /** New match, one more set, end the match (tap twice to end). */
 @Composable
-fun MatchScreen(s: WatchScore?, tr: Tr, onCommand: (String) -> Unit, onBack: () -> Unit, solo: Boolean = false, onQuick: () -> Unit = {}) {
+fun MatchScreen(s: WatchScore?, tr: Tr, onCommand: (String) -> Unit, onBack: () -> Unit) {
     var sure by remember { mutableStateOf(false) }
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
     ListScreen(tr("MATCH", "PARTIDO")) {
         item { MenuChip(tr("New match", "Nuevo partido"), tr("Same players · who serves?", "Mismos jugadores · ¿quién saca?"), color = Color(0xFF2C5A17)) { onCommand(WatchProtocol.NEW_MATCH); onBack() } }
-        if (!solo) item { MenuChip(tr("Quick match on the watch", "Partido rápido en el reloj"), tr("No phone needed", "Sin móvil")) { onQuick() } }
         if (s?.askServe == true) item { MenuChip(tr("Start now", "Empezar ya"), tr("Without choosing who serves", "Sin elegir quién saca")) { onCommand(WatchProtocol.SKIP_SERVE); onBack() } }
         if (s?.winner != null) item { MenuChip(tr("One more set", "Un set más")) { onCommand(WatchProtocol.ONE_MORE_SET); onBack() } }
         if (s != null && s.winner == null) item {
-            MenuChip(if (sure) tr("Tap again to end", "Toca otra vez para terminar") else if (solo) tr("End quick match", "Terminar partido rápido") else tr("End match", "Terminar partido"),
+            MenuChip(if (sure) tr("Tap again to end", "Toca otra vez para terminar") else tr("End match", "Terminar partido"),
                 if (sure) null else tr("Tap twice", "Toca dos veces"), color = W.RedDeep) {
                 if (sure) { onCommand(WatchProtocol.END_MATCH); onBack() } else sure = true
             }
@@ -1011,36 +1001,3 @@ fun StatsScreen(tr: (String, String) -> String, m: MatchMotion?, lang: String, o
     }
 }
 
-// ---------- Quick match on the watch ----------
-
-/** "Quick match on the watch": a match kept by the watch alone, when there is no phone or no need for it. */
-@Composable
-fun QuickButton(tr: Tr, onClick: () -> Unit) {
-    val ctx = LocalContext.current
-    T(tr("QUICK MATCH ON WATCH", "PARTIDO RÁPIDO EN EL RELOJ"), 11.sp, P.ballInk,
-        Modifier.testTag("quick").clip(RoundedCornerShape(50)).background(P.ball).clickable { Buzz.tick(ctx); onClick() }
-            .padding(horizontal = 12.dp, vertical = 6.dp))
-}
-
-/** Pick the format; the match starts on the watch at once and asks who serves first. Scores stay on the watch. */
-@Composable
-fun QuickMatchScreen(tr: Tr, onBack: () -> Unit) {
-    val ctx = LocalContext.current
-    var golden by remember { mutableStateOf(Solo.golden(ctx)) }
-    fun go(sets: Int) { Buzz.tick(ctx); Solo.start(ctx, sets, golden); onBack() }
-    ListScreen(tr("QUICK MATCH", "PARTIDO RÁPIDO")) {
-        item {
-            Text(tr("On the watch only, no phone needed.", "Solo en el reloj, sin móvil."),
-                color = W.Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
-        }
-        item { MenuChip(tr("Best of 3 sets", "Al mejor de 3 sets"), color = Color(0xFF2C5A17)) { go(2) } }
-        item { MenuChip(tr("1 set", "1 set")) { go(1) } }
-        item {
-            MenuChip(tr("Golden point", "Punto de oro"), if (golden) tr("On", "Activado") else tr("Off · advantage", "Desactivado · ventaja"),
-                color = if (golden) W.Ball else W.Chip, ink = if (golden) W.BallInk else Color.White) {
-                golden = !golden; Solo.setGolden(ctx, golden)
-            }
-        }
-        item { MenuChip(tr("Back", "Volver"), onClick = onBack) }
-    }
-}

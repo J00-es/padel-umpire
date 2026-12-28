@@ -14,8 +14,6 @@ type Bridge = {
   share(text: string): void
   /** Sends the score to the PadelPop watch app (Wear OS), if a watch is paired. Older app builds lack it. */
   watchScore?(json: string): void
-  /** Tells the watch which of its quick matches are now in Your matches. Watch 2.1 and app 4.3 and later. */
-  watchSynced?(idsJson: string): void
   // PadelPop 4.2 and later:
   /** A file in pieces: begin, then base64 chunks, then end with 'share' (share sheet) or 'save' (gallery). */
   fileBegin?(name: string, mime: string): number
@@ -50,7 +48,6 @@ export function installNative() {
     sr(id: number, type: string, data: any) { cb.sr.get(id)?.(type, data) },
     watch(cmd: string) { watch.cmd?.(cmd) },
     watchStats(json: string) { watch.stats?.(json) },
-    watchMatch(json: string) { watch.match?.(json) },
     fileDone(id: number, ok: boolean) { const f = cb.file.get(id); cb.file.delete(id); f?.(ok) },
     signin(state: string, token: string) { handoff.got = { state, token }; handoff.cb?.(state, token) },
   }
@@ -169,13 +166,10 @@ export function openInBrowser(url: string) {
 
 // ---- The PadelPop watch app (Wear OS): the phone owns the match, the watch shows the score and sends taps ----
 
-const watch: { cmd?: (c: string) => void; stats?: (json: string) => void; match?: (json: string) => void; last: string } = { last: '' }
+const watch: { cmd?: (c: string) => void; stats?: (json: string) => void; last: string } = { last: '' }
 
 /** Handles the watch's taps ("point:us", "point:them", "undo", "serve:us", "serve:them", "hello") and its shot stats. */
-export function onWatch(cmd: (c: string) => void, stats: (json: string) => void, match?: (json: string) => void) { watch.cmd = cmd; watch.stats = stats; watch.match = match }
-
-/** Tells the watch these quick matches are kept here now, so it can forget them. */
-export function watchSynced(ids: string[]) { if (inApp) bridge()?.watchSynced?.(JSON.stringify(ids)) }
+export function onWatch(cmd: (c: string) => void, stats: (json: string) => void) { watch.cmd = cmd; watch.stats = stats }
 
 /** Publishes the score to the watch when it changed (or always, when the watch asks for it). */
 export function publishWatch(score: object, force = false) {

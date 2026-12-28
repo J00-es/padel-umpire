@@ -192,48 +192,6 @@ class WatchScreensTest {
         assertEquals("12 shots · hardest 80", Lang.translate("12 shots · hardest 80", "ko"))
     }
 
-    @Test fun quickMatchOnTheWatchAlone() {
-        Solo.reset()
-        PhoneLink.show(null)
-        rule.setContent {
-            WatchApp(false, tracking = false, onTracking = {}, onCommand = { if (!Solo.handle(it)) sent += it }, stats = { null },
-                teachCounts = { emptyMap() }, onTeach = {}, onForget = {})
-        }
-        shot("no_phone_start")
-        rule.onNodeWithTag("quick").performClick()
-        rule.waitForIdle()
-        shot("quick_format")
-        tap("1 set")
-        shot("quick_serve_first")
-        rule.onNodeWithText("RED").performClick()
-        rule.waitForIdle()
-        // Red serves; four points to Blue win the game.
-        repeat(3) { rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.25f, height / 2f)) } }
-        rule.waitForIdle()
-        assertEquals("40", Solo.score.value!!.pointsA)
-        assertEquals("them", Solo.score.value!!.server)
-        shot("quick_score")
-        rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.25f, height / 2f)) }
-        rule.waitForIdle()
-        assertEquals(1, Solo.score.value!!.gamesA)
-        rule.onNodeWithTag("score").performTouchInput { longClick(Offset(width / 2f, height / 2f)) }
-        rule.waitForIdle()
-        assertEquals("40", Solo.score.value!!.pointsA)
-        assertEquals("nothing went to the phone", emptyList<String>(), sent)
-        Solo.handle(WatchProtocol.END_MATCH)
-        assertEquals(null, Solo.score.value)
-        // It waits on the watch for the phone, as the phone's own match record.
-        val box = Solo.outbox(rule.activity)
-        assertEquals(1, box.size)
-        val rec = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString(app.padelumpire.engine.MatchRecord.serializer(), box.values.first())
-        assertEquals(3, rec.rallies.size) // four points, then one undone
-        assertEquals(app.padelumpire.engine.Team.THEM, rec.config.firstServer)
-        assertEquals(1, rec.config.setsToWin)
-        assertEquals(true, rec.quit)
-        Solo.forget(rule.activity, "[\"${rec.id}\"]")
-        assertEquals(0, Solo.outbox(rule.activity).size)
-    }
-
     @Test fun phoneAppClosedIsSaidNotFrozen() {
         PhoneLink.show(score, PhoneLink.Status.NO_APP)
         app()

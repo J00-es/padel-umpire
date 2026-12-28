@@ -35,24 +35,12 @@ object WatchLink {
         }
     }
 
-    /** Tells the watch which of its quick matches the phone now keeps. */
-    fun synced(ctx: Context, idsJson: String) {
-        runCatching {
-            val req = PutDataMapRequest.create(WatchProtocol.SYNCED_PATH).apply {
-                dataMap.putString("ids", idsJson)
-                dataMap.putLong("at", System.currentTimeMillis())
-            }.asPutDataRequest().setUrgent()
-            Wearable.getDataClient(ctx.applicationContext).putDataItem(req)
-        }
-    }
-
     /** One message from the watch, handed to the web app on the main thread. */
     fun handle(path: String, data: ByteArray) {
         val text = JSONObject.quote(String(data))
         val fn = when (path) {
             WatchProtocol.COMMAND_PATH -> "watch"
             WatchProtocol.STATS_PATH -> "watchStats"
-            WatchProtocol.MATCH_PATH -> "watchMatch"
             else -> return
         }
         main.post { web?.evaluateJavascript("window.__pp&&__pp.$fn&&__pp.$fn($text)", null) }

@@ -66,7 +66,7 @@ class MotionService : Service(), SensorEventListener {
         startForegroundNow()
         handler.post { classifier = store.classifier() }
         scope.launch {
-            PhoneLink.current.collect { s ->
+            PhoneLink.score.collect { s ->
                 if (s == null) return@collect
                 if (match?.matchId != s.matchId) {
                     flush(force = true)
@@ -135,7 +135,7 @@ class MotionService : Service(), SensorEventListener {
                 val bpm = e.values[0].toInt()
                 if (bpm > 0) {
                     if (bpm != Motion.view.value.heart) Motion.view.value = Motion.view.value.copy(heart = bpm)
-                    match = match?.withHeart(PhoneLink.current.value?.setNumber ?: 1, bpm)
+                    match = match?.withHeart(PhoneLink.score.value?.setNumber ?: 1, bpm)
                 }
             }
         }
@@ -154,8 +154,8 @@ class MotionService : Service(), SensorEventListener {
             return
         }
         val m = match ?: return // no match on the phone: nothing to count against
-        if (PhoneLink.current.value?.winner != null) return
-        val shot = Shot(s, PhoneLink.current.value?.setNumber ?: 1, classifier.classify(s))
+        if (PhoneLink.score.value?.winner != null) return
+        val shot = Shot(s, PhoneLink.score.value?.setNumber ?: 1, classifier.classify(s))
         match = m.withShot(shot)
         Motion.view.value = Motion.view.value.copy(shots = match!!.shots.size, lastPower = s.power)
         flush(force = false)
