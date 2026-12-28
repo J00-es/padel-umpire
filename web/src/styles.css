@@ -477,7 +477,7 @@ details > * + * { margin-top: 8px; }
 .aboard .aserver-name:focus-visible { outline: 2px solid white; outline-offset: 3px; }
 .aboard.wide .ahalf.a .aserver-cluster { left: 15.2%; transform: translateX(-50%); }
 .aboard.wide .ahalf.b .aserver-cluster { right: 15.2%; transform: translateX(50%); }
-.aboard.wide .abox.k1 .aserver-cluster { top: 26%; }
+.aboard.wide .abox.k1 .aserver-cluster { top: max(26%, 17.5cqh); }
 .aboard.wide .abox.k2 .aserver-cluster { bottom: 26%; }
 .aboard.wide .aserver-name { top: 50%; transform: translateY(-50%); max-width: min(12cqw, 10em); }
 .aboard.wide .ahalf.a .aserver-name { left: calc(100% + .4em); }

@@ -6,12 +6,8 @@ on:
   push:
     branches: [main, server-controls-release]
     paths:
-      - 'web/src/**'
-      - 'web/vite.config.ts'
-      - 'web/engine/**'
-      - 'pop/**'
-      - 'wear/**'
-      - 'watchshared/**'
+      # Only the release workflow itself triggers a release. Later web-only changes
+      # must not silently update the phone/watch downloads; run this workflow explicitly.
       - '.github/workflows/downloadable-apps.yml'
   workflow_dispatch:
 
