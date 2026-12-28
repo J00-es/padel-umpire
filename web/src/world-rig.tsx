@@ -23,7 +23,7 @@ export function defaultAppearance(look: Look): RigAppearance {
 function allLooks(): Record<string,RigAppearance> { try {return JSON.parse(localStorage.getItem(STORAGE)||'{}')||{}} catch{return {}} }
 export function readAppearance(key:string, look:Look): RigAppearance {
   const base=defaultAppearance(look),saved=allLooks()[key]
-  if(!saved)return base
+  if(!saved){const presets:Record<string,Emote>={'player:KIM':'Fist pump','player:LILY':'Racket swing','player:PERE':'Challenge','player:IRINA':'Victory jump','player:PAULA':'Wave','player:VICENTE':'Peace sign'};return {...base,emote:presets[key]||'Challenge'}}
   return {...base,...saved,hairstyle:HAIRSTYLES.includes(saved.hairstyle)?saved.hairstyle:base.hairstyle,headwear:HEADWEAR.includes(saved.headwear)?saved.headwear:base.headwear,racket:RACKETS.includes(saved.racket)?saved.racket:base.racket,emote:EMOTES.includes(saved.emote)?saved.emote:base.emote}
 }
 export function saveAppearance(key:string,appearance:RigAppearance){const all=allLooks();all[key]=appearance;localStorage.setItem(STORAGE,JSON.stringify(all))}
@@ -95,8 +95,8 @@ function buildArt(images:HTMLImageElement[],app:RigAppearance,team:string):Art{
   const hr:Rect=[Math.floor(ix%4*sw)+8,Math.floor(Math.floor(ix/4)*sh)+8,Math.floor(sw)-16,Math.floor(sh)-16]
   const B=(i:number,kind:Tint)=>cut(body,BODY[i],'body'+i,kind,app,team)
   const G=(i:number)=>cut(gear,GEAR[i],'gear'+i,'kit',app,team)
-  const hW=hands.naturalWidth/2,hH=hands.naturalHeight/2
-  const hs=[0,1,2,3].map(i=>cut(hands,[i%2*hW+10,Math.floor(i/2)*hH+10,hW-20,hH-20],'hand'+i,'skin',app,team))
+  const handRects:Rect[]=[[68,40,487,510],[707,106,400,445],[129,656,357,557],[709,656,355,556]]
+  const hs=handRects.map((rect,i)=>cut(hands,rect,'hand'+i,'skin',app,team))
   return {head:cut(heads,hr,'head'+ix,'head',app,team),face:FACE[ix].map(n=>n-8),torso:B(0,'kit'),shorts:B(1,'neutral'),upper:B(2,'skin'),lower:B(3,'skin'),fist:B(4,'skin'),thigh:B(5,'skin'),calf:B(6,'mixed'),shoe:B(7,'kit'),hat:app.headwear==='None'?undefined:G(HEADWEAR.indexOf(app.headwear)-1),racket:G(3+RACKETS.indexOf(app.racket)),hands:hs}
 }
 
@@ -117,18 +117,18 @@ function bone(ctx:CanvasRenderingContext2D,image:HTMLCanvasElement,a:P,b:P,width
 function place(ctx:CanvasRenderingContext2D,image:HTMLCanvasElement,pos:P,w:number,h:number,angle=0,ox=.5,oy=.5,mirror=false){ctx.save();ctx.translate(pos.x,pos.y);ctx.rotate(angle);if(mirror)ctx.scale(-1,1);ctx.drawImage(image,-w*ox,-h*oy,w,h);ctx.restore()}
 
 type Frame={x:number;y:number;lean:number;head:number;lx:number;ly:number;rx:number;ry:number;lfx:number;lfy:number;rfx:number;rfy:number;ra:number;mood:number;hand:number}
-const base:Frame={x:200,y:293,lean:0,head:0,lx:141,ly:284,rx:266,ry:268,lfx:158,lfy:369,rfx:244,rfy:369,ra:.14,mood:0,hand:-1}
+const base:Frame={x:200,y:287,lean:0,head:0,lx:141,ly:284,rx:266,ry:268,lfx:158,lfy:369,rfx:244,rfy:369,ra:.14,mood:0,hand:-1}
 const F=(patch:Partial<Frame>):Frame=>({...base,...patch})
 type Key=[number,Frame]
-const idle:Key[]=[[0,F({})],[.65,F({y:291,head:-.035,rx:267,ry:265,ra:.18})],[1.3,F({y:293,head:.025,lx:143,ly:282,ra:.10})],[2,F({})]]
+const idle:Key[]=[[0,F({})],[.65,F({y:285,head:-.035,rx:267,ry:265,ra:.18})],[1.3,F({y:287,head:.025,lx:143,ly:282,ra:.10})],[2,F({})]]
 const ready:Key[]=[[0,F({y:301,lean:.10,head:-.04,lfx:142,rfx:259,lx:211,ly:270,rx:241,ry:263,ra:.36,mood:.4})],[.45,F({x:195,y:305,lean:.07,head:.06,lfx:138,rfx:254,lx:207,ly:275,rx:238,ry:268,ra:.43,mood:.4})],[.9,F({x:205,y:299,lean:.12,head:-.06,lfx:147,rfx:264,lx:218,ly:267,rx:247,ry:259,ra:.27,mood:.4})],[1.4,F({y:301,lean:.10,head:-.04,lfx:142,rfx:259,lx:211,ly:270,rx:241,ry:263,ra:.36,mood:.4})]]
 const MOVES:Record<Emote,Key[]>={
  'Challenge':[[0,F({})],[.32,F({y:303,lean:.08,head:.06,lx:122,ly:235,rx:274,ry:254,lfx:143,rfx:260,ra:.35,mood:1,hand:1})],[.8,F({x:207,y:291,lean:-.06,head:-.10,lx:128,ly:211,rx:276,ry:243,lfx:145,rfx:260,ra:-.15,mood:1,hand:1})],[1.25,F({y:295,lean:.05,head:.02,lx:130,ly:233,rx:272,ry:251,lfx:145,rfx:260,ra:.18,mood:1,hand:1})],[2.5,F({y:294,lean:.02,head:-.02,lx:130,ly:235,rx:270,ry:251,lfx:145,rfx:260,ra:.15,mood:1,hand:1})]],
- 'Wave':[[0,F({})],[.35,F({lx:103,ly:204,head:-.08,hand:0})],[.65,F({lx:118,ly:185,head:.04,hand:0})],[.9,F({lx:96,ly:202,head:-.05,hand:0})],[1.15,F({lx:118,ly:185,head:.04,hand:0})],[1.45,F({lx:98,ly:203,head:-.05,hand:0})],[1.9,F({})],[2.5,F({})]],
- 'Fist pump':[[0,F({})],[.28,F({y:301,lx:131,ly:267,lean:.08,hand:1})],[.56,F({y:277,lx:124,ly:185,lean:-.10,head:-.08,hand:1,lfy:354,rfy:354,mood:.6})],[.9,F({y:296,lx:134,ly:229,hand:1,mood:.6})],[1.25,F({y:283,lx:123,ly:197,hand:1,mood:.6})],[1.75,F({})],[2.5,F({})]],
+ 'Wave':[[0,F({})],[.35,F({lx:79,ly:206,head:-.08,hand:0})],[.65,F({lx:92,ly:182,head:.04,hand:0})],[.9,F({lx:76,ly:201,head:-.05,hand:0})],[1.15,F({lx:92,ly:182,head:.04,hand:0})],[1.45,F({lx:78,ly:202,head:-.05,hand:0})],[1.9,F({})],[2.5,F({})]],
+ 'Fist pump':[[0,F({})],[.28,F({y:301,lx:131,ly:267,lean:.08,hand:1})],[.56,F({y:277,lx:91,ly:182,lean:-.10,head:-.08,hand:1,lfy:354,rfy:354,mood:.6})],[.9,F({y:296,lx:134,ly:229,hand:1,mood:.6})],[1.25,F({y:283,lx:91,ly:195,hand:1,mood:.6})],[1.75,F({})],[2.5,F({})]],
  'Racket swing':[[0,F({y:302,lean:.08,lfx:140,rfx:262,rx:253,ry:255,lx:214,ly:270,ra:.45,mood:.4})],[.35,F({x:191,y:295,lean:-.13,head:-.12,rx:286,ry:221,ra:1.55,lx:144,ly:247,lfx:139,rfx:261,mood:1})],[.67,F({x:209,y:288,lean:.17,head:.10,rx:225,ry:230,ra:-1.17,lx:150,ly:263,lfx:145,rfx:268,mood:1})],[1.05,F({x:208,y:297,lean:.13,rx:203,ry:228,ra:-1.65,lx:145,ly:269,lfx:145,rfx:263,mood:.4})],[1.55,F({})],[2.5,F({})]],
- 'Victory jump':[[0,F({})],[.28,F({y:315,lean:.08,lfx:144,rfx:259,rx:254,ry:261,lx:143,ly:284})],[.63,F({y:264,lfx:162,lfy:320,rfx:246,rfy:322,lx:112,ly:170,rx:278,ry:191,ra:.44,head:-.06,mood:.7,hand:1})],[.95,F({y:303,lfx:142,rfx:261,lx:124,ly:224,rx:277,ry:239,ra:.21,mood:.7,hand:1})],[1.35,F({y:285,lx:119,ly:203,rx:276,ry:231,hand:1,mood:.7})],[1.8,F({})],[2.5,F({})]],
- 'Peace sign':[[0,F({})],[.35,F({lx:117,ly:212,head:-.09,lean:.04,hand:3})],[.7,F({lx:119,ly:188,head:.07,lean:-.04,hand:3})],[1.25,F({lx:116,ly:191,head:-.06,hand:3})],[1.8,F({lx:120,ly:218,head:0,hand:3})],[2.5,F({})]]
+ 'Victory jump':[[0,F({})],[.28,F({y:315,lean:.08,lfx:144,rfx:259,rx:254,ry:261,lx:143,ly:284})],[.63,F({y:264,lfx:162,lfy:320,rfx:246,rfy:322,lx:83,ly:173,rx:278,ry:191,ra:.44,head:-.06,mood:.7,hand:1})],[.95,F({y:303,lfx:142,rfx:261,lx:124,ly:224,rx:277,ry:239,ra:.21,mood:.7,hand:1})],[1.35,F({y:285,lx:119,ly:203,rx:276,ry:231,hand:1,mood:.7})],[1.8,F({})],[2.5,F({})]],
+ 'Peace sign':[[0,F({})],[.35,F({lx:88,ly:210,head:-.09,lean:.04,hand:3})],[.7,F({lx:93,ly:186,head:.07,lean:-.04,hand:3})],[1.25,F({lx:89,ly:189,head:-.06,hand:3})],[1.8,F({lx:92,ly:215,head:0,hand:3})],[2.5,F({})]]
 }
 function sample(keys:Key[],time:number,loop:boolean){const end=keys[keys.length-1][0],t=loop?time%end:Math.min(time,end);let i=1;while(i<keys.length-1&&t>keys[i][0])i++;const [a,f]=keys[i-1],[b,g]=keys[i];let z=clamp((t-a)/(b-a),0,1);z=z*z*(3-2*z);const out={...f};for(const k of Object.keys(f) as (keyof Frame)[])out[k]=k==='hand'?(z>.18?g[k]:f[k]):mix(f[k],g[k],z);return out}
 function skinFill(ctx:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,skin:string){const c=rgb(skin),g=ctx.createRadialGradient(x-rx*.35,y-ry*.35,rx*.08,x,y,rx*1.35);g.addColorStop(0,`rgb(${c.map(v=>Math.round(mix(v,255,.16))).join(',')})`);g.addColorStop(1,`rgb(${c.map(v=>Math.round(v*.78)).join(',')})`);ctx.fillStyle=g;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill()}
@@ -153,7 +153,7 @@ function render(ctx:CanvasRenderingContext2D,art:Art,app:RigAppearance,f:Frame,t
   // Racket grip is parented to the right wrist, including during the swing.
   place(ctx,art.racket,rw,app.racket==='Diamond'?81:74,121,f.ra,.5,.88)
   place(ctx,art.fist,rw,32,31,rightAngle,.5,.5)
-  if(f.hand>=0){const palm=art.hands[Math.round(f.hand)]||art.fist;place(ctx,palm,lw,46,46,-.12+Math.sin(t*7)*.14,.5,.72,true)}else place(ctx,art.fist,lw,32,31,leftAngle,.5,.5,true)
+  if(f.hand<0)place(ctx,art.fist,lw,32,31,leftAngle,.5,.5,true)
   // Neck and head are separate joints. The face is drawn live: blink, glance, smile and challenge eyebrows.
   ctx.save();ctx.translate(neck.x,neck.y-2);ctx.rotate(f.lean*.32+f.head);const sc=.53;ctx.scale(sc,sc)
   const [cx,cy,e1x,e1y,e2x,e2y,mx,my]=art.face;ctx.drawImage(art.head,-cx,-cy)
@@ -163,7 +163,9 @@ function render(ctx:CanvasRenderingContext2D,art:Art,app:RigAppearance,f:Frame,t
   ctx.fillStyle=ink
   for(const [ex,ey] of [[e1x,e1y],[e2x,e2y]]){ctx.beginPath();ctx.ellipse(ex-cx+glance,ey-cy,12,17*blink,0,0,Math.PI*2);ctx.fill()}
   if(f.mood>.35){ctx.strokeStyle=ink;ctx.lineWidth=7;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(e1x-cx-15,e1y-cy-28);ctx.lineTo(e1x-cx+10,e1y-cy-18);ctx.moveTo(e2x-cx-10,e2y-cy-18);ctx.lineTo(e2x-cx+15,e2y-cy-29);ctx.stroke()}
-  ctx.strokeStyle=ink;ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(mx-cx-20,my-cy-6);ctx.quadraticCurveTo(mx-cx,my-cy+14+f.mood*4,mx-cx+23,my-cy-8);ctx.stroke();ctx.restore();ctx.restore()
+  ctx.strokeStyle=ink;ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(mx-cx-20,my-cy-6);ctx.quadraticCurveTo(mx-cx,my-cy+14+f.mood*4,mx-cx+23,my-cy-8);ctx.stroke();ctx.restore();
+  if(f.hand>=0){const palm=art.hands[Math.round(f.hand)]||art.fist;const ph=f.hand===1?42:52;place(ctx,palm,lw,ph*palm.width/palm.height,ph,-.1+Math.sin(t*7)*.22,.5,.87,true)}
+  ctx.restore()
 }
 
 export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:string;portrait?:boolean;appearance?:RigAppearance;avatarKey?:string;personalKit?:boolean;replay?:number}){
