@@ -1752,7 +1752,7 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
           <div class="rig-stage-glow" aria-hidden="true"/>
           <WorldAvatar look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose={pose} replay={replay} label={pr.name||'Player'}/>
           <div class="rig-stage-name it">{pr.name||tr(s,'YOUR PLAYER','TU JUGADOR')}</div>
-          <div class="rig-stage-lbl it">{tr(s,'PREVIEW ANIMATION','VISTA PREVIA')}</div>
+          <div class="rig-stage-lbl it">{tr(s,'PREVIEW POSE','VISTA PREVIA DE POSE')}</div>
           <EmoteControls pose={pose} onPlay={play} es={es}/>
         </section>
         <div class="rig-panel">

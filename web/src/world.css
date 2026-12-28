@@ -408,3 +408,5 @@
  .world-player .world-athlete{width:46dvh!important}
  .world-edit{min-height:32px}
 }
+
+.rig-preview-note{display:block;color:#b9abd8;font:500 11px/1.35 system-ui,sans-serif;margin:-4px 0 10px}.world-avatar-idle,.world-arena .cs-f:not(.empty) .cs-breathe,.world-vs-gesture{animation:none!important}

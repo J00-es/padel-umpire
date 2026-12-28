@@ -35,24 +35,8 @@ export function prewarmRig(){
   if(!atlasPromise) atlasPromise=Promise.all(atlasNames.map(file=>new Promise<HTMLImageElement>((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=img(file)}))).catch(e=>{atlasPromise=undefined;throw e})
   return atlasPromise
 }
-const active = new Set<(t:number)=>void>()
-let raf=0,last=0
-function tick(t:number){
-  if(t-last>32){last=t;for(const f of active)f(t)}
-  raf=active.size?requestAnimationFrame(tick):0
-}
-function animate(f:(t:number)=>void){active.add(f);if(!raf)raf=requestAnimationFrame(tick);return()=>{active.delete(f);if(!active.size&&raf){cancelAnimationFrame(raf);raf=0;last=0}}}
-
 type Rect=[number,number,number,number]
-const BODY:Rect[]=[[30,77,386,316],[475,110,380,243],[1016,67,180,324],[1474,62,141,331],[87,553,252,249],[549,475,227,379],[1019,472,175,389],[1368,551,370,244]]
 const GEAR:Rect[]=[[55,125,427,233],[571,167,407,170],[1070,170,411,171],[115,550,281,442],[631,539,269,453],[1119,539,314,453]]
-// Atlas coordinates for the chin and the independently animated facial features, in each head tile.
-const FACE=[
-  [248,391,203,264,324,261,265,333], [256,392,211,265,327,263,272,334],
-  [245,393,209,267,337,263,275,334], [249,393,210,267,337,266,274,333],
-  [266,394,214,267,330,264,272,335], [287,391,238,266,363,262,303,333],
-  [245,393,206,266,331,264,269,333], [252,393,208,267,335,264,274,332],
-]
 const rgb=(s:string)=>{const n=parseInt(String(s).replace('#','').slice(0,6),16);return Number.isFinite(n)?[(n>>16)&255,(n>>8)&255,n&255]:[244,170,113]}
 function hsv(r:number,g:number,b:number){const max=Math.max(r,g,b),min=Math.min(r,g,b),d=max-min;return [d===0?0:(max===r?((g-b)/d+6)%6:max===g?(b-r)/d+2:(r-g)/d+4)*60,max?d/max:0,max/255]}
 function h2rgb(h:number,s:number,v:number){const k=(n:number)=>(n+h/60)%6;const f=(n:number)=>Math.round(255*(v-v*s*Math.max(0,Math.min(k(n),4-k(n),1))));return [f(5),f(3),f(1)]}
@@ -89,23 +73,10 @@ function cut(image:HTMLImageElement, rect:Rect, key:string, kind:Tint, app:RigAp
   g.putImageData(pixels,0,0);if(textures.size>170)textures.clear();textures.set(cacheKey,canvas);return canvas
 }
 
-type Art={head:HTMLCanvasElement;face:number[];torso:HTMLCanvasElement;shorts:HTMLCanvasElement;upper:HTMLCanvasElement;lower:HTMLCanvasElement;fist:HTMLCanvasElement;thigh:HTMLCanvasElement;calf:HTMLCanvasElement;shoe:HTMLCanvasElement;hat?:HTMLCanvasElement;racket:HTMLCanvasElement;hands:HTMLCanvasElement[]}
-function buildArt(images:HTMLImageElement[],app:RigAppearance,team:string):Art{
-  const [heads,body,gear,hands]=images,ix=Math.max(0,HAIRSTYLES.indexOf(app.hairstyle)),sw=heads.naturalWidth/4,sh=heads.naturalHeight/2
-  const hr:Rect=[Math.floor(ix%4*sw)+8,Math.floor(Math.floor(ix/4)*sh)+8,Math.floor(sw)-16,Math.floor(sh)-16]
-  const B=(i:number,kind:Tint)=>cut(body,BODY[i],'body'+i,kind,app,team)
-  const G=(i:number)=>cut(gear,GEAR[i],'gear'+i,'kit',app,team)
-  const handRects:Rect[]=[[68,40,487,510],[707,106,400,445],[129,656,357,557],[709,656,355,556]]
-  const hs=handRects.map((rect,i)=>cut(hands,rect,'hand'+i,'skin',app,team))
-  return {head:cut(heads,hr,'head'+ix,'head',app,team),face:FACE[ix].map(n=>n-8),torso:B(0,'kit'),shorts:B(1,'neutral'),upper:B(2,'skin'),lower:B(3,'skin'),fist:B(4,'skin'),thigh:B(5,'skin'),calf:B(6,'mixed'),shoe:B(7,'kit'),hat:app.headwear==='None'?undefined:G(HEADWEAR.indexOf(app.headwear)-1),racket:G(3+RACKETS.indexOf(app.racket)),hands:hs}
-}
-
-// Each pose is a single, complete painted character. A connected deformable
-// mesh animates the artwork in place. No separate elbow/knee cutouts are used.
+// Each pose is a complete original illustration. Render it unmodified, with
+// no animated mesh, limb parts, or artificial stretching.
 type V={x:number;y:number}
-type Joint={p:V;dx:number;dy:number;r:number}
-type Sprite={canvas:HTMLCanvasElement;w:number;h:number;kind:'idle'|'ready'|'emote';pointing:boolean;raised:boolean;neck:V;head:V;hip:V;el:V;wl:V;er:V;wr:V;rk:V;k1:V;k2:V;f1:V;f2:V;mesh:Mesh;eye:V[];texture?:WebGLTexture}
-type Mesh={uv:Float32Array;xy:Float32Array;indices:Uint16Array;weights:Float32Array;count:number}
+type Sprite={canvas:HTMLCanvasElement;w:number;h:number;kind:'idle'|'ready'|'emote'}
 const v=(x:number,y:number):V=>({x,y})
 const spriteCache=new Map<string,Sprite>()
 const sourceDefs:Record<string,{sheet:number;col:number;skin:string;hair:string}>={
@@ -190,21 +161,6 @@ function compositeHead(canvas:HTMLCanvasElement,images:HTMLImageElement[],app:Ri
   const ww=visor?headW*1.04:headW*.88,hh=gear.height/gear.width*ww,x=l.head.x-ww*.51+4,y=l.head.y-(visor?53:58)
   g.drawImage(gear,x,y,ww,hh)
 }
-function createMesh(w:number,h:number,l:ReturnType<typeof landmarks>,canvas:HTMLCanvasElement):Mesh{
-  const cols=20,rows=22,uv=new Float32Array((cols+1)*(rows+1)*2),xy=new Float32Array(uv.length),inds:number[]=[],weights=new Float32Array((cols+1)*(rows+1)*12)
-  const centers=[l.head,l.neck,l.hip,l.el,l.wl,l.er,l.wr,l.rk,l.k1,l.k2,l.f1,l.f2],radii=[90,70,65,41,43,41,43,63,46,46,50,50]
-  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
-    const k=j*(cols+1)+i,x=w*i/cols,y=h*j/rows;uv[k*2]=i/cols;uv[k*2+1]=j/rows;xy[k*2]=x;xy[k*2+1]=y
-    let total=0;for(let b=0;b<centers.length;b++){const q=centers[b],dist=Math.hypot(x-q.x,y-q.y)/radii[b];let a=Math.exp(-dist*dist*3.5)
-      // Shoes are fixed to the floor, racket and skull are treated like rigid surfaces.
-      if(y>h*.87&&(b===10||b===11))a*=5
-      if(y<l.neck.y-42&&b===0&&Math.abs(x-l.head.x)<90)a*=3.4
-      if(b===7&&Math.hypot(x-l.rk.x,y-l.rk.y)<56)a*=4
-      weights[k*12+b]=a;total+=a}
-    for(let b=0;b<centers.length;b++)weights[k*12+b]/=Math.max(total,.09)
-    if(i<cols&&j<rows){const a=k,b=k+1,c=k+cols+1,d=c+1;inds.push(a,c,b,b,c,d)}
-  }return {uv,xy,indices:new Uint16Array(inds),weights,count:xy.length/2}
-}
 function gestureLandmarks(col:number){
   const l=landmarks('emote',0,true)
   if(col===0||col===1)return {...l,raised:true,head:v(190,145),neck:v(197,235),hip:v(184,325),el:v(105,245),wl:v(77,199),er:v(254,279),wr:v(285,280),rk:v(314,192),k1:v(117,381),k2:v(250,385),f1:v(72,443),f2:v(267,447)}
@@ -226,68 +182,22 @@ function spriteArt(images:HTMLImageElement[],app:RigAppearance,team:string,kind:
     const box=cleanMatte(raw),maxH=h===500?(def.gesture===2?421:455):380,scale=Math.min(382/Math.max(1,box.w),maxH/Math.max(1,box.h))
     const dw=box.w*scale,dh=box.h*scale,base=h-(def.gesture===2?54:h===500?21:8)
     if(box.w>0&&box.h>0)g.drawImage(raw,box.x,box.y,box.w,box.h,(w-dw)/2,base-dh,dw,dh)
-  }else{g.drawImage(image,sw*def.col,sh*def.row,sw,sh,0,0,w,h);cleanMatte(canvas)}
+  }else{const scale=Math.min(w/sw,h/sh),dw=sw*scale,dh=sh*scale;g.drawImage(image,sw*def.col,sh*def.row,sw,sh,(w-dw)/2,(h-dh)/2,dw,dh);cleanMatte(canvas)}
   const l=def.gesture>=0?gestureLandmarks(def.gesture):landmarks(kind,def.sheet===12?0:def.col,def.sheet===5||def.sheet===7)
   cleanAndTint(canvas,def,app,team,l)
   compositeHead(canvas,images,app,team,l,def)
-  const sprite:Sprite={canvas,w,h,kind,...l,mesh:createMesh(w,h,l,canvas)}
-  if(spriteCache.size>100){for(const x of spriteCache.values())if(x.texture&&gpu)gpu.gl.deleteTexture(x.texture);spriteCache.clear()}
+  const sprite:Sprite={canvas,w,h,kind}
+  if(spriteCache.size>100)spriteCache.clear()
   spriteCache.set(key,sprite);return sprite
 }
-// A single shared WebGL surface batches each complete character in one draw.
-// Local weighted mesh deformation retains original continuous anatomy, cloth shading and painted silhouettes.
-let gpu:{canvas:HTMLCanvasElement;gl:WebGLRenderingContext;program:WebGLProgram;pos:WebGLBuffer;tex:WebGLBuffer;idx:WebGLBuffer;ap:number;au:number}|null|undefined
-function getGPU(){
-  if(gpu!==undefined)return gpu
-  try{
-    const c=document.createElement('canvas');c.width=680;c.height=850
-    const gl=c.getContext('webgl',{alpha:true,premultipliedAlpha:true,preserveDrawingBuffer:true,antialias:true});if(!gl)return gpu=null
-    const compile=(type:number,source:string)=>{const s=gl.createShader(type)!;gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s)||'shader');return s}
-    const pr=gl.createProgram()!;gl.attachShader(pr,compile(gl.VERTEX_SHADER,'attribute vec2 aPos;attribute vec2 aUV;varying vec2 uv;void main(){uv=aUV;gl_Position=vec4(aPos,0.,1.);}'));gl.attachShader(pr,compile(gl.FRAGMENT_SHADER,'precision mediump float;varying vec2 uv;uniform sampler2D image;void main(){gl_FragColor=texture2D(image,uv);}'));gl.linkProgram(pr);if(!gl.getProgramParameter(pr,gl.LINK_STATUS))return gpu=null
-    gpu={canvas:c,gl,program:pr,pos:gl.createBuffer()!,tex:gl.createBuffer()!,idx:gl.createBuffer()!,ap:gl.getAttribLocation(pr,'aPos'),au:gl.getAttribLocation(pr,'aUV')};return gpu
-  }catch{return gpu=null}
-}
-function meshPose(sprite:Sprite,t:number,choice:RigPose,app:RigAppearance,portrait:boolean){
-  const {w,h,mesh}=sprite,kind=sprite.kind,phase=t*2.7
-  const live=choice==='idle'||choice==='ready',cycle=t%4.2
-  // Smooth in/out envelope with a neutral rest between performances.
-  const attack=Math.min(1,cycle/.42),release=clamp((3.0-cycle)/.52,0,1),a=live?0:(attack*attack*(3-2*attack))*(release*release*(3-2*release))
-  const sway=Math.sin(phase)*2.1,breath=Math.sin(phase*.72)*1.8,bend=kind==='ready'?Math.sin(phase)*2.2:0
-  const dx=[sway,sway*.7,sway*.4,-1.7,-2.4,1.3,1.8,1.8,-1.2,1.3,0,0],dy=[breath-.7,breath,breath*.55+bend,breath*.7,breath*.7,breath*.7,breath*.7,breath*.7,bend*.5,-bend*.4,0,0]
-  let headAngle=Math.sin(phase*.6)*.024,racketAngle=Math.sin(phase*.8)*.04,jump=0
-  const name=choice==='emote'?app.emote:choice
-  if(!live){
-    const pulse=Math.sin(cycle*6),smooth=Math.sin(cycle*3.1)
-    if(name==='Wave'||name==='Peace sign'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;const pivot=sprite.pointing?sprite.er:sprite.el,tip=sprite.pointing?sprite.wr:sprite.wl,theta=a*(.07+.10*pulse),xx=tip.x-pivot.x,yy=tip.y-pivot.y;dx[el]+=a*2;dy[el]-=a*2;dx[hand]+=dx[el]+Math.cos(theta)*xx-Math.sin(theta)*yy-xx;dy[hand]+=dy[el]+Math.sin(theta)*xx+Math.cos(theta)*yy-yy;headAngle+=a*.025}
-    else if(name==='Fist pump'||name==='Challenge'){const hand=sprite.pointing?6:4,el=sprite.pointing?5:3;const pivot=sprite.pointing?sprite.er:sprite.el,tip=sprite.pointing?sprite.wr:sprite.wl,theta=-a*(.07+.10*pulse),xx=tip.x-pivot.x,yy=tip.y-pivot.y;dy[el]-=a*3;dx[hand]+=Math.cos(theta)*xx-Math.sin(theta)*yy-xx;dy[hand]+=dy[el]+Math.sin(theta)*xx+Math.cos(theta)*yy-yy;dy[0]-=a*2;headAngle+=a*.025}
-    else if(name==='Racket swing'){const hand=sprite.pointing?4:6,el=sprite.pointing?3:5;dx[hand]+=a*13*smooth;dy[hand]+=a*9*pulse;dx[el]+=a*4*smooth;dx[7]+=a*13*smooth;dy[7]+=a*9*pulse;racketAngle+=a*.23*smooth;dx[1]+=a*5*smooth;headAngle+=a*.04*smooth}
-    else if(name==='Victory jump'){jump=-a*(8+Math.max(0,Math.sin(cycle*3.0))*15);dy[4]-=a*(7+5*pulse);dy[6]-=a*6;dy[7]-=a*6;dy[8]+=a*4;dy[9]+=a*4;dy[2]+=a*2}
-  }
-  const pivots=[sprite.head,sprite.neck,sprite.hip,sprite.el,sprite.wl,sprite.er,sprite.wr,sprite.rk,sprite.k1,sprite.k2,sprite.f1,sprite.f2]
-  const pos=new Float32Array(mesh.xy.length)
-  for(let i=0;i<mesh.count;i++){
-    const x=mesh.xy[i*2],y=mesh.xy[i*2+1];let mx=0,my=jump
-    for(let k=0;k<12;k++){const ww=mesh.weights[i*12+k];let u=dx[k],vv=dy[k],a0=k===0?headAngle:k===7?racketAngle:0
-      if(a0){const pivot=k===0?sprite.neck:(sprite.pointing?sprite.wl:sprite.wr),xx=x-pivot.x,yy=y-pivot.y;u+=Math.cos(a0)*xx-Math.sin(a0)*yy-xx;vv+=Math.sin(a0)*xx+Math.cos(a0)*yy-yy}
-      if(k===7&&app.racket!=='Round'){const q=(y-sprite.rk.y)/55,width=app.racket==='Diamond'?1+.11*clamp(-q,-1,1)-.13*Math.max(0,Math.abs(q)-.42):1+.07*clamp(-q,-1,1);u+=(x-sprite.rk.x)*(width-1)}
-      mx+=ww*u;my+=ww*vv
-    }
-    let X=x+mx,Y=y+my
-    if(portrait){X=(X-w*.48)*1.7+w*.5;Y=(Y-h*.31)*1.7+h*.49}
-    pos[i*2]=X/w*2-1;pos[i*2+1]=1-Y/h*2
-  }
-  return pos
-}
-function drawSprite(ctx:CanvasRenderingContext2D,s:Sprite,t:number,choice:RigPose,app:RigAppearance,portrait:boolean){
-  const g=getGPU(),{w,h,mesh}=s;ctx.clearRect(0,0,w,h)
-  if(!g){ctx.save();if(portrait){ctx.translate(w*.5,h*.49);ctx.scale(1.7,1.7);ctx.translate(-w*.48,-h*.31)}ctx.drawImage(s.canvas,0,0,w,h);ctx.restore();return}
-  const {gl,canvas,program}=g
-  if(!s.texture){s.texture=gl.createTexture()!;gl.bindTexture(gl.TEXTURE_2D,s.texture);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,s.canvas);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
-  gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(program);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,s.texture)
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.pos);gl.bufferData(gl.ARRAY_BUFFER,meshPose(s,t,choice,app,portrait),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(g.ap);gl.vertexAttribPointer(g.ap,2,gl.FLOAT,false,0,0)
-  gl.bindBuffer(gl.ARRAY_BUFFER,g.tex);gl.bufferData(gl.ARRAY_BUFFER,mesh.uv,gl.STATIC_DRAW);gl.enableVertexAttribArray(g.au);gl.vertexAttribPointer(g.au,2,gl.FLOAT,false,0,0)
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.idx);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.indices,gl.STATIC_DRAW);gl.drawElements(gl.TRIANGLES,mesh.indices.length,gl.UNSIGNED_SHORT,0)
-  ctx.drawImage(canvas,0,0,w,h)
+function drawSprite(ctx:CanvasRenderingContext2D,s:Sprite,portrait:boolean){
+  const {w,h}=s
+  ctx.clearRect(0,0,w,h)
+  ctx.save()
+  // Portraits use a fixed, proportional crop of the complete character.
+  if(portrait){ctx.translate(w*.5,h*.49);ctx.scale(1.7,1.7);ctx.translate(-w*.48,-h*.31)}
+  ctx.drawImage(s.canvas,0,0,w,h)
+  ctx.restore()
 }
 export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:string;portrait?:boolean;appearance?:RigAppearance;avatarKey?:string;personalKit?:boolean;replay?:number}){
   const cv=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState(false)
@@ -295,17 +205,14 @@ export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:str
   const emote=props.pose==='emote'||EMOTES.includes(props.pose as Emote),kind=emote?'emote':props.pose==='ready'?'ready':'idle',key=JSON.stringify(app)
   useEffect(()=>{
     const canvas=cv.current;if(!canvas||props.look.photo)return
-    let stopped=false,stop=()=>{}
+    let stopped=false
     prewarmRig().then(images=>{
       if(stopped)return
       const art=spriteArt(images,app,team,kind,props.pose),g=canvas.getContext('2d');if(!g)return
       const scale=props.portrait?1:1.6;canvas.width=Math.round(art.w*scale);canvas.height=Math.round(art.h*scale);g.setTransform(scale,0,0,scale,0,0)
-      const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches,t0=performance.now(),offset=(props.label||'').split('').reduce((n,c)=>n+c.charCodeAt(0),0)%13*.037
-      let prev=-100
-      const draw=(now:number)=>{if(stopped||document.hidden)return;if(props.portrait&&now-prev<150)return;prev=now;drawSprite(g,art,reduced?0:(now-t0)/1000+offset,props.pose,app,!!props.portrait)}
-      draw(t0);if(!reduced)stop=animate(draw)
+      drawSprite(g,art,!!props.portrait)
     }).catch(()=>{if(!stopped)setFailed(true)})
-    return()=>{stopped=true;stop()}
+    return()=>{stopped=true}
   },[key,team,props.pose,props.portrait,props.look.photo,props.replay,props.label,kind])
   if(props.look.photo||failed)return <Avatar look={props.look} size={props.size} label={props.label} bg="#191440"/>
   return <div role="img" aria-label={props.label||'Player'} class={'world-athlete rig-athlete'+(props.portrait?' portrait':'')+(emote?' emote':'')} style={{width:props.size,'--team':team} as any}><canvas ref={cv} aria-hidden="true"/></div>
@@ -317,8 +224,10 @@ export function AvatarControls(p:{value:RigAppearance;change:(v:RigAppearance,pr
   const colors=(name:string,k:'skin'|'hair'|'kit',options:string[],anim:RigPose)=><section class="rig-option"><h3 class="it">{name}</h3><div class="rig-color-row">{options.map((color,i)=><button type="button" class={'rig-swatch'+(v[k]===color?' selected':'')} aria-label={name+' '+(i+1)} aria-pressed={v[k]===color} title={name+' '+(i+1)} style={{background:color}} onClick={()=>p.change({...v,[k]:color},anim)}/>)}</div></section>
   return <div class={'rig-options'+(p.compact?' compact':'')}>
     {group(p.es?'FORMA DE PALA':'RACKET SHAPE','racket',RACKETS,'Racket swing')}
+    <small class="rig-preview-note">{p.es?'Forma guardada; la ilustración muestra la pala redonda.':'Shape is saved; the original illustration uses the round racket.'}</small>
     {group(p.es?'ACCESORIO':'HEADWEAR','headwear',HEADWEAR,'Wave')}
     {group(p.es?'PEINADO':'HAIRSTYLE','hairstyle',HAIRSTYLES,'Wave')}
+    {v.headwear==='Cap'&&<small class="rig-preview-note">{p.es?'La gorra usa una ilustración completa; el peinado se conserva.':'Cap uses its complete illustrated pose; your hairstyle is saved.'}</small>}
     {colors(p.es?'COLOR DE PELO':'HAIR COLOR','hair',HAIR_COLORS,'Wave')}
     {colors(p.es?'COLOR DE PIEL':'SKIN TONE','skin',SKIN_COLORS,'Wave')}
     {colors(p.es?'EQUIPACIÓN':'KIT COLOR','kit',KIT_COLORS,'Victory jump')}
@@ -327,6 +236,6 @@ export function AvatarControls(p:{value:RigAppearance;change:(v:RigAppearance,pr
 }
 export function EmoteControls(p:{pose:RigPose;onPlay:(pose:RigPose)=>void;es?:boolean}){
   const labels:RigPose[]=['idle','ready',...EMOTES]
-  return <div class="rig-emotes" role="group" aria-label="Animation preview">{labels.map(o=><button type="button" aria-pressed={p.pose===o} class={'rig-emote'+(p.pose===o?' selected':'')} onClick={()=>p.onPlay(o)}>{o==='idle'?(p.es?'Reposo':'Idle'):o==='ready'?(p.es?'Listo':'Ready'):p.es?ESP[o]||o:o}</button>)}</div>
+  return <div class="rig-emotes" role="group" aria-label="Pose preview">{labels.map(o=><button type="button" aria-pressed={p.pose===o} class={'rig-emote'+(p.pose===o?' selected':'')} onClick={()=>p.onPlay(o)}>{o==='idle'?(p.es?'Reposo':'Idle'):o==='ready'?(p.es?'Listo':'Ready'):p.es?ESP[o]||o:o}</button>)}</div>
 }
 
