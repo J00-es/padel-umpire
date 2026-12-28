@@ -14,7 +14,36 @@
 /* Original PadelPop starfield: two seamless, independent depth layers.
    Move only the decorative background, never the menu or match controls. */
 .pop-bg { pointer-events: none; box-shadow: inset 0 0 180px #09071955; }
-.pop-bg::before, .pop-bg::after {
+.pop-bg::before,
+.cs-bg::before,
+.vs .close-bg::before,
+.vs .slabL::before,
+.vs .slabR::before,
+.vs .slabT::before,
+.vs .slabB::before,
+.press-start::before,
+.ctl-dark::before,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::before,
+.serve-first::before,
+.edit::before,
+.board:not(.embed) .half::before,
+.cboard:not(.embed) .chalf::before,
+.aboard:not(.embed) .ahalf::before,
+.pop-bg::after,
+.cs-bg::after,
+.vs .close-bg::after,
+.vs .slabL::after,
+.vs .slabR::after,
+.vs .slabT::after,
+.vs .slabB::after,
+.press-start::after,
+.ctl-dark::after,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::after,
+.serve-first::after,
+.edit::after,
+.board:not(.embed) .half::after,
+.cboard:not(.embed) .chalf::after,
+.aboard:not(.embed) .ahalf::after {
   content: ''; position: absolute; pointer-events: none;
   top: calc(-1 * var(--star-tile)); right: calc(-1 * var(--star-tile)); bottom: 0; left: 0;
   background-size: var(--star-tile) var(--star-tile);
@@ -22,7 +51,21 @@
   animation: pop-star-drift var(--star-time) linear infinite;
   will-change: transform;
 }
-.pop-bg::before {
+.pop-bg::before,
+.cs-bg::before,
+.vs .close-bg::before,
+.vs .slabL::before,
+.vs .slabR::before,
+.vs .slabT::before,
+.vs .slabB::before,
+.press-start::before,
+.ctl-dark::before,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::before,
+.serve-first::before,
+.edit::before,
+.board:not(.embed) .half::before,
+.cboard:not(.embed) .chalf::before,
+.aboard:not(.embed) .ahalf::before {
   --star-tile: 420px; --star-time: 19s;
   opacity: .82;
   background-image:
@@ -66,7 +109,21 @@
     radial-gradient(circle at 19.7% 55.1%, #BBD9FF88 0 0.9px, transparent 1.55px),
     radial-gradient(circle at 96.7% 16.4%, #E4CEFF99 0 0.7px, transparent 1.35px);
 }
-.pop-bg::after {
+.pop-bg::after,
+.cs-bg::after,
+.vs .close-bg::after,
+.vs .slabL::after,
+.vs .slabR::after,
+.vs .slabT::after,
+.vs .slabB::after,
+.press-start::after,
+.ctl-dark::after,
+.pop:not(:has(> .pop-bg, > .ctl-dark))::after,
+.serve-first::after,
+.edit::after,
+.board:not(.embed) .half::after,
+.cboard:not(.embed) .chalf::after,
+.aboard:not(.embed) .ahalf::after {
   --star-tile: 520px; --star-time: 8s;
   opacity: .92;
   background-image:
@@ -98,10 +155,53 @@
   from { transform: translate3d(0, 0, 0); }
   to { transform: translate3d(calc(-1 * var(--star-tile)), var(--star-tile), 0); }
 }
-/* Still screens retain a static starfield; motion-sensitive players see no drift. */
-.pop-bg.still::before, .pop-bg.still::after { animation: none; will-change: auto; }
+/* Keep the starfield behind all UI, including the character arena and both VS stages.
+   Still now means a static beam only; star motion follows the user's OS preference. */
+.press-start, .serve-first, .edit { isolation: isolate; overflow-x: hidden; }
+.press-start { overflow: hidden; }
+.press-start::before, .press-start::after,
+.serve-first::before, .serve-first::after,
+.edit::before, .edit::after { z-index: -1; }
+.edit::before, .edit::after { position: fixed; }
+.vs .slabL, .vs .slabR, .vs .slabT, .vs .slabB, .vs .close-bg, .ctl-dark { overflow: hidden; }
+.vs .close-bg::before, .vs .close-bg::after { opacity: .9; }
+/* Scoreboards retain the original contrast and touch targets. */
+.board:not(.embed) .half, .cboard:not(.embed) .chalf, .aboard:not(.embed) .ahalf { isolation: isolate; }
+.board:not(.embed) .half::before, .cboard:not(.embed) .chalf::before, .aboard:not(.embed) .ahalf::before,
+.board:not(.embed) .half::after, .cboard:not(.embed) .chalf::after, .aboard:not(.embed) .ahalf::after { z-index: -1; opacity: .25; }
+.theme-sunlight .board:not(.embed) .half::before,
+.theme-sunlight .board:not(.embed) .half::after { filter: brightness(.15); opacity: .12; }
 @media (prefers-reduced-motion: reduce) {
-  .pop-bg::before, .pop-bg::after, .pop-bg i { animation: none; will-change: auto; }
+  .pop-bg::before,
+  .cs-bg::before,
+  .vs .close-bg::before,
+  .vs .slabL::before,
+  .vs .slabR::before,
+  .vs .slabT::before,
+  .vs .slabB::before,
+  .press-start::before,
+  .ctl-dark::before,
+  .pop:not(:has(> .pop-bg, > .ctl-dark))::before,
+  .serve-first::before,
+  .edit::before,
+  .board:not(.embed) .half::before,
+  .cboard:not(.embed) .chalf::before,
+  .aboard:not(.embed) .ahalf::before,
+  .pop-bg::after,
+  .cs-bg::after,
+  .vs .close-bg::after,
+  .vs .slabL::after,
+  .vs .slabR::after,
+  .vs .slabT::after,
+  .vs .slabB::after,
+  .press-start::after,
+  .ctl-dark::after,
+  .pop:not(:has(> .pop-bg, > .ctl-dark))::after,
+  .serve-first::after,
+  .edit::after,
+  .board:not(.embed) .half::after,
+  .cboard:not(.embed) .chalf::after,
+  .aboard:not(.embed) .ahalf::after, .pop-bg i { animation: none; will-change: auto; }
 }
 
 .frame { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; }
