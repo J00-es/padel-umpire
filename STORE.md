@@ -19,7 +19,7 @@ Rules as of Dec 2026: new apps target Android 16 (API 36), Wear OS apps API 35. 
 3. **GitHub secrets** (repo Settings, Secrets and variables, Actions): `PP_UPLOAD_KEYSTORE_B64` (the .jks file in
    base64: `base64 -w0 padelpop-upload.jks`, or on Windows `certutil -encode`), `PP_KEYSTORE_PASSWORD`.
 4. **Build.** Actions tab, "Store builds (Google Play)", Run workflow. Download `play-bundles`: the phone `.aab` and
-   the watch `.aab` (version code + 1,000,000, same app id).
+   the watch `.aab` (phone version code 2,000,000 + n, watch 1,000,000 + n, same app id).
 5. **Create the app** in Play Console, then: Testing, Closed testing, create a track, upload the phone bundle. Add the
    Wear OS form factor (Advanced settings, Form factors) and upload the watch bundle to its closed track.
 6. **Testers.** Add 12+ Google accounts (an email list or a Google Group), send them the opt-in link, and keep them
@@ -60,6 +60,6 @@ Local iOS steps (on any computer with Node 24): `cd web && npm ci && npm run bui
 ## Review checklist (both stores)
 
 - Account deletion in the app (Edit profile, Delete account) and on the web (`support.html#delete`). Done.
-- Report post, block user, published contact. Done; contact email still to fill in on the support and privacy pages.
+- Report post, block user, published contact (padelpop.support@gmail.com). Done.
 - If Google sign-in is offered on iOS, Apple also requires Sign in with Apple (guideline 4.8).
 - A sharper 1024 px app icon is wanted: the current one is upscaled from 512 px.

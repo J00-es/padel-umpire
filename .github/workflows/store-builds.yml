@@ -6,7 +6,8 @@ name: Store builds (Google Play)
 #   PP_KEYSTORE_PASSWORD    its password (also used for the key unless PP_KEY_PASSWORD is set)
 #   PP_KEY_ALIAS            optional, defaults to "upload"
 #   PP_KEY_PASSWORD         optional
-# Each run gets a higher version code (100 + the run number), which Play requires for every upload.
+# Each run gets higher version codes, which Play requires for every upload: n = 100 + the run number, and the
+# bundles use the same codes as the gradle files: phone 2,000,000 + n, watch 1,000,000 + n.
 on:
   workflow_dispatch:
 
@@ -44,7 +45,7 @@ jobs:
           [ -n "$PP_KEY_PASSWORD" ] || unset PP_KEY_PASSWORD
           ./gradlew --no-daemon :pop:bundleRelease :wear:bundleRelease
           mkdir -p out
-          cp pop/build/outputs/bundle/release/pop-release.aab "out/PadelPop-phone-$PP_VERSION_CODE.aab"
+          cp pop/build/outputs/bundle/release/pop-release.aab "out/PadelPop-phone-$((2000000 + PP_VERSION_CODE)).aab"
           cp wear/build/outputs/bundle/release/wear-release.aab "out/PadelPop-watch-$((1000000 + PP_VERSION_CODE)).aab"
       - uses: actions/upload-artifact@v4
         with:

@@ -1,7 +1,7 @@
 {
   "name": "padelpop-ios",
   "private": true,
-  "version": "4.2.0",
+  "version": "4.6.0",
   "description": "PadelPop for iPhone and iPad: the web app in web/ inside a Capacitor shell. See STORE.md.",
   "scripts": {
     "web": "cd ../web && npm ci && npm run build && cd ../ios && node scripts/copy-web.mjs",

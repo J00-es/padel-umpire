@@ -4,7 +4,7 @@
   "webDir": "www",
   "loggingBehavior": "none",
   "ios": {
-    "appendUserAgent": "PadelPopApp/4.2 iOS",
+    "appendUserAgent": "PadelPopApp/4.6 iOS",
     "contentInset": "never",
     "backgroundColor": "#0b0a16",
     "allowsLinkPreview": false,
