@@ -16,6 +16,7 @@ import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
 import { worldEnabled, WorldLogo, WorldGlobe, WorldCourt, WorldVersus, WorldAvatar } from './world'
+import { AvatarControls, EmoteControls, avatarKey, readAppearance, saveAppearance, type RigAppearance, type RigPose } from './world-rig'
 import './world.css'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
@@ -473,7 +474,7 @@ function WorldHome(p: { s: S; go: (s: Screen) => void; live: boolean; mic: strin
         <div class="world-planet-wrap">
           <WorldGlobe/>
           <div class="world-player">
-            <div class="world-avatar-idle"><WorldAvatar look={profileLook(profile)} size={Math.round(Math.max(110,Math.min(v.w*.30,v.h*.33,320)))} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/></div>
+            <div class="world-avatar-idle"><WorldAvatar avatarKey="profile" personalKit look={profileLook(profile)} size={Math.round(Math.max(110,Math.min(v.w*.30,v.h*.33,320)))} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/></div>
             <div class="world-player-shadow" aria-hidden="true"/>
             {profile.name && <span class="world-player-name it">{profile.name}</span>}
             <button class="world-edit it" onClick={()=>go('card')}>{tr(s,'EDIT AVATAR','EDITAR AVATAR')}</button>
@@ -781,7 +782,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
                 <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
               </button>
             </div>
-            <p class="cs-hint">{tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
+            <p class="cs-hint">{world?tr(s,'Tap a fighter, then a player. Hold a player to customize their avatar.','Toca un luchador y luego un jugador. Mantén pulsado un jugador para personalizarlo.'):tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
+            {world&&names[at]&&<button class="rig-edit-selected it" onClick={()=>{const e=entries.find(x=>x.name===names[at]);if(e)setSheet({entry:e})}}>{tr(s,'EDIT PLAYER','EDITAR JUGADOR')} · {names[at]}</button>}
           </div>
         </div>
         {rules}
@@ -808,6 +810,10 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   const [sex, setSex] = useState<Sex | undefined>(pl?.sex)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const world=worldEnabled(),es=s.language==='ES'
+  const [appearance,setAppearance]=useState(()=>readAppearance(avatarKey(p.entry?.name),{...withSex(lookForName(p.entry?.name||'NEW',C.violet),sex),photo:undefined}))
+  const [pose,setPose]=useState<RigPose>('idle'),[replay,setReplay]=useState(0)
+  const play=(v:RigPose)=>{setPose(v);setReplay(x=>x+1)}
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
   const onFile = async (e: Event) => {
     const f = (e.target as HTMLInputElement).files?.[0]
@@ -821,6 +827,7 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
     const n = name.trim().toUpperCase().slice(0, 16)
     if (!n) { setErr(tr(s, 'Give the player a name.', 'Ponle un nombre.')); return }
     try {
+      if(world&&!photo)saveAppearance(avatarKey(n),appearance)
       roster.save({ id: pl?.id ?? newId(), name: n, photo, sex, added: pl?.added ?? Date.now() })
       p.saved(n, p.entry?.name)
     } catch { setErr(tr(s, 'No room left on this phone for more photos. Remove a photo first.', 'No queda espacio en el móvil para más fotos. Quita una foto antes.')) }
@@ -828,16 +835,17 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   const look: Look = { ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
   return (
     <div class="cs-sheet-bg" onClick={p.close}>
-      <div class="cs-sheet" role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
+      <div class={world ? "cs-sheet rig-sheet" : "cs-sheet"} role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
         onClick={e => e.stopPropagation()}>
         <span class="cs-sh-t it">{p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
         <div class="cs-sh-av">
-          <Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />
+          {world&&!photo?<WorldAvatar look={look} appearance={appearance} personalKit size={200} pose={pose} replay={replay} label={name||'Player'}/>:<Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />}
           {busy && <span class="cs-busy it">{tr(s, 'DRAWING…', 'DIBUJANDO…')}</span>}
         </div>
         <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
           onInput={e => setName((e.target as HTMLInputElement).value.toUpperCase())} />
-        {!photo && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
+        {world&&!photo&&<div class="rig-sheet-controls"><EmoteControls pose={pose} onPlay={play} es={es}/><AvatarControls value={appearance} change={(v,anim)=>{setAppearance(v);play(anim)}} es={es} compact/></div>}
+        {!photo && !world && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
           <Chip label={tr(s, 'MAN', 'HOMBRE')} on={sex === 'm'} onClick={() => setSex(sex === 'm' ? undefined : 'm')} />
           <Chip label={tr(s, 'WOMAN', 'MUJER')} on={sex === 'f'} onClick={() => setSex(sex === 'f' ? undefined : 'f')} />
         </div>}
@@ -1724,6 +1732,43 @@ function Rules(p: { s: S; go: (s: Screen) => void; v: View; act: any; back: () =
 // ---------- Player card ----------
 
 function PlayerCard(p: { s: S; back: () => void }) {
+  return worldEnabled() ? <WorldPlayerCard {...p}/> : <LegacyPlayerCard {...p}/>
+}
+
+function WorldPlayerCard(p: { s: S; back: () => void }) {
+  const {s}=p,es=s.language==='ES'
+  const [pr,setPr]=useState<Profile>(profileOf)
+  const [appearance,setAppearance]=useState(()=>readAppearance('profile',profileLook(pr)))
+  const [pose,setPose]=useState<RigPose>('idle'),[replay,setReplay]=useState(0)
+  const play=(v:RigPose)=>{setPose(v);setReplay(x=>x+1)}
+  const change=(v:RigAppearance,anim:RigPose)=>{saveAppearance('profile',v);setAppearance(v);play(anim)}
+  const set=(patch:Partial<Profile>)=>{const n={...pr,...patch};local.set('profile',n);setPr(n)}
+  return <div class="pop rig-editor">
+    <Bg still/>
+    <div class="pop-scroll"><div class="rig-editor-wrap">
+      <Header title={tr(s,'EDIT AVATAR','EDITAR AVATAR')} back={p.back} glow/>
+      <div class="rig-editor-grid">
+        <section class="rig-stage">
+          <div class="rig-stage-glow" aria-hidden="true"/>
+          <WorldAvatar look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose={pose} replay={replay} label={pr.name||'Player'}/>
+          <div class="rig-stage-name it">{pr.name||tr(s,'YOUR PLAYER','TU JUGADOR')}</div>
+          <div class="rig-stage-lbl it">{tr(s,'PREVIEW ANIMATION','VISTA PREVIA')}</div>
+          <EmoteControls pose={pose} onPlay={play} es={es}/>
+        </section>
+        <div class="rig-panel">
+          <div class="rig-name-fields">
+            <label><span class="it">{tr(s,'NAME','NOMBRE')}</span><input class="name-in it" value={pr.name} maxLength={16} placeholder={tr(s,'YOUR NAME','TU NOMBRE')} onInput={e=>set({name:(e.target as HTMLInputElement).value.toUpperCase()})}/></label>
+            <label><span class="it">{tr(s,'LEVEL','NIVEL')}</span><input class="name-in it" value={pr.level} maxLength={5} placeholder="3.5" onInput={e=>set({level:(e.target as HTMLInputElement).value})}/></label>
+          </div>
+          <AvatarControls value={appearance} change={change} es={es}/>
+          <button class="world-play world-action it rig-done" onClick={p.back}>{tr(s,'DONE','LISTO')} ✓</button>
+        </div>
+      </div>
+    </div></div>
+  </div>
+}
+
+function LegacyPlayerCard(p: { s: S; back: () => void }) {
   const { s } = p
   const [pr, setPr] = useState<Profile>(profileOf)
   const set = (patch: Partial<Profile>) => { const n = { ...pr, ...patch }; local.set('profile', n); setPr(n) }

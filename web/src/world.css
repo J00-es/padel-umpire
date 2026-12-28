@@ -257,3 +257,38 @@
 }
 @keyframes faceoff-camera-mobile{0%,48%{transform:scale(.94)}59%{transform:scale(.92)}78%,100%{transform:scale(1.32) translateY(-1%)}}
 @media(prefers-reduced-motion:reduce){.world-vs-camera{animation:none;transform:scale(1.4)}}
+
+/* Articulated sprite characters: no scaling/stretching the entire character to imitate movement. */
+.world-avatar-idle,.world-arena .cs-f:not(.empty) .cs-breathe,.world-vs-gesture{animation:none!important}
+.world-athlete.rig-athlete.portrait canvas{width:100%;height:100%;transform:none}
+.world-athlete.rig-athlete.emote{aspect-ratio:4/5}
+.rig-editor .pop-scroll{max-width:1180px;margin:0 auto;width:100%}
+.rig-editor-wrap{padding:0 12px 24px}
+.rig-editor-grid{display:grid;grid-template-columns:minmax(275px,.9fr) minmax(0,1.1fr);gap:22px;align-items:start}
+.rig-stage{position:sticky;top:10px;display:flex;flex-direction:column;align-items:center;isolation:isolate;overflow:hidden;padding:18px 12px 22px;background:radial-gradient(ellipse at 50% 28%,#4c2ca68f 0%,#1d1549 47%,#100c2b 82%);border:1px solid #6e56b16b;border-radius:22px;min-width:0}
+.rig-stage-glow{position:absolute;z-index:-1;top:45%;left:10%;width:80%;height:19%;background:radial-gradient(ellipse,#ad9aff6b,#6947c724 35%,transparent 71%);filter:blur(8px)}
+.rig-stage .rig-athlete{width:min(100%,370px)!important;max-height:380px}
+.rig-stage-name{font-size:clamp(20px,3vw,34px);color:#fff;text-shadow:0 0 16px #a88cff;margin:2px 0 16px}
+.rig-stage-lbl{font-size:12px;letter-spacing:1.1px;color:#c6b6ed;margin:0 0 8px}
+.rig-panel{padding:16px 18px 20px;border:1px solid #55458173;border-radius:20px;background:#100d29e8;min-width:0}
+.rig-name-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;padding-bottom:15px}
+.rig-name-fields label{min-width:0;display:grid;gap:6px;color:#ded6f5;font-size:12px}
+.rig-name-fields input{width:100%;min-width:0;box-sizing:border-box}
+.rig-options{display:flex;flex-direction:column;gap:0}
+.rig-option{border-top:1px solid #9a80ff25;padding:12px 0}
+.rig-option h3{margin:0 0 9px;color:#e1d7ff;font-size:13px;letter-spacing:.055em}
+.rig-choices,.rig-color-row,.rig-emotes{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.rig-emotes{justify-content:center}
+.rig-choice,.rig-emote,.rig-edit-selected{font:inherit;font-weight:700;font-size:12px;color:#ddcff9;border:1px solid #6850a66b;padding:8px 10px;border-radius:8px;background:linear-gradient(180deg,#342758,#21183e);cursor:pointer}
+.rig-choice.selected,.rig-emote.selected,.rig-edit-selected:hover{border-color:#e6ff1a;color:#e6ff1a;background:#453e286e;box-shadow:0 0 10px #dafa202b}
+.rig-choice:focus-visible,.rig-emote:focus-visible,.rig-swatch:focus-visible,.rig-edit-selected:focus-visible{outline:2px solid #e6ff1a;outline-offset:3px}
+.rig-swatch{width:34px;height:34px;border-radius:50%;border:2px solid #bfb1ec6b;cursor:pointer;box-shadow:0 2px 6px #0006;transition:box-shadow .15s}
+.rig-swatch.selected{border:3px solid #e6ff1a;box-shadow:0 0 0 2px #151127,0 0 13px #dafa207b}
+.rig-done{width:100%;margin-top:12px;font-size:18px;padding:12px;min-height:44px}
+.rig-sheet{width:min(580px,94vw)!important;max-width:580px!important;max-height:89vh;overflow-y:auto;overscroll-behavior:contain}
+.rig-sheet-controls{width:100%;padding:0 4px;box-sizing:border-box}
+.rig-sheet .rig-option{padding:8px 0}
+.rig-sheet .rig-emotes{margin-bottom:10px}
+.rig-sheet .rig-swatch{width:28px;height:28px}
+.rig-edit-selected{margin:2px auto 10px}
+@media(max-width:720px){.rig-editor-grid{grid-template-columns:1fr;gap:12px}.rig-stage{position:relative;top:auto;padding:8px 10px 15px}.rig-stage .rig-athlete{width:min(75vw,275px)!important;max-height:270px}.rig-stage-name{margin:0 0 8px}.rig-panel{padding:10px 12px 15px}.rig-editor-wrap{padding:0 6px 16px}}
