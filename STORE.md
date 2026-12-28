@@ -12,7 +12,9 @@ Rules as of Dec 2026: new apps target Android 16 (API 36), Wear OS apps API 35. 
 13 Nov 2023 must run a **closed test with at least 12 testers opted in for 14 days in a row** before production.
 
 1. **Developer account.** play.google.com/console, personal account, $25 once, ID verification.
-2. **Upload key** (once). Any computer with Java:
+2. **Upload key** (once). Made Dec 28 2026: the key, its password and certificate are in the project files under
+   `store/signing/` (keep a copy safe). Claude can build signed bundles from it directly; to make a new key instead:
+   Any computer with Java:
    `keytool -genkeypair -keystore padelpop-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
    Keep the file and password safe (a password manager). Google re-signs the app with its own key (Play App Signing),
    so a lost upload key can be reset through Play support; it is not the end of the app.
@@ -46,7 +48,7 @@ Installing the store version over a sideloaded APK: uninstall the old one first 
 4. **Build.** Start the "PadelPop iOS to TestFlight" workflow (`codemagic.yaml`). About 10 to 15 minutes. It builds
    the web app, syncs it into `ios/`, signs it and uploads to TestFlight.
 5. **Test on the iPad**: install TestFlight from the App Store, accept the invite (you are an internal tester).
-6. **Submit**: in App Store Connect add screenshots (iPhone 6.9" and iPad 13"), description, keywords, support URL,
+6. **Submit**: in App Store Connect add screenshots (iPhone 6.9"; the app is iPhone-only for now, so no iPad set), description, keywords, support URL,
    privacy policy URL, App Privacy answers (same as Data safety above), age rating, and a review note that explains
    voice scoring and gives a demo account for the feed. Then Submit for Review.
 
@@ -61,5 +63,7 @@ Local iOS steps (on any computer with Node 24): `cd web && npm ci && npm run bui
 
 - Account deletion in the app (Edit profile, Delete account) and on the web (`support.html#delete`). Done.
 - Report post, block user, published contact (padelpop.support@gmail.com). Done.
-- If Google sign-in is offered on iOS, Apple also requires Sign in with Apple (guideline 4.8).
+- Google sign-in is hidden in the iOS app and on the sign-in page it opens (`app-signin?ios=1`): offering it on iOS
+  would also require Sign in with Apple (guideline 4.8).
+- The iOS app is iPhone-only (`TARGETED_DEVICE_FAMILY = 1`) until the layout uses an iPad's width; it still runs on iPads.
 - A sharper 1024 px app icon is wanted: the current one is upscaled from 512 px.
