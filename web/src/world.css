@@ -363,3 +363,6 @@
  .world-player-name+.world-edit{top:calc(100% + 20px)}
  .world-edit{min-height:32px;padding:5px 13px}
 }
+
+/* Keep the format card clear of the inward-facing rackets. */
+@media (min-width:1000px) and (orientation:landscape){.world-vs-format{width:clamp(240px,23vw,535px)}.world-vs-format strong{font-size:clamp(29px,3.8vw,72px)}}

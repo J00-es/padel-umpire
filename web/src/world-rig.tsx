@@ -223,7 +223,7 @@ function spriteArt(images:HTMLImageElement[],app:RigAppearance,team:string,kind:
     // to the aspect ratio of an atlas cell. Align the feet to the same floor.
     const raw=document.createElement('canvas');raw.width=Math.floor(sw);raw.height=Math.floor(sh)
     raw.getContext('2d')!.drawImage(image,sw*def.col,sh*def.row,sw,sh,0,0,raw.width,raw.height)
-    const box=cleanMatte(raw),maxH=h===500?455:380,scale=Math.min(382/Math.max(1,box.w),maxH/Math.max(1,box.h))
+    const box=cleanMatte(raw),maxH=h===500?(def.gesture===2?421:455):380,scale=Math.min(382/Math.max(1,box.w),maxH/Math.max(1,box.h))
     const dw=box.w*scale,dh=box.h*scale,base=h-(def.gesture===2?54:h===500?21:8)
     if(box.w>0&&box.h>0)g.drawImage(raw,box.x,box.y,box.w,box.h,(w-dw)/2,base-dh,dw,dh)
   }else{g.drawImage(image,sw*def.col,sh*def.row,sw,sh,0,0,w,h);cleanMatte(canvas)}
