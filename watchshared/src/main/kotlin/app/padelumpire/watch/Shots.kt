@@ -13,16 +13,16 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /** The padel shots the watch can learn. Shot type is only ever a statistic: it never scores a point. */
-enum class ShotType(val en: String, val es: String, val ca: String, val ko: String) {
-    FOREHAND("Forehand", "Derecha", "Dreta", "포핸드"),
-    BACKHAND("Backhand", "Revés", "Revés", "백핸드"),
-    VOLLEY("Volley", "Volea", "Volea", "발리"),
-    BANDEJA("Bandeja", "Bandeja", "Safata", "반데하"),
-    SMASH("Smash", "Remate", "Rematada", "스매시"),
-    LOB("Lob", "Globo", "Globus", "로브"),
-    SERVE("Serve", "Saque", "Servei", "서브");
+enum class ShotType(val en: String, val es: String, val ca: String) {
+    FOREHAND("Forehand", "Derecha", "Dreta"),
+    BACKHAND("Backhand", "Revés", "Revés"),
+    VOLLEY("Volley", "Volea", "Volea"),
+    BANDEJA("Bandeja", "Bandeja", "Safata"),
+    SMASH("Smash", "Remate", "Rematada"),
+    LOB("Lob", "Globo", "Globus"),
+    SERVE("Serve", "Saque", "Servei");
 
-    fun label(lang: String) = when (lang) { "es" -> es; "ca" -> ca; "ko" -> ko; else -> en }
+    fun label(lang: String) = when (lang) { "es" -> es; "ca" -> ca; else -> en }
 }
 
 /** One swing the watch felt, described by a few numbers (no raw sensor stream is kept). */

@@ -14,6 +14,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -37,6 +40,10 @@ object PhoneLink {
     val status: StateFlow<Status> = _status
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    /** What the watch shows and counts shots against: a quick match on the watch when there is one, else the phone's. */
+    val current: StateFlow<WatchScore?> = combine(score, Solo.score) { phone, solo -> solo ?: phone }
+        .stateIn(CoroutineScope(SupervisorJob() + Dispatchers.Unconfined), SharingStarted.Eagerly, null)
     private var started = false
     private var lastOwnTap = 0L
     /** When the phone app last sent a score (it answers "hello" and every point or undo with one). */

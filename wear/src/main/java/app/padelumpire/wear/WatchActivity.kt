@@ -34,12 +34,13 @@ class WatchActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         lifecycle.addObserver(ambientObserver)
         store = MotionStore(this)
+        Solo.load(this)
         PhoneLink.start(this)
         // A match can start on the phone while the watch app is open: keep PadelPop on screen (and count) then.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 var wasLive = false
-                PhoneLink.score.collect { sc ->
+                PhoneLink.current.collect { sc ->
                     val live = sc != null && sc.winner == null
                     if (live && !wasLive) startMatch()
                     wasLive = live
@@ -51,7 +52,7 @@ class WatchActivity : ComponentActivity() {
                 ambient = ambient,
                 tracking = store.tracking,
                 onTracking = { on -> store.tracking = on; if (live() || Motion.teach != null) startMatch() },
-                onCommand = { cmd -> PhoneLink.command(cmd) },
+                onCommand = { cmd -> if (!Solo.handle(cmd)) PhoneLink.command(cmd) },
                 stats = { id -> store.match(id) },
                 teachCounts = { store.classifier().let { c -> app.padelumpire.watch.ShotType.entries.associateWith { c.count(it) } } },
                 onTeach = { type ->
@@ -71,7 +72,7 @@ class WatchActivity : ComponentActivity() {
         if (live()) startMatch()
     }
 
-    private fun live() = PhoneLink.score.value?.let { it.winner == null } == true
+    private fun live() = PhoneLink.current.value?.let { it.winner == null } == true
 
     /**
      * While a match is on (or when teaching): keeps PadelPop on screen for the match, and counts shots when shot

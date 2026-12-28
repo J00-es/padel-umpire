@@ -180,18 +180,48 @@ class WatchScreensTest {
         rule.onNodeWithText("3 shots · hardest 90").assertExists()
     }
 
-    @Test fun catalanAndKorean() {
+    @Test fun catalan() {
         PhoneLink.show(score.copy(lang = "ca", rallies = 0))
         app()
         shot("score_ca")
         rule.onNodeWithText("DRETA").assertExists()
         rule.onNodeWithText("TOCA UNA MEITAT PER PUNTUAR").assertExists()
-        PhoneLink.show(score.copy(lang = "ko", rallies = 0))
-        shot("score_ko")
-        rule.onNodeWithText("오른쪽").assertExists()
-        assertEquals("12번 스윙 · 최고 80", Lang.translate("12 shots · hardest 80", "ko"))
+        assertEquals("12 cops · màx 80", Lang.translate("12 shots · hardest 80", "ca"))
         assertEquals("Punt BLAUS", Lang.translate("Point BLAUS", "ca"))
         assertEquals("Something new", Lang.translate("Something new", "ca"))
+        assertEquals("12 shots · hardest 80", Lang.translate("12 shots · hardest 80", "ko"))
+    }
+
+    @Test fun quickMatchOnTheWatchAlone() {
+        Solo.reset()
+        PhoneLink.show(null)
+        rule.setContent {
+            WatchApp(false, tracking = false, onTracking = {}, onCommand = { if (!Solo.handle(it)) sent += it }, stats = { null },
+                teachCounts = { emptyMap() }, onTeach = {}, onForget = {})
+        }
+        shot("no_phone_start")
+        rule.onNodeWithTag("quick").performClick()
+        rule.waitForIdle()
+        shot("quick_format")
+        tap("1 set")
+        shot("quick_serve_first")
+        rule.onNodeWithText("RED").performClick()
+        rule.waitForIdle()
+        // Red serves; four points to Blue win the game.
+        repeat(3) { rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.25f, height / 2f)) } }
+        rule.waitForIdle()
+        assertEquals("40", Solo.score.value!!.pointsA)
+        assertEquals("them", Solo.score.value!!.server)
+        shot("quick_score")
+        rule.onNodeWithTag("score").performTouchInput { click(Offset(width * 0.25f, height / 2f)) }
+        rule.waitForIdle()
+        assertEquals(1, Solo.score.value!!.gamesA)
+        rule.onNodeWithTag("score").performTouchInput { longClick(Offset(width / 2f, height / 2f)) }
+        rule.waitForIdle()
+        assertEquals("40", Solo.score.value!!.pointsA)
+        assertEquals("nothing went to the phone", emptyList<String>(), sent)
+        Solo.handle(WatchProtocol.END_MATCH)
+        assertEquals(null, Solo.score.value)
     }
 
     @Test fun phoneAppClosedIsSaidNotFrozen() {
