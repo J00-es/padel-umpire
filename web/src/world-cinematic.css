@@ -108,3 +108,13 @@
   .cinematic-track,.cinematic-pair,.cinematic-match{animation:none!important}
   .cinematic-speed{transition:none}
 }
+
+/* The letterboxing is completely black, and the racers stay above every beam. */
+.pop.cinematic-stage::before,.pop.cinematic-stage::after{content:none!important;display:none!important;animation:none!important}
+.cinematic-speed.blue .cinematic-track{animation-direction:reverse}
+.cinematic-speed.blue .cinematic-tile i{transform:scaleX(-1)}
+@media(orientation:landscape){
+  .cinematic-stage[data-phase=both] .cinematic-match{left:37.5%;right:37.5%}
+  .cinematic-stage[data-phase=both] .cinematic-side.red .rear,.cinematic-stage[data-phase=both] .cinematic-side.blue .rear{width:22%;bottom:23%;height:72%}
+  .cinematic-stage[data-phase=both] .cinematic-side.red .front,.cinematic-stage[data-phase=both] .cinematic-side.blue .front{width:22%;bottom:10%;height:76%}
+}
