@@ -114,3 +114,20 @@
   .world-avatar-idle,.world-arena,.world-vs-stage,.world-vs-fighter,.world-vs-pose,.world-vs-detail,.world-vs-stamp{animation:none}
   .world-vs-fighter{opacity:1}
 }
+
+
+/* Match the homepage atmosphere and center the complete arena on large displays. */
+.world-select .pop-bg{background:radial-gradient(ellipse at 50% 50%,#2b1d69,#100c32 56%,#090722)}
+.world-select .pop-bg i{opacity:.18;filter:blur(20px)}
+.world-select .pop-scroll{max-width:1280px;margin:0 auto}
+.world-select .cs-arena.world-arena{margin:0 auto;width:100%;border:1px solid #7054ba55}
+.world-select .cs-arena.world-arena .cs-floor{margin:0 auto}
+.world-select .rules-box{margin-top:14px}
+@media(min-width:1000px) and (min-height:750px){
+  .world-vs-court{width:min(94%,1220px,125vh)}
+  .world-vs-pose>div{width:clamp(120px,15vw,19vh,185px)!important}
+}
+@media(max-width:700px),(orientation:portrait){
+  .world-select .cs-arena.world-arena{margin:0 -4px;width:calc(100% + 8px)}
+  .world-select .cs-arena .cs-floor{min-height:176px}
+}

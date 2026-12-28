@@ -749,7 +749,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     </div>
   )
   return (
-    <div class="pop">
+    <div class={`pop ${world ? 'world-select' : ''}`}>
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
