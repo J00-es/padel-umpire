@@ -54,9 +54,9 @@ function useNow(ms: number) {
 const tr = (s: S, en: string, es: string) => T(s.language, en, es)
 const voiceLang = (s: S): Lg => s.voiceLanguage ?? s.language ?? 'EN'
 const listenLang = (s: S): Lg => s.listenLanguage ?? s.language ?? 'EN'
-/** Català and 한국어 are recorded for short calls only. */
-const shortOnly = (l: Lg) => l === 'CA' || l === 'KO'
-/** The engine's language code ('en', 'es', 'ca', 'ko'). */
+/** Català is recorded for short calls only. */
+const shortOnly = (l: Lg) => l === 'CA'
+/** The engine's language code ('en', 'es', 'ca'). */
 const code = (l: Lg | null | undefined) => (l ?? 'EN').toLowerCase()
 
 /** Small things the web app keeps for itself (not part of the shared match settings). */
@@ -93,7 +93,8 @@ function announcerName(s: S) {
 }
 const backIcon = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6" /></svg>
 
-// Browser tabs skip the splash and only show motion on the pre-match screens.
+// Browser tabs skip the splash (the apps keep PRESS START, the studio card and the logo).
+// Moving stars stay on the intro, home, choose players and VS screens everywhere, like the website.
 const browserOnly = () => !(window as any).PadelNative && !(window as any).Capacitor?.isNativePlatform?.() && !/PadelPopApp/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches && !(navigator as any).standalone
 // ---------- The app ----------
 
@@ -192,6 +193,13 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     const tapAny = () => music.unlock()
     document.addEventListener('pointerdown', tapAny)
     return () => document.removeEventListener('pointerdown', tapAny)
+  }, [])
+  // Korean was dropped: anyone who had picked it goes back to English (and voice / listening follow the app again).
+  useEffect(() => {
+    const was = (l: unknown) => l === 'KO'
+    if (was(settings.language) || was(settings.voiceLanguage) || was(settings.listenLanguage)) {
+      act.settings({ ...(was(settings.language) ? { language: 'EN' } : {}), ...(was(settings.voiceLanguage) ? { voiceLanguage: null } : {}), ...(was(settings.listenLanguage) ? { listenLanguage: null } : {}) })
+    }
   }, [])
   useEffect(() => { listener.setLang(speechCode(listenLang(settings))) }, [settings.language, settings.listenLanguage])
   useEffect(() => { announcer.loudness = settings.umpireLoudness ?? 150 }, [settings.umpireLoudness])
@@ -371,7 +379,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
-    <div class={`app ${themeClass(theme)} ${browserOnly() && !['home','add','vs'].includes(screen) ? 'web-no-stars' : ''}`}>
+    <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''}`}>
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
       <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
@@ -1158,11 +1166,12 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   }
   const handlers = { onPointerDown: onDown, onPointerMove: onMove, onPointerUp: onUp, onPointerCancel: onCancel, onWheel }
 
-  // A Bluetooth clicker or presenter remote, always on: 1 press = Blue, 2 = Red, 3 = undo, hold = read the score.
+  // On the website, a Bluetooth clicker or presenter remote, always on: 1 press = Blue, 2 = Red, 3 = undo, hold = read the score.
   // Before the first point it answers "Who serves first?" instead: 1 press Blue, 2 presses Red.
   // A press that comes just after a 1- or 2-press pattern was taken (within LATE ms) joins it, so three quick
   // presses with a slower last one still count as three: the point the first two gave is taken back in silence.
   useEffect(() => {
+    if (inApp) return
     const GAP = 550, LATE = 450
     let count = 0, timer = 0, downAt = 0, held = false, holdTimer = 0
     let lastN = 0, lastAt = 0, lastWasServe = false, joined = 0
@@ -1212,16 +1221,66 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       downAt = Date.now()
       press()
     }
-    // In the Android app the buttons come from the app itself (volume and media buttons as key presses).
-    const arm = () => { if (!inApp) startRemote(media) }
+    const arm = () => startRemote(media)
     arm()
-    nativeClicker(true)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('pointerdown', arm)
     return () => {
       window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('pointerdown', arm)
-      clearTimeout(timer); clearTimeout(holdTimer); stopRemote(); nativeClicker(false)
+      clearTimeout(timer); clearTimeout(holdTimer); stopRemote()
+    }
+  }, [])
+
+  // In the Android app the clicker is: short press = Blue, long press = Red, double press = undo.
+  // The app hands over each button's down and up, so a hold can be timed. A short press scores Blue at once; if a
+  // second short press follows within DOUBLE ms, that Blue point is taken back in silence and the last point undone.
+  // A press held for LONG ms scores Red while still held. Before the first point: short = Blue serves, long = Red.
+  useEffect(() => {
+    if (!inApp) return
+    const LONG = 450, DOUBLE = 400
+    let downAt = 0, held = false, holdTimer = 0
+    let lastShort = 0, lastWasPoint = false
+    const mine = (e: KeyboardEvent) => CLICK_KEYS.has(e.key) && !(blocked.current && !vRef.current.askServe) && !(e.target as HTMLElement)?.closest?.('input, textarea, .edit')
+    const down = (e: KeyboardEvent) => {
+      if (!mine(e)) return
+      e.preventDefault()
+      if (e.repeat || downAt) return
+      announcer.unlock()
+      downAt = Date.now(); held = false
+      clearTimeout(holdTimer)
+      holdTimer = window.setTimeout(() => {
+        held = true; lastShort = 0
+        if (vRef.current.askServe) act.firstServer('THEM'); else if (!vRef.current.winner) act.tap('THEM')
+      }, LONG)
+    }
+    const up = (e: KeyboardEvent) => {
+      if (!mine(e)) return
+      e.preventDefault()
+      clearTimeout(holdTimer)
+      const wasHeld = held
+      downAt = 0; held = false
+      if (wasHeld) return
+      const n = Date.now()
+      if (lastShort && n - lastShort < DOUBLE) {
+        // The second press of a double: take back the Blue point the first one gave, then undo the point before.
+        lastShort = 0
+        const before = vRef.current.rallies - (lastWasPoint ? 1 : 0)
+        if (lastWasPoint) act.undoQuiet()
+        if (before > 0) act.undo()
+        return
+      }
+      lastShort = n
+      if (vRef.current.askServe) { lastWasPoint = false; act.firstServer('US'); return }
+      lastWasPoint = !vRef.current.winner
+      if (lastWasPoint) act.tap('US')
+    }
+    nativeClicker(true)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => {
+      window.removeEventListener('keydown', down); window.removeEventListener('keyup', up)
+      clearTimeout(holdTimer); nativeClicker(false)
     }
   }, [])
 
@@ -1387,10 +1446,9 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
   const v = useViewport()
   const lang = voiceLang(s)
   const es = lang === 'ES'
-  // Català, 한국어: George, Emma and Arena in their own voices, short calls only.
+  // Català: George, Emma and Arena in their own voices, short calls only.
   const other = ({
     CA: { en: 'CATALAN', es: 'CATALÁN', arena: 'Quaranta, zero. TRIPLET!', george: 'Trenta, quinze.', emma: 'Iguals.' },
-    KO: { en: 'KOREAN', es: 'COREANO', arena: '포티, 러브. 해트트릭!', george: '서티, 피프틴.', emma: '듀스.' },
   } as Record<string, { en: string; es: string; arena: string; george: string; emma: string }>)[lang]
   const short = !!s.shortCalls || !!other
   const voices: VoiceCard[] = [
@@ -1443,7 +1501,7 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
           ))}
         </div>
         <p class="it" style={{ fontSize: 12, color: '#E9E3FF', margin: '10px 0 0' }}>
-          {other ? tr(s, 'Català and 한국어 use short calls.', 'El catalán y el coreano usan frases cortas.') + ' ' : ''}
+          {other ? tr(s, 'Català uses short calls.', 'El catalán usa frases cortas.') + ' ' : ''}
           {short ? tr(s, 'Short calls: just the score, plus one hype line on big moments with Arena.', 'Frases cortas: solo el marcador y una frase épica en los grandes momentos con Arena.')
             : tr(s, 'Full calls: score plus who serves and from which side.', 'Frases largas: marcador, quién saca y desde qué lado.')}
         </p>
@@ -1509,8 +1567,13 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
           </div>
           <div class="pcard">
             <div class="row"><h2 class="it">{tr(s, 'CLICKER', 'MANDO')}</h2><span class="it" style={{ color: C.yellow, fontSize: 13 }}>{tr(s, 'ALWAYS ON', 'SIEMPRE ACTIVO')}</span></div>
-            <p><span class="key it">1×</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">2×</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">3×</span>{tr(s, 'Undo', 'Deshacer')} <span class="key it">{tr(s, 'Hold', 'Mantener')}</span>{tr(s, 'Read score', 'Leer marcador')}</p>
-            <p>{tr(s, 'A Bluetooth presenter remote, media remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones, de música o un teclado Bluetooth, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
+            {inApp ? <>
+              <p><span class="key it">{tr(s, 'Short', 'Corta')}</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">{tr(s, 'Long', 'Larga')}</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">2×</span>{tr(s, 'Undo', 'Deshacer')}</p>
+              <p>{tr(s, 'A Bluetooth clicker, media remote or keyboard, while the scoreboard is open. A long press is held about half a second: Red scores while you still hold it.', 'Un mando Bluetooth, de música o un teclado, con el marcador abierto. Una pulsación larga dura medio segundo: el punto rojo entra mientras aún mantienes.')}</p>
+            </> : <>
+              <p><span class="key it">1×</span>{tr(s, 'Blue point', 'Punto azul')} <span class="key it">2×</span>{tr(s, 'Red point', 'Punto rojo')} <span class="key it">3×</span>{tr(s, 'Undo', 'Deshacer')} <span class="key it">{tr(s, 'Hold', 'Mantener')}</span>{tr(s, 'Read score', 'Leer marcador')}</p>
+              <p>{tr(s, 'A Bluetooth presenter remote, media remote or keyboard, while the scoreboard is open. Presses within 0.55 s count as one group.', 'Un mando de presentaciones, de música o un teclado Bluetooth, con el marcador abierto. Las pulsaciones en 0,55 s cuentan juntas.')}</p>
+            </>}
             <ClickerTest s={s} />
           </div>
           <div class="pcard">
@@ -1761,7 +1824,7 @@ export function SharedReport(p: { lg: Lg; data: { record: any; level: string; wa
   const say = (m: string) => { setToast(m); setTimeout(() => setToast(''), 3000) }
   const lg = p.lg
   return (
-    <div class={`app theme-court ${browserOnly() ? 'web-no-stars' : ''}`}>
+    <div class="app theme-court web-no-stars">
       <div class="pop">
         <Bg still />
         <div class="pop-scroll">

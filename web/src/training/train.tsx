@@ -594,7 +594,7 @@ function ShareButtons(p: { lg: Lg; card: { blob: Blob } | null; text: string; na
     <div class="tr-share-btns">
       <button class="tr-ctl go it" disabled={!p.card} onClick={async () => { if (!p.card) return; const r = await shareImage(p.card.blob, p.name, p.text); if (r === 'saved') p.say(t(W.imageSaved)) }}>{t(W.shareImage)}</button>
       <button class="tr-ctl it" onClick={async () => { const r = await shareOrCopy(p.text, SITE); if (r === 'copied') p.say(t(W.copied)) }}>{t(W.shareText)}</button>
-      {p.post && <button class="tr-ctl it" onClick={p.post}>{f(p.lg, ['POST TO FEED', 'PUBLICAR EN EL FEED', 'PUBLICAR AL FEED', '피드에 올리기'])}</button>}
+      {p.post && <button class="tr-ctl it" onClick={p.post}>{f(p.lg, ['POST TO FEED', 'PUBLICAR EN EL FEED', 'PUBLICAR AL FEED'])}</button>}
     </div>
   )
 }

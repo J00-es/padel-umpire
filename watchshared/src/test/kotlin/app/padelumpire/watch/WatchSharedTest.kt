@@ -87,4 +87,17 @@ class WatchSharedTest {
         assertEquals(130, m.setSummaries()[0].second.avgHeart)
         assertEquals(m, MatchMotion.decode(m.encode()))
     }
+
+    @Test fun phoneCopyStaysSmallAndKeepsWhatThePhoneUses() {
+        var m = MatchMotion("m1", 5)
+        repeat(1800) { i -> m = m.withShot(Shot(sw(1f, 0f, 1f, 10.25f + i % 20), 1 + i / 700, ShotType.entries[i % 7])) }
+        m = m.withHeart(1, 120).withHeart(2, 150)
+        assertTrue(m.encode().length > 100_000) // the full file no longer fits one message
+        val phone = m.encodeForPhone()
+        assertTrue(phone.length < 100_000, "phone copy is ${phone.length} bytes")
+        val back = MatchMotion.decode(phone)!!
+        assertEquals(m.summary().copy(earlyPower = 0, latePower = 0), back.summary().copy(earlyPower = 0, latePower = 0))
+        assertEquals(m.setSummaries().map { it.first }, back.setSummaries().map { it.first })
+        assertEquals(m.heart, back.heart)
+    }
 }

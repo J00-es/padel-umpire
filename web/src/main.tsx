@@ -35,7 +35,7 @@ const update = inApp ? async () => {} : registerSW({
 function viewerLang(): Lg {
   try { const l = JSON.parse(localStorage.getItem('pp.settings') ?? 'null')?.language; if (l) return l } catch {}
   const n = (navigator.language || 'en').slice(0, 2).toLowerCase()
-  return n === 'es' ? 'ES' : n === 'ca' ? 'CA' : n === 'ko' ? 'KO' : 'EN'
+  return n === 'es' ? 'ES' : n === 'ca' ? 'CA' : 'EN'
 }
 
 function Root() {

@@ -14,7 +14,7 @@ import './shorts.css'
 type Source = { kind: 'cam'; meta: VideoMeta; url: string } | { kind: 'file'; file: File; url: string }
 type Mode = 'best' | 'every' | 'one'
 
-const LOCALE: Record<Lg, string> = { EN: 'en-GB', ES: 'es-ES', CA: 'ca-ES', KO: 'ko-KR' }
+const LOCALE: Record<Lg, string> = { EN: 'en-GB', ES: 'es-ES', CA: 'ca-ES' }
 const local = {
   get<T>(k: string, d: T): T { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v) } catch { return d } },
   set(k: string, v: unknown) { localStorage.setItem(k, JSON.stringify(v)) },

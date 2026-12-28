@@ -3,7 +3,10 @@
 
 import { training } from './training/data'
 
-const K = { settings: 'pp.settings', active: 'pp.active', history: 'pp.history', meta: 'pp.meta' }
+// pp.history holds every saved match. The match being played is kept apart in pp.live while it runs, so a point
+// writes only that one match and not the whole history: with many matches saved, rewriting all of them on every
+// point made the clicker, taps and watch feel slow. The live match joins pp.history when it ends, or at the next start.
+const K = { settings: 'pp.settings', active: 'pp.active', history: 'pp.history', live: 'pp.live', meta: 'pp.meta' }
 
 export type Meta = {
   /** Google client ID pasted in Settings (overrides the one built into the app). */
@@ -25,6 +28,29 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
+/** The history, read once and then kept in memory. */
+let cache: Record<string, any> | null = null
+let live: Record<string, any> = {}
+const done = (r: any) => !!(r.quit || r.endedAt)
+
+function loaded(): Record<string, any> {
+  if (cache) return cache
+  cache = read<Record<string, any>>(K.history, {})
+  // A match that was still being played when the app last closed joins the rest now, away from any scoring.
+  const left = read<Record<string, any>>(K.live, {})
+  if (Object.keys(left).length) {
+    Object.assign(cache, left)
+    writeAll()
+  }
+  return cache
+}
+
+function writeAll() {
+  localStorage.setItem(K.history, JSON.stringify(cache ?? {}))
+  live = {}
+  localStorage.removeItem(K.live)
+}
+
 export const store = {
   settings(): string | null { return localStorage.getItem(K.settings) },
   saveSettings(json: string) { localStorage.setItem(K.settings, json) },
@@ -32,18 +58,25 @@ export const store = {
   saveActive(json: string) { localStorage.setItem(K.active, json) },
 
   /** Finished and unfinished matches, by id. */
-  history(): Record<string, any> { return read(K.history, {}) },
-  saveHistory(h: Record<string, any>) { localStorage.setItem(K.history, JSON.stringify(h)) },
+  history(): Record<string, any> { return loaded() },
+  saveHistory(h: Record<string, any>) { cache = h; writeAll() },
+  /** Saves matches. A match still being played only rewrites itself; a finished one is saved with the rest. */
   archive(records: any[]) {
     if (!records.length) return
-    const h = store.history()
-    for (const r of records) h[r.id] = r
-    store.saveHistory(h)
+    const h = loaded()
+    let all = false
+    for (const r of records) {
+      h[r.id] = r
+      if (done(r)) { all = true; delete live[r.id] } else live[r.id] = r
+    }
+    if (all) writeAll()
+    else localStorage.setItem(K.live, JSON.stringify(live))
   },
   remove(id: string) {
-    const h = store.history()
+    const h = loaded()
     delete h[id]
-    store.saveHistory(h)
+    delete live[id]
+    writeAll()
   },
 
   meta(): Meta { return read(K.meta, {}) },

@@ -257,7 +257,7 @@ function useAlerts(code: string, lang: Lg) {
 export function viewerLang(s: S): Lg {
   if (localStorage.getItem('pp.settings')) return s.language ?? 'EN'
   const n = (navigator.language || 'en').slice(0, 2).toLowerCase()
-  return n === 'es' ? 'ES' : n === 'ca' ? 'CA' : n === 'ko' ? 'KO' : 'EN'
+  return n === 'es' ? 'ES' : n === 'ca' ? 'CA' : 'EN'
 }
 
 /** The live score of someone else's match, from a link, a QR code or a typed code. */

@@ -17,7 +17,7 @@ android {
         targetSdk = 35
         // Same app id as the phone app, so Play needs its own numbers: 1,000,000 + the phone's.
         versionCode = 1_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 3)
-        versionName = "2.0-watch"
+        versionName = "2.1-watch"
     }
 
     signingConfigs {
@@ -73,6 +73,8 @@ dependencies {
     implementation("androidx.wear.compose:compose-material:1.4.1")
     implementation("androidx.wear.compose:compose-foundation:1.4.1")
     implementation("androidx.wear:wear:1.3.0")
+    // Keeps PadelPop on the watch screen during a match, with its icon on the watch face.
+    implementation("androidx.wear:wear-ongoing:1.0.0")
     // Play services pulls an old Fragment library; the permission request needs 1.3 or newer.
     implementation("androidx.fragment:fragment-ktx:1.8.6")
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
