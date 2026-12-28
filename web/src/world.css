@@ -423,3 +423,114 @@
 }
 @media (max-height:620px) and (orientation:portrait){.world-player{bottom:calc(100% - 15px)}}
 @media (max-height:500px) and (orientation:landscape){.world-player{bottom:calc(100% - 13px)}}
+
+/* Responsive stage bounds: keep controls apart, preserve illustration proportions,
+   and avoid forcing a tall four-player layout onto a short display. */
+.world-nav,.world-select .pop-scroll,.rig-editor .pop-scroll{scrollbar-width:thin;scrollbar-color:#61439c #100c2b}
+.world-arena .cs-f .cs-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.world-vs-title{max-width:92vw;white-space:normal;line-height:1.13}
+.world-vs-format strong{font-size:clamp(23px,3.8vw,72px);white-space:normal;overflow-wrap:normal}
+.world-vs-teamnames>span{min-width:0}
+@media(min-width:1000px) and (orientation:landscape){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(220px,44dvh,700px)!important;width:100%;max-width:calc(44dvh * 3.05)}
+ .world-arena .cs-roster{padding-top:7px!important;padding-bottom:10px}
+ .world-vs-combatant.f0{right:17%;bottom:5%;width:min(29vw,57dvh)}
+ .world-vs-combatant.f3{left:17%;bottom:5%;width:min(29vw,57dvh)}
+ .world-vs-combatant.f1{right:45%;bottom:34%}
+ .world-vs-combatant.f2{left:45%;bottom:34%}
+ .world-vs-reveal{inset:34% 0 auto}
+ .world-vs-format{width:clamp(235px,22vw,530px)}
+ .world-vs-format strong{font-size:clamp(25px,3.6vw,70px)}
+}
+@media (max-width:520px) and (orientation:portrait){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(180px,52vw,265px)!important}
+ .world-arena .cs-f{width:23%}
+ .world-arena .cs-f:first-of-type{left:5%!important}
+ .world-arena .cs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 5px;width:min(100%,360px);margin:0 auto}
+ .world-arena .cs-tile{min-width:0;width:100%;max-width:72px;margin:0;justify-self:center}
+ .world-arena .cs-tile>.world-athlete.portrait,.world-arena .cs-tile>.cs-plus{width:min(100%,54px)!important;height:auto;aspect-ratio:1}
+ .world-arena .cs-tn{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .world-arena .cs-badge{font-size:10px}
+ .world-arena .cs-hint{margin:8px 0;font-size:12px}
+ .world-arena .rig-edit-selected{padding:7px 9px;margin:0 auto 6px}
+ .world-select .rules-box .stepper .st-l{font-size:clamp(12px,4.2vw,18px)}
+ .world-select .rules-box .stepper .st-v{min-width:0}
+ .world-vs-format strong{font-size:clamp(24px,6.6vw,48px)}
+}
+/* Short portrait phones must reserve real space between Edit Avatar and Play. */
+@media(max-height:740px) and (orientation:portrait){
+ .world-planet-wrap{top:66%}
+ .world-orbit{top:66%}
+ .world-player .world-athlete{width:min(101vw,49dvh,390px)!important}
+ .world-player{bottom:calc(100% - 15px)}
+ .world-edit{min-height:32px;padding:5px 13px;top:calc(100% + 7px)}
+ .world-player-name+.world-edit{top:calc(100% + 21px)}
+ .world-mobile-play{bottom:12px;min-height:45px;padding:9px 16px}
+ .world-vs-combatant.f0,.world-vs-combatant.f3{width:min(52vw,38dvh);bottom:34%}
+ .world-vs-combatant.f1,.world-vs-combatant.f2{width:min(44vw,32dvh);bottom:56%}
+ .world-vs-format{padding:8px 10px}
+ .world-vs-reveal{inset:auto 0 11%;gap:7px}
+ .world-vs-reveal .world-play{min-height:43px;padding:8px 18px}
+}
+/* For a rotated phone, the court and rules use two columns. Navigation opens
+   from the header; the primary action remains visible without a long sidebar. */
+@media(max-height:520px) and (orientation:landscape){
+ .world-home-shell{grid-template-columns:1fr;grid-template-rows:54px minmax(0,1fr);padding:0 12px}
+ .world-menu-toggle{display:block}
+ .world-nav{grid-row:2;grid-column:1;position:absolute;left:0;top:0;bottom:0;width:min(260px,60vw);min-height:0;background:#100c2df5;backdrop-filter:blur(12px);border:1px solid #7951cf66;border-radius:12px;padding:9px;justify-content:flex-start;display:none}
+ .world-nav.open{display:flex}
+ .world-nav-action{min-height:43px}
+ .world-hero{grid-column:1;grid-row:2}
+ .world-planet-wrap{top:65%;left:58%;--planet:min(65dvh,48vw,420px)}
+ .world-orbit{top:65%;left:58%}
+ .world-player .world-athlete{width:min(50dvh,43vw,275px)!important}
+ .world-mobile-play{display:flex;position:absolute;z-index:4;bottom:15px;left:12px;transform:none;width:min(32vw,225px);font-size:clamp(15px,3vw,20px);min-height:44px}
+ .world-mobile-play:hover,.world-mobile-play:active{transform:none}
+ .world-select .pop-scroll{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-content:start;align-items:start;gap:8px;padding:6px 12px 12px;max-width:100%}
+ .world-select .pop-head{grid-column:1/-1;margin:0;padding:0;min-height:44px}
+ .world-select .pop-head .it{font-size:clamp(18px,3.3vw,26px)}
+ .world-select .cs-arena.world-arena{grid-column:1;grid-row:2/4;margin:0;min-width:0;width:100%;max-width:none}
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(132px,39dvh,205px)!important}
+ .world-arena .cs-f{bottom:22%;height:64%;width:23%}
+ .world-arena .cs-f.world-back-fighter{bottom:31%;scale:.82}
+ .world-arena .cs-f .cs-cap{bottom:-12px}
+ .world-arena .cs-f .cs-pos{font-size:9px}
+ .world-arena .cs-f .cs-name{font-size:12px}
+ .world-arena .cs-team{font-size:10px}
+ .world-arena .cs-plaque{font-size:12px}
+ .world-arena .cs-roster{padding:6px 5px 7px!important}
+ .world-arena .cs-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+ .world-arena .cs-tile{width:clamp(39px,6vw,58px);min-width:0;margin:0}
+ .world-arena .cs-tile>.world-athlete.portrait,.world-arena .cs-tile>.cs-plus{width:38px!important;height:38px;aspect-ratio:1}
+ .world-arena .cs-tn{font-size:9px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .world-arena .cs-badge{font-size:8px}
+ .world-arena .cs-hint{font-size:10px;margin:5px 0}
+ .world-arena .rig-edit-selected{font-size:10px;padding:5px 7px;margin:0}
+ .world-select .rules-box{grid-column:2;grid-row:2;margin:0;min-width:0;display:grid;gap:6px}
+ .world-select .rules-t{font-size:16px}
+ .world-select .stepper{display:grid;grid-template-columns:35px minmax(0,1fr) 35px;grid-template-rows:auto auto;gap:4px;padding:6px;min-height:0;margin:0}
+ .world-select .stepper .st-l{grid-column:1/-1;font-size:12px;padding:0;text-align:center}
+ .world-select .stepper .st-b{width:32px;height:32px;min-width:0}
+ .world-select .stepper .st-v{width:auto;min-width:0;padding:0;font-size:12px}
+ .world-select .stepper .st-v .it{font-size:12px}
+ .world-select .add-foot{grid-column:2;grid-row:3;justify-content:flex-end;padding:0;margin:0}
+ .world-select .start-btn{width:100%;min-height:40px;padding:8px 12px;font-size:17px}
+ .rig-stage{padding:5px 8px 10px;top:3px}
+ .rig-stage .rig-athlete{width:min(100%,44dvh,300px)!important;max-height:none}
+ .rig-stage .rig-athlete.emote{width:min(100%,35dvh,270px)!important}
+ .rig-stage-name{font-size:19px;margin:3px 0}
+ .rig-stage-lbl{font-size:10px}
+ .rig-emote{padding:5px 7px;font-size:10px}
+ .world-vs-format{width:clamp(184px,24vw,270px);padding:9px 10px;min-width:0}
+ .world-vs-format strong{font-size:clamp(21px,3.7vw,34px)}
+ .world-vs-format small{font-size:10px}
+ .world-vs-format span{font-size:12px}
+ .world-vs-reveal{inset:35% 0 auto;gap:7px}
+ .world-vs-reveal .world-play{min-height:36px;font-size:13px;padding:7px 14px}
+ .world-vs-combatant.f0{right:16%;bottom:4%;width:min(28vw,53dvh)}
+ .world-vs-combatant.f3{left:16%;bottom:4%;width:min(28vw,53dvh)}
+ .world-vs-combatant.f1{right:49%;bottom:29%;width:min(23vw,44dvh)}
+ .world-vs-combatant.f2{left:49%;bottom:29%;width:min(23vw,44dvh)}
+ .world-vs-title{font-size:clamp(14px,2.4vw,25px)}
+ .world-vs-teamnames{font-size:clamp(13px,3vw,22px)}
+}
