@@ -111,6 +111,8 @@ function loadGis(): Promise<void> {
 
 /** Draws Google's own "Continue with Google" button in el. False when Google sign-in is not set up. */
 export async function googleButton(el: HTMLElement, lang: string, onCredential: (credential: string) => void): Promise<boolean> {
+  // Not for the iOS app (in the app or on its browser sign-in page): Apple then also requires Sign in with Apple (4.8).
+  if (fromIos()) return false
   if (inApp) return false
   const { google: id } = await serverConfig()
   if (!id) return false
@@ -149,7 +151,17 @@ const HANDOFF = 'pp.handoff'
 export function signInWithBrowser() {
   const state = rand()
   localStorage.setItem(HANDOFF, state)
-  openInBrowser(`${SITE}/app-signin?s=${state}`)
+  openInBrowser(`${SITE}/app-signin?s=${state}${isIosApp() ? '&ios=1' : ''}`)
+}
+
+const isIosApp = () => (window as any).Capacitor?.getPlatform?.() === 'ios'
+/** True in the iOS app, and on the browser sign-in page the iOS app opened (passkeys only there, no Google). */
+const fromIos = () => {
+  if (isIosApp()) return true
+  try {
+    if (/^\/app-signin\/?$/.test(location.pathname) && new URLSearchParams(location.search).get('ios') === '1') sessionStorage.setItem('pp.ios', '1')
+    return sessionStorage.getItem('pp.ios') === '1'
+  } catch { return false }
 }
 
 /** In the browser, signed in: makes a separate session for the app and opens the app with it. */
