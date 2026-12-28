@@ -548,3 +548,10 @@
  .world-arena .cs-f.world-back-fighter{bottom:25%;scale:.82}
  .world-arena .cs-tile.add .cs-tn{white-space:normal;line-height:1;text-overflow:clip}
 }
+
+/* Light breathes behind the still character and still planet; no sprite distortion. */
+@keyframes world-halo-shimmer{0%,100%{opacity:.79}16%{opacity:.96}32%{opacity:.83}48%{opacity:1}63%{opacity:.87}78%{opacity:.96}90%{opacity:.83}}
+@keyframes world-halo-base-glow{0%,100%{opacity:.7}45%{opacity:1}72%{opacity:.83}}
+.world-player::before{animation:world-halo-shimmer 7.6s ease-in-out infinite;will-change:opacity}
+.world-player::after{animation:world-halo-base-glow 4.8s ease-in-out infinite;will-change:opacity}
+@media (prefers-reduced-motion:reduce){.world-player::before,.world-player::after{animation:none;will-change:auto}}
