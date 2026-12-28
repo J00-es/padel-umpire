@@ -534,3 +534,17 @@
  .world-vs-title{font-size:clamp(14px,2.4vw,25px)}
  .world-vs-teamnames{font-size:clamp(13px,3vw,22px)}
 }
+
+/* Reserve the title strip and the team-name/footer zones instead of allowing
+   their text to overlap the still character art. */
+@media(min-width:1000px) and (orientation:landscape){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(210px,41dvh,700px)!important;max-width:calc(41dvh * 3.05)}
+ .world-vs-combatant.f0,.world-vs-combatant.f3{bottom:12%}
+ .world-vs-teamnames{bottom:2.5%}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(145px,43dvh,220px)!important}
+ .world-arena .cs-f{bottom:17%;height:55%}
+ .world-arena .cs-f.world-back-fighter{bottom:25%;scale:.82}
+ .world-arena .cs-tile.add .cs-tn{white-space:normal;line-height:1;text-overflow:clip}
+}
