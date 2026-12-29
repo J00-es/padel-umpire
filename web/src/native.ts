@@ -46,7 +46,11 @@ export function installNative() {
   ;(window as any).__pp = {
     ttsEnd(id: number) { const f = cb.tts.get(id); cb.tts.delete(id); f?.() },
     sr(id: number, type: string, data: any) { cb.sr.get(id)?.(type, data) },
-    watch(cmd: string) { watch.cmd?.(cmd) },
+    watch(cmd: string) {
+      watch.heard = Date.now()
+      if (cmd === 'hello:beat') watch.beats = true
+      watch.cmd?.(cmd)
+    },
     watchStats(json: string) { watch.stats?.(json) },
     fileDone(id: number, ok: boolean) { const f = cb.file.get(id); cb.file.delete(id); f?.(ok) },
     signin(state: string, token: string) { handoff.got = { state, token }; handoff.cb?.(state, token) },
@@ -166,7 +170,12 @@ export function openInBrowser(url: string) {
 
 // ---- The PadelPop watch app (Wear OS): the phone owns the match, the watch shows the score and sends taps ----
 
-const watch: { cmd?: (c: string) => void; stats?: (json: string) => void; last: string } = { last: '' }
+const watch: { cmd?: (c: string) => void; stats?: (json: string) => void; last: string; heard: number; beats: boolean } = { last: '', heard: 0, beats: false }
+
+/** The watch's link as the phone sees it: none (no watch, or an older watch app that doesn't check in), ok, or lost. */
+export type WatchState = 'none' | 'ok' | 'lost'
+/** The watch checks in every 10 seconds, every 30 with its screen dimmed: two missed in a row is a lost link. */
+export const watchState = (now = Date.now()): WatchState => !watch.beats ? 'none' : now - watch.heard < 65_000 ? 'ok' : 'lost'
 
 /** Handles the watch's taps ("point:us", "point:them", "undo", "serve:us", "serve:them", "hello") and its shot stats. */
 export function onWatch(cmd: (c: string) => void, stats: (json: string) => void) { watch.cmd = cmd; watch.stats = stats }

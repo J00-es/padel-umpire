@@ -81,6 +81,7 @@ import app.padelumpire.watch.MatchMotion
 import app.padelumpire.watch.Moment
 import app.padelumpire.watch.ShotClassifier
 import app.padelumpire.watch.ShotType
+import app.padelumpire.watch.Sync
 import app.padelumpire.watch.WatchProtocol
 import app.padelumpire.watch.WatchScore
 import app.padelumpire.watch.moment
@@ -159,6 +160,7 @@ fun WatchApp(
 ) {
     val score by PhoneLink.score.collectAsState()
     val status by PhoneLink.status.collectAsState()
+    val sync by PhoneLink.sync.collectAsState()
     val motion by Motion.state.collectAsState()
     var page by remember { mutableStateOf(Page.MAIN) }
     var track by remember { mutableStateOf(tracking) }
@@ -176,7 +178,7 @@ fun WatchApp(
 
     MaterialTheme {
         Box(Modifier.fillMaxSize().background(if (ambient) Color.Black else W.Bg)) {
-            if (ambient) { AmbientScore(score); return@Box }
+            if (ambient) { AmbientScore(score, sync, tr); return@Box }
             val s = score
             when (page) {
                 Page.SERVER -> if (s != null) ServerScreen(s, tr) { onCommand(it); home() } else home()
@@ -200,7 +202,7 @@ fun WatchApp(
                     VerticalPager(pager, Modifier.fillMaxSize()) { p ->
                         if (p == 0) {
                             if (s != null && s.askServe) ServeFirstScreen(s, tr, onCommand, side = look == Look.SIDE)
-                            else ScoreScreen(s, status, motion, tr, onCommand, look, onServerPlayer = { page = Page.SERVER_PLAYER })
+                            else ScoreScreen(s, status, motion, tr, onCommand, look, onServerPlayer = { page = Page.SERVER_PLAYER }, sync = sync)
                         } else ControlsScreen(tr) { item ->
                             when (item) {
                                 Ctl.UNDO -> { onCommand(WatchProtocol.UNDO); scope.launch { pager.animateScrollToPage(0) } }
@@ -299,7 +301,7 @@ private fun ListScreen(title: String, content: androidx.wear.compose.foundation.
 
 /** The score: Blue on top, Red below. Tap a half to score, hold anywhere to undo. The ball pill says who serves and from where. */
 @Composable
-fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE, onServerPlayer: (() -> Unit)? = null) {
+fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE, onServerPlayer: (() -> Unit)? = null, sync: Sync = Sync.SYNCED) {
     val ctx = LocalContext.current
     if (score == null) {
         // Before a match, the website's drifting stars sit behind the message (never behind the score).
@@ -353,7 +355,7 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
                         onCommand(if (blue) WatchProtocol.POINT_US else WatchProtocol.POINT_THEM)
                     }
                 },
-                onLongPress = { Buzz.undo(ctx); undone = true; onCommand(WatchProtocol.UNDO) },
+                onLongPress = { Buzz.tick(ctx); undone = true; onCommand(WatchProtocol.UNDO) },
             )
         },
     ) {
@@ -399,7 +401,7 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
                     T(if (status == PhoneLink.Status.NO_APP) tr("PHONE APP CLOSED", "APP DEL MÓVIL CERRADA") else tr("NO PHONE", "SIN MÓVIL"), 15.sp, P.ball)
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        if (status == PhoneLink.Status.NO_APP) tr("Open PadelPop on your phone to score from the watch.", "Abre PadelPop en el móvil para puntuar desde el reloj.")
+                        if (status == PhoneLink.Status.NO_APP) tr("Open PadelPop on your phone, then check the last point.", "Abre PadelPop en el móvil y comprueba el último punto.")
                         else tr("Phone not connected. Keep it near and open PadelPop.", "Móvil no conectado. Tenlo cerca y abre PadelPop."),
                         color = Color.White, fontSize = 13.sp, textAlign = TextAlign.Center,
                     )
@@ -412,11 +414,42 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
                     Modifier.clip(RoundedCornerShape(14.dp)).background(W.Bg).padding(horizontal = 14.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    T(tr("UNDONE", "DESHECHO"), 20.sp, P.ball)
+                    T(if (sync == Sync.SYNCED) tr("UNDONE", "DESHECHO") else tr("UNDOING…", "DESHACIENDO…"), 20.sp, P.ball)
                     T("${score.pointsA}–${score.pointsB}", 15.sp)
                 }
             }
         }
+        SyncMark(sync, tr)
+    }
+}
+
+/** One word and one colour for the link with the phone: green when the phone has this score, yellow while a tap travels. */
+private fun syncLook(sync: Sync, tr: Tr): Pair<String, Color> = when (sync) {
+    Sync.SYNCED -> tr("SYNCED", "SINCRONIZADO") to W.Volt
+    Sync.SENDING -> tr("SENDING…", "ENVIANDO…") to W.Ball
+    Sync.LATE -> tr("DELAYED…", "CON RETRASO…") to Color(0xFFFFA02E)
+    Sync.LOST -> tr("NOT SYNCED", "SIN SINCRONIZAR") to Color(0xFFFF5A6E)
+}
+
+/** The rim of the watch and a small word at the top say whether the phone has what the watch shows. */
+@Composable
+private fun SyncMark(sync: Sync, tr: Tr) {
+    val (word, color) = syncLook(sync, tr)
+    val moving = sync == Sync.SENDING || sync == Sync.LATE
+    // Only runs while something is on its way, so a synced watch isn't redrawn all match long.
+    val turn = if (moving) rememberInfiniteTransition(label = "sync").animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "turn").value else 0f
+    Box(Modifier.fillMaxSize().testTag("sync")) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = (if (sync == Sync.SYNCED) 2.dp else 4.dp).toPx()
+            val box = Size(size.width - w, size.height - w)
+            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(w, cap = StrokeCap.Round)
+            if (moving) {
+                drawArc(color.copy(alpha = 0.25f), 0f, 360f, false, Offset(w / 2, w / 2), box, style = stroke)
+                drawArc(color, turn - 90f, 100f, false, Offset(w / 2, w / 2), box, style = stroke)
+            } else drawArc(color, 0f, 360f, false, Offset(w / 2, w / 2), box, style = stroke)
+        }
+        T(word, 7.sp, color, Modifier.align(Alignment.TopCenter).padding(top = 4.dp).clip(RoundedCornerShape(50))
+            .background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 5.dp))
     }
 }
 
@@ -486,9 +519,10 @@ private fun PillButton(text: String, bg: Color, ink: Color, modifier: Modifier =
 
 /** Always-on display: the score in white on black, nothing to tap. */
 @Composable
-private fun AmbientScore(s: WatchScore?) {
+private fun AmbientScore(s: WatchScore?, sync: Sync, tr: Tr) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         if (s == null) { T("PADELPOP", 18.sp, Color.Gray); return }
+        T(syncLook(sync, tr).first, 8.sp, if (sync == Sync.SYNCED) Color.Gray else Color.White)
         val topUs = !s.nearIsUs
         T(teamLine(s, topUs), 10.sp, Color.Gray, Modifier.width(140.dp))
         if (playerLine(s, topUs).isNotBlank()) T(playerLine(s, topUs), 8.sp, Color.Gray, Modifier.width(140.dp))
@@ -990,6 +1024,8 @@ fun LanguageScreen(s: WatchScore?, tr: Tr, onPick: (String) -> Unit) {
 /** New match, one more set, end the match (tap twice to end). */
 @Composable
 fun MatchScreen(s: WatchScore?, tr: Tr, onCommand: (String) -> Unit, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    var buzz by remember { mutableStateOf(Buzz.strength(ctx)) }
     var sure by remember { mutableStateOf(false) }
     LaunchedEffect(sure) { if (sure) { delay(3000); sure = false } }
     ListScreen(tr("MATCH", "PARTIDO")) {
@@ -1000,6 +1036,15 @@ fun MatchScreen(s: WatchScore?, tr: Tr, onCommand: (String) -> Unit, onBack: () 
             MenuChip(if (sure) tr("Tap again to end", "Toca otra vez para terminar") else tr("End match", "Terminar partido"),
                 if (sure) null else tr("Tap twice", "Toca dos veces"), color = W.RedDeep) {
                 if (sure) { onCommand(WatchProtocol.END_MATCH); onBack() } else sure = true
+            }
+        }
+        item {
+            MenuChip(tr("Vibration", "Vibración"), when (buzz) {
+                Buzz.Strength.STRONG -> tr("Strong", "Fuerte"); Buzz.Strength.NORMAL -> tr("Normal", "Normal"); Buzz.Strength.OFF -> tr("Off", "Apagada")
+            }, color = if (buzz == Buzz.Strength.OFF) W.Chip else W.Ball, ink = if (buzz == Buzz.Strength.OFF) Color.White else W.BallInk) {
+                buzz = Buzz.Strength.entries[(buzz.ordinal + 1) % Buzz.Strength.entries.size]
+                Buzz.setStrength(ctx, buzz)
+                Buzz.point(ctx) // so you feel what you picked
             }
         }
         item { MenuChip(tr("Back", "Volver"), onClick = onBack) }

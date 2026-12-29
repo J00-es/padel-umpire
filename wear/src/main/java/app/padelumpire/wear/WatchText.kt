@@ -39,6 +39,15 @@ object Lang {
     }
 
     private val D: Map<String, String> = mapOf(
+        "SYNCED" to "SINCRONITZAT",
+        "SENDING…" to "ENVIANT…",
+        "DELAYED…" to "AMB RETARD…",
+        "NOT SYNCED" to "SENSE SINCRONITZAR",
+        "UNDOING…" to "DESFENT…",
+        "Open PadelPop on your phone, then check the last point." to "Obre PadelPop al mòbil i comprova l'últim punt.",
+        "Vibration" to "Vibració",
+        "Strong" to "Forta",
+        "Normal" to "Normal",
         "{} examples" to "{} exemples",
         "{} shots · hardest {}" to "{} cops · màx {}",
         "{} shots" to "{} cops",
@@ -79,7 +88,6 @@ object Lang {
         "Open PadelPop on your phone and start a match." to "Obre PadelPop al mòbil i comença un partit.",
         "PHONE APP CLOSED" to "APP DEL MÒBIL TANCADA",
         "NO PHONE" to "SENSE MÒBIL",
-        "Open PadelPop on your phone to score from the watch." to "Obre PadelPop al mòbil per puntuar des del rellotge.",
         "POINTS" to "PUNTS",
         "Phone not connected. Keep it near and open PadelPop." to "Mòbil no connectat. Tingues-lo a prop i obre PadelPop.",
         "Pizza" to "Pizza",

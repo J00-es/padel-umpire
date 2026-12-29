@@ -272,5 +272,37 @@ class WatchScreensTest {
         app(ambient = true)
         shot("ambient")
     }
-}
 
+    @Test fun syncIsAlwaysSaid() {
+        PhoneLink.show(score)
+        app()
+        rule.onNodeWithText("SYNCED").assertExists()
+        shot("sync_ok")
+        rule.mainClock.autoAdvance = false
+        for ((sync, word) in listOf(app.padelumpire.watch.Sync.SENDING to "SENDING…", app.padelumpire.watch.Sync.LATE to "DELAYED…")) {
+            PhoneLink.show(score, sync = sync)
+            rule.mainClock.advanceTimeBy(300)
+            rule.onNodeWithText(word).assertExists()
+            shot("sync_${sync.name.lowercase()}")
+        }
+        rule.mainClock.autoAdvance = true
+        PhoneLink.show(score, PhoneLink.Status.NO_PHONE)
+        rule.waitForIdle()
+        rule.onNodeWithText("NOT SYNCED").assertExists()
+        shot("sync_lost")
+    }
+
+    @Test fun vibrationStrengthIsKept() {
+        PhoneLink.show(score)
+        app()
+        assertEquals(Buzz.Strength.STRONG, Buzz.strength(rule.activity))
+        rule.onRoot().performTouchInput { swipeUp() }; rule.waitForIdle()
+        rule.onNodeWithContentDescription("MATCH").performClick(); rule.waitForIdle()
+        tap("Vibration")
+        shot("vibration")
+        assertEquals(Buzz.Strength.NORMAL, Buzz.strength(rule.activity))
+        tap("Vibration")
+        assertEquals(Buzz.Strength.OFF, Buzz.strength(rule.activity))
+        assertEquals("only the watch changes, nothing is sent", emptyList<String>(), sent)
+    }
+}

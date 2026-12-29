@@ -22,6 +22,8 @@ object WatchProtocol {
     const val SERVE_THEM = "serve:them"
     /** Asks the phone to publish the score again (the watch app just opened). */
     const val HELLO = "hello"
+    /** The watch checks the link while it is on screen; the phone answers like [HELLO], and shows that a watch is there. */
+    const val BEAT = "hello:beat"
     /** A new match with the same players (the phone then asks who serves first). */
     const val NEW_MATCH = "new"
     /** One more set after the match ended. */
@@ -44,6 +46,12 @@ object WatchProtocol {
     fun serverPlayer(team: String, side: String) = "serverplayer:$team:$side"
     /** One step on a number: kind is points, games or sets; team us or them; delta +1 or -1 ("edit:games:us:-1"). */
     fun edit(kind: String, team: String, delta: Int) = "edit:$kind:$team:${if (delta > 0) "+1" else "-1"}"
+
+    /**
+     * A command with its own number, so the phone can say which commands it took ([WatchScore.acks]) and never does
+     * the same one twice when the watch sends it again. Older phones ignore the extra part.
+     */
+    fun numbered(cmd: String, id: String) = "$cmd:#$id"
 
     val LANGUAGES = listOf("EN" to "English", "ES" to "Español", "CA" to "Català")
 
@@ -102,7 +110,8 @@ data class WatchScore(
     val serverCountry: String = "",
     /** The holder’s team is nearest (bottom) in an upright view; old phones default to Team A. */
     val nearTeam: String = "us",
-
+    /** The numbers of the last commands the phone took. Null: an older phone, where any new score is the answer. */
+    val acks: List<String>? = null,
 ) {
     val nearIsUs: Boolean get() = nearTeam != "them"
     fun uprightTeamAt(bottom: Boolean): String = if (bottom == nearIsUs) "us" else "them"
@@ -114,6 +123,56 @@ data class WatchScore(
 
     companion object {
         fun decode(s: String): WatchScore? = runCatching { WatchProtocol.json.decodeFromString<WatchScore>(s) }.getOrNull()
+    }
+}
+
+/** Whether the watch and the phone agree right now, as the watch shows it. */
+enum class Sync { SYNCED, SENDING, LATE, LOST }
+
+/**
+ * Follows the watch's commands until the phone confirms each one, and the link checks in between. Plain logic with the
+ * time passed in, so it can be tested without a watch.
+ */
+class SyncTracker {
+    class Pending(val id: String, val cmd: String, val sentAt: Long) { var resent = false }
+    private val waiting = LinkedHashMap<String, Pending>()
+    private var missedBeats = 0
+    private var lost = false
+    private var phoneNumbers = false
+
+    @Synchronized fun sent(id: String, cmd: String, now: Long) { waiting[id] = Pending(id, cmd, now) }
+
+    /** A score came from the phone, live. True when it confirmed at least one of the watch's commands. */
+    @Synchronized fun heard(acks: List<String>?): Boolean {
+        missedBeats = 0
+        lost = false
+        phoneNumbers = acks != null
+        val before = waiting.size
+        if (acks == null) waiting.clear() else acks.forEach { waiting.remove(it) }
+        return waiting.size < before
+    }
+
+    @Synchronized fun missedBeat() { if (++missedBeats >= 2) lost = true }
+
+    /** The phone is out of reach, or never answered: nothing is waiting any more. */
+    @Synchronized fun gone() { waiting.clear(); lost = true }
+
+    /** Commands to send once more: late, not sent again yet, and the phone knows numbers, so it can't count one twice. */
+    @Synchronized fun toResend(now: Long): List<Pending> =
+        if (!phoneNumbers) emptyList() else waiting.values.filter { !it.resent && now - it.sentAt >= LATE_MS }.onEach { it.resent = true }
+
+    @Synchronized fun gaveUp(now: Long): Boolean = waiting.values.any { now - it.sentAt >= LOST_MS }
+
+    @Synchronized fun state(now: Long): Sync = when {
+        lost -> Sync.LOST
+        waiting.values.any { now - it.sentAt >= LATE_MS } || missedBeats > 0 -> Sync.LATE
+        waiting.isNotEmpty() -> Sync.SENDING
+        else -> Sync.SYNCED
+    }
+
+    companion object {
+        const val LATE_MS = 1_500L
+        const val LOST_MS = 4_500L
     }
 }
 

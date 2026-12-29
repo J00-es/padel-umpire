@@ -32,8 +32,8 @@ android {
         // The phone adds 2,000,000 so it always outnumbers the watch build, which has the same app id: a phone
         // build then installs over a watch file put on a phone by mistake (keeping the saved matches), and the
         // watch file can no longer replace the phone app.
-        versionCode = 2_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 9)
-        versionName = "4.8"
+        versionCode = 2_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 10)
+        versionName = "4.9"
     }
 
     signingConfigs {

@@ -118,5 +118,60 @@ class WatchSharedTest {
         assertEquals(m.setSummaries().map { it.first }, back.setSummaries().map { it.first })
         assertEquals(m.heart, back.heart)
     }
-}
 
+    @Test fun syncFollowsEachTapUntilThePhoneConfirmsIt() {
+        val t = SyncTracker()
+        t.heard(emptyList())
+        assertEquals(Sync.SYNCED, t.state(0))
+        t.sent("a1", "point:us", 1_000)
+        t.sent("a2", "point:them", 1_100)
+        assertEquals(Sync.SENDING, t.state(1_200))
+        // A score that doesn't name the tap (a point by voice) is not its confirmation.
+        assertEquals(false, t.heard(listOf("zz")))
+        assertEquals(Sync.SENDING, t.state(1_300))
+        // Both confirmed by one score, as when two quick taps arrive together.
+        assertEquals(true, t.heard(listOf("a1", "a2")))
+        assertEquals(Sync.SYNCED, t.state(9_000))
+    }
+
+    @Test fun lateTapIsSentAgainOnceThenGivenUp() {
+        val t = SyncTracker()
+        t.heard(emptyList())
+        t.sent("a1", "point:us", 0)
+        assertEquals(0, t.toResend(1_000).size)
+        assertEquals(Sync.LATE, t.state(1_600))
+        assertEquals(listOf("a1"), t.toResend(1_600).map { it.id })
+        assertEquals(0, t.toResend(2_000).size)
+        assertEquals(false, t.gaveUp(4_000))
+        assertTrue(t.gaveUp(4_500))
+        t.gone()
+        assertEquals(Sync.LOST, t.state(4_600))
+        t.heard(emptyList())
+        assertEquals(Sync.SYNCED, t.state(4_700))
+    }
+
+    @Test fun olderPhoneIsNeverSentTheSameTapTwice() {
+        val t = SyncTracker()
+        t.heard(null)
+        t.sent("a1", "point:us", 0)
+        assertEquals(0, t.toResend(2_000).size)
+        assertEquals(true, t.heard(null))
+        assertEquals(Sync.SYNCED, t.state(2_100))
+    }
+
+    @Test fun oneMissedCheckIsLateTwoAreLost() {
+        val t = SyncTracker()
+        t.heard(emptyList())
+        t.missedBeat()
+        assertEquals(Sync.LATE, t.state(0))
+        t.missedBeat()
+        assertEquals(Sync.LOST, t.state(0))
+    }
+
+    @Test fun acksRoundTripAndOlderPhonesHaveNone() {
+        val a = WatchScore("m1", "BLUE", "RED", "30", "15", 4, 3, 1, 0, 2, "us", acks = listOf("k-1"))
+        assertEquals(listOf("k-1"), WatchScore.decode(a.encode())?.acks)
+        assertNull(WatchScore.decode("""{"matchId":"m","nameA":"","nameB":"","pointsA":"0","pointsB":"0","gamesA":0,"gamesB":0,"setsA":0,"setsB":0,"setNumber":1,"server":"us"}""")!!.acks)
+        assertEquals("point:them:#k-1", WatchProtocol.numbered(WatchProtocol.POINT_THEM, "k-1"))
+    }
+}

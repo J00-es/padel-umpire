@@ -3,6 +3,8 @@ package app.padelumpire.wear
 import android.content.Context
 import android.os.SystemClock
 import app.padelumpire.watch.Moment
+import app.padelumpire.watch.Sync
+import app.padelumpire.watch.SyncTracker
 import app.padelumpire.watch.WatchProtocol
 import app.padelumpire.watch.WatchScore
 import app.padelumpire.watch.moment
@@ -38,7 +40,13 @@ object PhoneLink {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var started = false
-    private var lastOwnTap = 0L
+
+    /** Does the phone have what the watch shows? Follows every tap until the phone confirms it. */
+    private val _sync = MutableStateFlow(Sync.LATE)
+    val sync: StateFlow<Sync> = _sync
+    private val tracker = SyncTracker()
+    private val session = (SystemClock.elapsedRealtime() xor System.nanoTime()).toString(36).takeLast(5)
+    private var counter = 0
     /** When the phone app last sent a score (it answers "hello" and every point or undo with one). */
     @Volatile private var lastHeard = 0L
     private lateinit var app: Context
@@ -57,7 +65,7 @@ object PhoneLink {
             runCatching {
                 val items = Wearable.getDataClient(app).dataItems.await()
                 items.filter { it.uri.path == WatchProtocol.SCORE_PATH }.lastOrNull()
-                    ?.let { read(DataMapItem.fromDataItem(it).dataMap.getString("json")) }
+                    ?.let { read(DataMapItem.fromDataItem(it).dataMap.getString("json"), live = false) }
                 items.release()
             }
         }
@@ -69,16 +77,46 @@ object PhoneLink {
     /** The phone app answers within a moment when it is open; if it doesn't, say so on the watch instead of a score that looks stuck. */
     private fun expectAnswer(sentAt: Long, waitMs: Long) = scope.launch {
         delay(waitMs)
-        if (lastHeard < sentAt && _status.value != Status.NO_PHONE) _status.value = Status.NO_APP
+        if (lastHeard < sentAt && _status.value != Status.NO_PHONE) lose(Status.NO_APP)
+    }
+
+    /** The link is down: say so on the screen, and once on the wrist. */
+    private fun lose(why: Status) {
+        val news = _sync.value != Sync.LOST && _score.value?.winner == null && _score.value != null
+        tracker.gone()
+        _status.value = why
+        _sync.value = Sync.LOST
+        if (news) Buzz.lost(app)
+    }
+
+    /**
+     * Checks the link while PadelPop is on the watch screen, so "synced" is true even when nobody has scored for a
+     * while, and the watch finds the phone again by itself.
+     */
+    suspend fun beat() {
+        if (!started) return
+        val at = SystemClock.uptimeMillis()
+        if (!sendTo(WatchProtocol.COMMAND_PATH, WatchProtocol.BEAT.toByteArray())) return
+        delay(3_000)
+        if (lastHeard >= at) return
+        tracker.missedBeat()
+        if (tracker.state(SystemClock.uptimeMillis()) == Sync.LOST) { if (_status.value != Status.NO_PHONE) lose(Status.NO_APP) }
+        else _sync.value = tracker.state(SystemClock.uptimeMillis())
     }
 
     /** For tests and the preview. */
-    fun show(s: WatchScore?, status: Status = Status.CONNECTED) { _score.value = s; if (s != null) _status.value = status }
+    fun show(s: WatchScore?, status: Status = Status.CONNECTED, sync: Sync = if (status == Status.CONNECTED) Sync.SYNCED else Sync.LOST) {
+        _score.value = s; _sync.value = sync; if (s != null) _status.value = status
+    }
 
-    private fun read(json: String?) {
+    /** [live] is false for the score kept from before: it is shown, but it doesn't mean the phone is there now. */
+    private fun read(json: String?, live: Boolean = true) {
         val s = json?.let { WatchScore.decode(it) } ?: return
+        if (!live) { if (_score.value == null) _score.value = s; return }
         val before = _score.value
         _score.value = s
+        val confirmed = tracker.heard(s.acks)
+        _sync.value = tracker.state(SystemClock.uptimeMillis())
         lastHeard = SystemClock.uptimeMillis()
         _status.value = Status.CONNECTED
         if (!::app.isInitialized) return
@@ -86,22 +124,32 @@ object PhoneLink {
             Moment.MATCH -> Buzz.match(app)
             Moment.SET -> Buzz.set(app)
             Moment.GAME -> Buzz.game(app)
-            // A point the watch itself scored already ticked; points from the phone (voice, taps, clicker) buzz once.
-            Moment.POINT -> if (SystemClock.uptimeMillis() - lastOwnTap > 1500) Buzz.point(app)
-            Moment.NONE -> {}
+            // Your own tap ticked when sent; this firmer buzz is the phone saying the point counted. Points from the
+            // phone (voice, taps, clicker) feel the same: the score moved.
+            Moment.POINT -> Buzz.point(app)
+            Moment.NONE -> if (confirmed && before != null && before.matchId == s.matchId && s.rallies < before.rallies) Buzz.undo(app)
         }
     }
 
-    /** Sends one command to the phone. Returns false when no phone is connected. */
+    /**
+     * Sends one command to the phone and follows it until the phone confirms it: late after 1.5 s (then it is sent once
+     * more, which can't count twice), given up after 4.5 s. Returns false when no phone is connected.
+     */
     suspend fun send(cmd: String): Boolean {
         if (!::app.isInitialized) return false
-        val now = SystemClock.uptimeMillis()
-        val point = cmd == WatchProtocol.POINT_US || cmd == WatchProtocol.POINT_THEM
-        if (point) lastOwnTap = now
-        val ok = sendTo(WatchProtocol.COMMAND_PATH, cmd.toByteArray())
-        // A point (or an undo with points to take back) always changes the score, so the phone always answers it.
-        if (ok && (point || (cmd == WatchProtocol.UNDO && (_score.value?.rallies ?: 0) > 0))) expectAnswer(now, 2_500)
-        return ok
+        if (cmd == WatchProtocol.HELLO) return sendTo(WatchProtocol.COMMAND_PATH, cmd.toByteArray())
+        val id = "$session-${++counter}"
+        val full = WatchProtocol.numbered(cmd, id)
+        tracker.sent(id, full, SystemClock.uptimeMillis())
+        _sync.value = tracker.state(SystemClock.uptimeMillis())
+        scope.launch {
+            delay(SyncTracker.LATE_MS + 20)
+            _sync.value = tracker.state(SystemClock.uptimeMillis())
+            tracker.toResend(SystemClock.uptimeMillis()).forEach { sendTo(WatchProtocol.COMMAND_PATH, it.cmd.toByteArray()) }
+            delay(SyncTracker.LOST_MS - SyncTracker.LATE_MS)
+            if (tracker.gaveUp(SystemClock.uptimeMillis())) lose(if (_status.value == Status.NO_PHONE) Status.NO_PHONE else Status.NO_APP)
+        }
+        return sendTo(WatchProtocol.COMMAND_PATH, full.toByteArray())
     }
 
     suspend fun sendStats(json: String) = sendTo(WatchProtocol.STATS_PATH, json.toByteArray())
@@ -116,7 +164,7 @@ object PhoneLink {
         val client = Wearable.getMessageClient(app)
         suspend fun to(ids: List<String>) = ids.isNotEmpty() && ids.map { runCatching { client.sendMessage(it, path, data).await(); true }.getOrDefault(false) }.any { it }
         val ok = runCatching { to(phones) || to(findPhones()) }.getOrDefault(false)
-        if (!ok) _status.value = Status.NO_PHONE
+        if (!ok) lose(Status.NO_PHONE)
         return ok
     }
 

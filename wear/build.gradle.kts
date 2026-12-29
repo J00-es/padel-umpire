@@ -16,8 +16,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // Same app id as the phone app, so Play needs its own numbers: 1,000,000 + the phone's.
-        versionCode = 1_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 6)
-        versionName = "2.4-watch"
+        versionCode = 1_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 7)
+        versionName = "2.5-watch"
     }
 
     signingConfigs {

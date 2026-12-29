@@ -35,6 +35,14 @@ jobs:
         run: npm ci && npm run build
       - name: Watch protocol, UI, perspective and scoring tests
         run: ./gradlew --no-daemon :engine:jvmTest :watchshared:test :wear:testDebugUnitTest
+      - name: Keep the pictures of the watch screens
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: watch-screens
+          path: wear/build/screens/*.png
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Build signed debug phone and watch APKs
         run: |
           ./gradlew --no-daemon :pop:assembleDebug :wear:assembleDebug

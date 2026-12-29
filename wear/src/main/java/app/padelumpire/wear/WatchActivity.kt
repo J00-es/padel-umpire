@@ -13,6 +13,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.wear.ambient.AmbientLifecycleObserver
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -51,6 +52,15 @@ class WatchActivity : ComponentActivity() {
                     val live = sc != null && sc.winner == null
                     if (live && !wasLive) startMatch()
                     wasLive = live
+                }
+            }
+        }
+        // Checks that the phone is still there while PadelPop is on screen, less often when the screen is dimmed.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(if (ambient) 27_000 else 7_000)
+                    PhoneLink.beat()
                 }
             }
         }
