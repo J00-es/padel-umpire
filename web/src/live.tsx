@@ -3,6 +3,7 @@
 // allows it (the scoring phone applies those taps, so its umpire still calls every point), and can turn on push alerts,
 // which an iPhone also shows on its paired Apple Watch. No accounts: the code expires a few hours after the last point.
 
+import { haptics } from './haptics'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import qrcode from 'qrcode-generator'
 import { T, type Lg } from './i18n'
@@ -267,6 +268,8 @@ export function LiveView(p: { s: S; code: string; back: () => void }) {
   const [gone, setGone] = useState(false)
   const [offline, setOffline] = useState(false)
   const [sent, setSent] = useState<number | null>(null)
+  /** What became of the last tap: on its way, slow, counted, or never answered. */
+  const [sync, setSync] = useState<'' | 'sending' | 'late' | 'ok' | 'lost'>('')
   const alerts = useAlerts(p.code, l)
   useEffect(() => {
     let live = true, t = 0
@@ -285,13 +288,19 @@ export function LiveView(p: { s: S; code: string; back: () => void }) {
   }, [p.code])
   const v = data?.s
   // A tap waits for the scoring phone to take it (the rally count moves on), or gives up after a few seconds.
-  useEffect(() => { if (sent != null && v && v.rallies !== sent) setSent(null) }, [v?.rallies])
-  useEffect(() => { if (sent == null) return; const t = setTimeout(() => setSent(null), 5000); return () => clearTimeout(t) }, [sent])
+  useEffect(() => { if (sent != null && v && v.rallies !== sent) { setSent(null); setSync('ok'); haptics.point() } }, [v?.rallies])
+  useEffect(() => { 
+    if (sent == null) return
+    const slow = setTimeout(() => setSync('late'), 5000)
+    const t = setTimeout(() => { setSent(null); setSync('lost'); haptics.failed() }, 10000)
+    return () => { clearTimeout(slow); clearTimeout(t) }
+  }, [sent])
+  useEffect(() => { if (sync !== 'ok') return; const t = setTimeout(() => setSync(''), 3000); return () => clearTimeout(t) }, [sync])
   const tap = (cmd: 'point:us' | 'point:them' | 'undo') => {
     if (!v || sent != null) return
-    setSent(v.rallies)
-    navigator.vibrate?.(30)
-    void call({ op: 'tap', code: p.code, cmd: `${cmd}:${v.rallies}` }).catch(() => setSent(null))
+    setSent(v.rallies); setSync('sending')
+    haptics.sent()
+    void call({ op: 'tap', code: p.code, cmd: `${cmd}:${v.rallies}` }).catch(() => { setSent(null); setSync('lost'); haptics.failed() })
   }
   const canScore = !!data?.ctl && !!v && !v.winner && !v.askServe
 
@@ -336,7 +345,10 @@ export function LiveView(p: { s: S; code: string; back: () => void }) {
                     <button class="live-tap red it" disabled={sent != null} onClick={() => tap('point:them')}><small>{tr(l, 'POINT', 'PUNTO')}</small>{v.nameB}</button>
                   </div>
                   <div class="chips center"><Chip label={tr(l, 'UNDO', 'DESHACER')} on={false} onClick={() => tap('undo')} /></div>
-                  {sent != null && <p style={{ textAlign: 'center' }}>{tr(l, 'Sent. Waiting for the scoring phone…', 'Enviado. Esperando al móvil que apunta…')}</p>}
+                  <p class={`live-sync ${sync}`} role="status" data-test="liveSync">{sync === 'sending' ? tr(l, 'Sent. Waiting for the scoring phone…', 'Enviado. Esperando al móvil que apunta…')
+                    : sync === 'late' ? tr(l, 'Delayed. Still waiting for the scoring phone…', 'Con retraso. Seguimos esperando al móvil que apunta…')
+                    : sync === 'ok' ? tr(l, '✓ Synced: the scoring phone has it.', '✓ Sincronizado: el móvil que apunta ya lo tiene.')
+                    : sync === 'lost' ? tr(l, 'Not synced: the scoring phone has not answered. Check the score before you tap again.', 'Sin sincronizar: el móvil que apunta no ha respondido. Comprueba el marcador antes de volver a tocar.') : ''}</p>
                 </div>
               )}
             </>

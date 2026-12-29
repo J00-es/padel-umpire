@@ -515,3 +515,37 @@ details > * + * { margin-top: 8px; }
 .board.tall .serve-foot-group.named { flex-direction:column; align-items:flex-start; }
 .board.tall .foot-server-name { max-width:100%; }
 
+
+/* Upright boards: the players where they stand, the scorekeeper's team at the bottom. */
+.wic { width: 1.15em; height: 1.15em; flex: none; }
+.stand { position: absolute; z-index: 1; left: 3.5%; right: 3.5%; display: flex; justify-content: space-between; gap: 39%; pointer-events: none; font: 800 clamp(13px, 4.1cqw, 22px)/1.15 Roboto, 'Helvetica Neue', Arial, sans-serif; letter-spacing: .03em; }
+.stand-p { min-width: 0; display: flex; align-items: center; gap: .3em; flex: 0 1 auto; opacity: .85; }
+.stand-p b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: inherit; }
+.stand-p.me { opacity: 1; padding: .2em .6em; border-radius: 99px; border: 2px solid currentColor; background: #0006; }
+.cboard .up .stand { top: 7cqw; transform: translateY(-50%); }
+.cboard .low .stand { bottom: 2.6cqw; }
+/* The near team's serve moves up by the net, opposite the far team's, and leaves the corner to the player. */
+.cboard.tall .chalf.low.stands .cserver-cluster { bottom: auto; top: 2.6cqw; }
+.cboard.tall .chalf.low.stands > .cserve { bottom: auto; top: 3cqw; }
+.aboard .is-top .stand { top: calc(36% + 3.2cqw); transform: translateY(-50%); }
+.aboard .is-bottom .stand { bottom: calc(36% + 3.2cqw); transform: translateY(50%); }
+.board.tall .stands .stand { position: relative; left: auto; right: auto; flex: none; box-sizing: border-box; padding: 10px 14px 0; gap: 12%; font: inherit; line-height: 1.2; font-size: clamp(20px, 6.6vw, 30px); color: var(--name); }
+.board.tall .half.low.stands { flex-direction: column-reverse; }
+.board.tall .half.low.stands .stand { padding: 0 14px 10px; }
+.board.tall .half.low.stands .foot { bottom: auto; top: 12px; }
+.wpill { position: absolute; z-index: 5; display: inline-flex; align-items: center; gap: .35em; padding: 3px 9px; border-radius: 99px; background: #0B0A16D9; font: 800 11px/1.3 Roboto, 'Helvetica Neue', Arial, sans-serif; letter-spacing: .05em; white-space: nowrap; pointer-events: none; color: #7BE33D; border: 1px solid #7BE33D80; }
+.wpill.lost { color: #fff; background: #C41D35; border-color: #fff; }
+.tall > .wpill { left: 50%; bottom: 70px; transform: translateX(-50%); }
+.wide > .wpill { left: 10px; top: 8px; }
+.hold-g { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 6px 0; }
+.dlg .hold-g { grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.hold-b { min-height: 50px; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 6px; border-radius: 12px; border: 2px solid #2F8BFF; background: #0B0A16; color: #fff; cursor: pointer; }
+.hold-b.b { border-color: #FF3550; }
+.hold-b > span { min-width: 0; display: flex; flex-direction: column; align-items: center; }
+.hold-b b { max-width: 100%; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hold-b small { font: 700 10px/1.2 Roboto, Arial, sans-serif; letter-spacing: .04em; color: #C9C2EA; }
+.hold-b.on { background: #E6FF1A; border-color: #E6FF1A; color: #14130A; }
+.hold-b.on small { color: #14130A; }
+.live-sync { min-height: 1.4em; text-align: center; }
+.live-sync.ok { color: #7BE33D; } .live-sync.late { color: #FFA02E; } .live-sync.lost { color: #FF8A9A; }
+.tiles3 .span3 { grid-column: span 3; }

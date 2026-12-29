@@ -17,6 +17,15 @@ export const speechCode = (l: Lg): string => ({ EN: 'en-GB', ES: 'es-ES', CA: 'c
 type Row = [ca: string]
 const D: Record<string, Row> = {
   '1 SET': ['1 SET'],
+  'YOU': ['TU'],
+  'SYNCED': ['EN SINC'],
+  'NO WATCH': ['SENSE RELLOTGE'],
+  'WHO HAS THE WATCH?': ['QUI PORTA EL RELLOTGE?'],
+  'NOT CHOSEN': ['SENSE TRIAR'],
+  'Or the phone. Their team is at the bottom of the upright scoreboard.': ["O el mòbil. El seu equip queda a baix al marcador vertical."],
+  '✓ Synced: the scoring phone has it.': ['✓ Sincronitzat: el mòbil que apunta ja ho té.'],
+  'Not synced: the scoring phone has not answered. Check the score before you tap again.': ["No sincronitzat: el mòbil que apunta no ha respost. Comprova el marcador abans de tornar a tocar."],
+  'Delayed. Still waiting for the scoring phone…': ['Amb retard. Encara esperant el mòbil que apunta…'],
   'BEST OF {}': ['AL MILLOR DE {}'],
   'GOLDEN POINT': ["PUNT D'OR"],
   'ADVANTAGE': ['AVANTATGE'],

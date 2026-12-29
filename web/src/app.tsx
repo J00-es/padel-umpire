@@ -19,7 +19,9 @@ import { Versus, type Duo } from './vs'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
-import { inApp, nativeClicker, onWatch, publishWatch } from './native'
+import { inApp, nativeClicker, onWatch, publishWatch, watchState } from './native'
+import { feelMoment, haptics } from './haptics'
+import { holderPick, holderSlot, lineupNames, type Holder, type Slot } from './holder'
 import { avatarPng } from './watchav'
 import { Insights } from './insights/report'
 import { f, W, type Row } from './insights/copy'
@@ -103,15 +105,11 @@ function playerCountry(name?: string): string {
   if ((me.name.trim() && n === me.name.trim().toUpperCase())) return countryCode(me.country)
   return countryCode(roster.byName(n)?.country)
 }
-/** In portrait, the player's own end is nearest the phone holder. The score identities never move. */
+/** Where the person keeping score plays (the one with the watch), or null when nobody said. */
+const holderAt = (s: S): Slot | null => holderSlot(lineupNames(s.lineup), holderPick.get(), profileOf().name)
+/** In portrait, the scorekeeper's own end is nearest them. The score identities never move. */
 function holderTeam(s: S): Team {
-  const me = profileOf().name.trim().toUpperCase()
-  const name = me
-  if (!name) return 'US'
-  const L = s.lineup ?? {}
-  const has = (players: unknown[]) => players.some(n => String(n ?? '').trim().toUpperCase() === name)
-  const a = has([L.usLeft, L.usRight]), b = has([L.themLeft, L.themRight])
-  return b && !a ? 'THEM' : 'US'
+  return (holderAt(s) ?? 0) >= 2 ? 'THEM' : 'US'
 }
 function otherTeam(team: Team): Team { return team === 'US' ? 'THEM' : 'US' }
 const profileLook = (p: Profile, shirt?: string): Look => ({ skin: SKINS[p.skin], hair: HAIRS[p.hair], shirt: shirt ?? KITS[p.kit], style: STYLES[p.style] })
@@ -183,8 +181,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
 
   const now = () => Date.now()
   const act = {
-    tap: (team: Team) => { clearTimeout(readLater.current); announcer.unlock(); match.tap(team, now()); flush(); navigator.vibrate?.(30) },
-    undo: () => { announcer.unlock(); match.undo(now()); flush(); navigator.vibrate?.([20, 40, 20]) },
+    tap: (team: Team) => { clearTimeout(readLater.current); announcer.unlock(); haptics.point(); match.tap(team, now()); flush() },
+    undo: () => { announcer.unlock(); match.undo(now()); flush(); haptics.undo() },
     /** A clicker press that joined the pattern before it: take that point back without a word. */
     undoQuiet: () => { announcer.stop(); match.undoQuiet(now()); flush() },
     firstServer: (t: Team) => { announcer.unlock(); match.chooseFirstServer(t, now()); flush() },
@@ -216,6 +214,12 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       flush()
     },
   }
+
+  const feltRef = useRef<View | null>(null)
+  useEffect(() => { feelMoment(feltRef.current, view); feltRef.current = view }, [view])
+  // Who keeps score decides which team is at the bottom, on the phone and on the watch.
+  const [holder, setHolderState] = useState<Holder | null>(() => holderPick.get())
+  const setHolder = (h: Holder | null) => { holderPick.set(h); setHolderState(h) }
 
   // Voice commands.
   useEffect(() => {
@@ -283,9 +287,20 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     return () => { live = false }
   }, [avKey])
   const avRef = useRef(watchAv); avRef.current = watchAv
-  useEffect(() => { publishWatch(watchScore(settings, view, watchAv)) }, [view, settings, watchAv, theme])
+  // The numbers of the watch's last commands: sent back with the score, so the watch knows each tap arrived.
+  const acks = useRef<string[]>([])
+  useEffect(() => { publishWatch({ ...watchScore(settings, view, watchAv), acks: acks.current }) }, [view, settings, watchAv, theme, holder])
   const goRef = useRef<(to: Screen) => void>(() => {})
-  useEffect(() => onWatch(cmd => {
+  useEffect(() => onWatch(full => {
+    const [cmd, id] = full.split(':#')
+    const answer = (force: boolean) => publishWatch({ ...watchScore(sRef.current, viewRef.current, avRef.current), acks: acks.current }, force)
+    if (id) {
+      // Sent again because our answer was late: it already counted, so only answer.
+      if (acks.current.includes(id)) { answer(true); return }
+      acks.current = [...acks.current.slice(-11), id]
+      // A command that changes nothing still gets its answer.
+      setTimeout(() => answer(false), 80)
+    }
     const a = actRef.current, v = viewRef.current, s = sRef.current
     const team = (t: string): Team => t === 'them' ? 'THEM' : 'US'
     const [verb, x, y, z] = cmd.split(':')
@@ -321,7 +336,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
         break
       case 'vol': announcer.loudness = Math.min(400, Math.max(25, announcer.loudness + (x === '-' ? -25 : 25))); a.read(); break
       case 'lang': if (LANGS.some(l => l.id === x)) a.settings({ voiceLanguage: x }); break
-      case 'hello': publishWatch(watchScore(s, v, avRef.current), true); break
+      case 'hello': answer(true); break
     }
   }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }), [])
   // Live score sharing: the score goes to the relay, and taps from other phones score here (with the rally count
@@ -402,10 +417,10 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       if (live) go('score')
       else { act.settings({ usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
     }} />; break
-    case 'add': body = <AddPlayers {...common} act={act} back={goBack} />; break
+    case 'add': body = <AddPlayers {...common} holder={holder} setHolder={setHolder} act={act} back={goBack} />; break
     case 'vs': body = <Vs s={settings} play={startMatch} />; break
     case 'score': body = <Score s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
-    case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} />; break
+    case 'paused': body = <Paused {...common} setHolder={setHolder} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} />; break
     case 'share': body = <ShareScreen s={settings} share={share} setShare={setShare} watchers={watchers} back={goBack} say={say} />; break
     case 'follow': body = followCode && <LiveView s={settings} code={followCode} back={() => go('home')} />; break
     case 'announcer': body = <Announcer s={settings} act={act} back={goBack} go={go} />; break
@@ -624,7 +639,7 @@ function SoundToggle(p: { s: S }) {
 
 type Entry = { name: string; player?: Player; isMe?: boolean }
 
-function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
+function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void; holder: Holder | null; setHolder: (h: Holder | null) => void }) {
   const { s, act } = p
   const v = useViewport()
   // Every new match starts with four empty slots; the saved players wait in the roster below.
@@ -660,6 +675,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     if (prev >= 0 && prev !== at) a[prev] = a[at]
     a[at] = name
     setNames(a)
+    // The place was picked before it had a name: the pick is this person now.
+    if (p.holder && !p.holder.name && p.holder.slot === at) p.setHolder({ name, slot: at as Slot })
     for (let k = 1; k <= 4; k++) { const j = (at + k) % 4; if (!a[j]) { setAt(j); return } }
   }
   const tapSlot = (i: number) => {
@@ -748,6 +765,9 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       {stepper(tr(s, 'MATCH', 'PARTIDO'), [1, 2, 3].map(n => setsLabel(s, n)), sets - 1, k => act.settings({ setsToWin: k + 1 }))}
       {stepper(tr(s, 'AT 40–40', 'EN 40–40'), [ruleLabel(s, 'ADVANTAGE'), ruleLabel(s, 'GOLDEN_POINT')], golden ? 1 : 0,
         k => act.settings({ deuceRule: k ? 'GOLDEN_POINT' : 'ADVANTAGE' }))}
+      <span class="rules-t it">{tr(s, 'WHO HAS THE WATCH?', '¿QUIÉN LLEVA EL RELOJ?')}</span>
+      <HolderChoice s={s} names={names} at={holderSlot(names, p.holder, me.name)} pick={p.setHolder} />
+      <p class="cs-hint">{tr(s, 'Or the phone. Their team is at the bottom of the upright scoreboard.', 'O el móvil. Su equipo queda abajo en el marcador vertical.')}</p>
     </div>
   )
   return (
@@ -924,6 +944,9 @@ type BoardProps = {
   editServer?: (team: Team) => void
 }
 
+/** An upright board with someone to show on it. */
+const standing = (p: BoardProps) => p.portrait && !p.embed && (holderAt(p.s) != null || lineupNames(p.s.lineup).some(Boolean))
+
 function hasServingPlayer(p: BoardProps, t: Team) {
   return !p.v.winner && p.v.server === t && !!(p.embed || p.editServer)
     && (!!String(p.v.serverName ?? '').trim() || serverPlayers(p.s, t).length > 0)
@@ -936,6 +959,44 @@ function ServerNameBubble(p: { board: BoardProps; team: Team; className: string 
     aria-label={tr(s, `${name}, edit serving player`, `${name}, cambiar jugador que saca`)}
     onPointerDown={stop} onPointerUp={stop} onWheel={stop} onKeyDown={stop} onKeyUp={stop}
     onClick={e => { e.stopPropagation(); editServer?.(p.team) }}><NameFlag name={name} country={playerCountry(String(v.serverName ?? ''))} lg={s.language}/></button>
+}
+
+const WatchIcon = () => <svg class="wic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="6" /><path d="M9 6.5 9.6 3h4.8l.6 3.5M9 17.5l.6 3.5h4.8l.6-3.5" /></svg>
+
+/**
+ * On an upright board, the players where they stand: the scorekeeper's team at the bottom facing up, the others across
+ * the net facing down (so their left is on the screen's right). The scorekeeper has a watch by their name.
+ */
+function Stand(p: { board: BoardProps; team: Team; upper: boolean }) {
+  const { s, portrait, embed } = p.board
+  if (!portrait || embed) return null
+  const names = lineupNames(s.lineup), me = holderAt(s), off = p.team === 'US' ? 0 : 2
+  const one = (i: number, side: 'l' | 'r') => {
+    const mine = me === i
+    if (!names[i] && !mine) return <span class={`stand-p ${side}`} />
+    return <span class={`stand-p ${side} ${mine ? 'me' : ''}`} data-test={mine ? 'holder' : undefined}>{mine && <WatchIcon />}<b>{names[i] || tr(s, 'YOU', 'TÚ')}</b></span>
+  }
+  const left = p.upper ? off + 1 : off, right = p.upper ? off : off + 1
+  return <span class="stand" aria-hidden="true">{one(left, 'l')}{one(right, 'r')}</span>
+}
+
+/** Says whether the watch is in step with this phone. Only there once a watch has checked in. */
+function WatchPill(p: { s: S }) {
+  useNow(5000)
+  const st = watchState()
+  if (st === 'none') return null
+  return <span class={`wpill ${st}`} role="status" data-test="watchSync"><WatchIcon />{st === 'ok' ? tr(p.s, 'SYNCED', 'EN SINC') : tr(p.s, 'NO WATCH', 'SIN RELOJ')}</span>
+}
+
+/** Who keeps score: the four players as they stand, one tap to choose. */
+function HolderChoice(p: { s: S; names: string[]; at: Slot | null; pick: (h: Holder) => void }) {
+  const { s, names } = p
+  const one = (i: Slot) => (
+    <button class={`hold-b ${i < 2 ? 'a' : 'b'} ${p.at === i ? 'on' : ''}`} aria-pressed={p.at === i} data-test={`holder-${i}`} onClick={() => p.pick({ name: names[i], slot: i })}>
+      {p.at === i && <WatchIcon />}<span><b class="it">{names[i] || `P${i + 1}`}</b><small>{i % 2 ? tr(s, 'RIGHT', 'DERECHA') : tr(s, 'LEFT', 'IZQUIERDA')}</small></span>
+    </button>
+  )
+  return <div class="hold-g" role="group" aria-label={tr(s, 'WHO HAS THE WATCH?', '¿QUIÉN LLEVA EL RELOJ?')}>{one(0)}{one(1)}{one(2)}{one(3)}</div>
 }
 
 /** The score as the PadelPop watch app shows it (the watch's WatchScore): Blue is "us", Red is "them". */
@@ -1008,12 +1069,12 @@ function Board(p: BoardProps) {
     const serving = !v.winner && v.server === t
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     return (
-      <div class={`half ${t === 'US' ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+      <div class={`half ${t === upper ? 'up' : 'low'} ${standing(p) ? 'stands' : ''} ${t === 'US' ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t)}, ${pts}${serving ? ', serving' : ''}. Tap to score, double tap or swipe down to take one off.`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
         {serving && v.box && <i class={`szone ${(v.box === 'RIGHT') !== (p.portrait && t === upper) ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
         <i class="stripe" />
-        <span class="name">{namesOf(s, v, t)}</span>
+        {standing(p) ? <Stand board={p} team={t} upper={t === upper} /> : <span class="name">{namesOf(s, v, t)}</span>}
         <span class="pts"><Roll value={pts} /></span>
         <span class="foot">
           {serving && <span class={`serve-foot-group ${hasServingPlayer(p, t) ? 'named' : ''}`}>
@@ -1062,11 +1123,12 @@ function CourtBoard(p: BoardProps) {
     const serving = !v.winner && v.server === t
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     return (
-      <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+      <div class={`chalf ${t === upper ? 'up' : 'low'} ${standing(p) ? 'stands' : ''} ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
         {serving && v.box && <i class={`szone ${(v.box === 'RIGHT') !== (p.portrait && t === upper) ? 'r' : 'l'}`} data-test="serveZone" data-box={v.box} aria-hidden="true" />}
         <span class="cname"><span>{defaultName(s, t, true)}</span></span>
+        <Stand board={p} team={t} upper={t === upper} />
         <span class="cpts"><Roll value={pts} /></span>
         {serving && v.box && (() => {
           const serve = <button class="cserve" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
@@ -1137,6 +1199,7 @@ function AerialBoard(p: BoardProps) {
           {hasName ? <div class="aserver-cluster">{serveButton}<ServerNameBubble board={p} team={t} className="aserver-name" /></div> : serveButton}
         </div>}
         <span class="aname"><span>{defaultName(s, t, true)}</span></span>
+        <Stand board={p} team={t} upper={t === upper} />
         <span class="apts"><Roll value={pts} /></span>
       </div>
     )
@@ -1402,6 +1465,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   const colA = court ? '#E4F44A' : C.blue, colB = court ? '#8FD8FF' : C.red
   const overlay = (
     <>
+      <WatchPill s={s} />
       {(v.lastHeard || p.micNote) && <div class={`heard ${v.lastHeardWasCommand ? 'cmd' : ''}`}>{p.micNote || `“${v.lastHeard}”`}</div>}
       {!panel && <button class="handle" aria-label={tr(s, 'Show the menu', 'Mostrar el menú')} onPointerDown={stop} onPointerUp={stop} onClick={() => setPanel(true)}><i /></button>}
       {panel && (
@@ -1486,11 +1550,13 @@ const defaultName = (s: S, t: Team, court = false) => {
 
 // ---------- Paused settings (SettingsPop.dc.html) ----------
 
-function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number; sharing: string | null }) {
+function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number; sharing: string | null; setHolder: (h: Holder | null) => void }) {
   const { s, v, go, live } = p
   const vp = useViewport()
   const [askQuit, setAskQuit] = useState(false)
   const [askNew, setAskNew] = useState(false)
+  const [askHolder, setAskHolder] = useState(false)
+  const names = lineupNames(s.lineup), at = holderAt(s)
   const fromScore = p.from === 'score'
   const resume = () => go(fromScore || live ? 'score' : 'home')
   // Everything in one column in the middle; the tiles go two or three across with the screen.
@@ -1520,6 +1586,8 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <Tile height={58} title={tr(s, 'NEW MATCH', 'NUEVO PARTIDO')} sub={live ? tr(s, 'ENDS THIS ONE', 'TERMINA ESTE') : tr(s, 'ADD PLAYERS', 'AÑADE JUGADORES')} onClick={() => live ? setAskNew(true) : go('add')} />
             <Tile height={58} title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
             <Tile height={58} title={tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
+            <Tile height={58} title={tr(s, 'WHO HAS THE WATCH?', '¿QUIÉN LLEVA EL RELOJ?')} class={vp.portrait ? 'span2' : 'span3'} subColor={C.yellow} onClick={() => setAskHolder(true)}
+              sub={at == null ? tr(s, 'NOT CHOSEN', 'SIN ELEGIR') : `${names[at] || `P${at + 1}`} · ${at % 2 ? tr(s, 'RIGHT', 'DERECHA') : tr(s, 'LEFT', 'IZQUIERDA')}`} />
           </div>
           <CamButton s={s} go={go} />
           <button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
@@ -1529,6 +1597,15 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
         </div>
       </div>
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { p.act.quit(); setAskQuit(false); go('home') }} />}
+      {askHolder && (
+        <div class="dim" onClick={e => e.target === e.currentTarget && setAskHolder(false)}>
+          <div class="dlg" role="dialog" aria-modal="true">
+            <h2 class="it">{tr(s, 'WHO HAS THE WATCH?', '¿QUIÉN LLEVA EL RELOJ?')}</h2>
+            <p>{tr(s, 'Or the phone. Their team is at the bottom of the upright scoreboard.', 'O el móvil. Su equipo queda abajo en el marcador vertical.')}</p>
+            <HolderChoice s={s} names={names} at={at} pick={h => { p.setHolder(h); setAskHolder(false) }} />
+          </div>
+        </div>
+      )}
       {askNew && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setAskNew(false)}>
           <div class="dlg" role="dialog" aria-modal="true">
