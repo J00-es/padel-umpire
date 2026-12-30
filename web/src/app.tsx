@@ -117,7 +117,7 @@ function playerCountry(name?: string): string {
   const n = (name ?? '').trim().toUpperCase()
   if (!n) return ''
   const me = profileOf()
-  if ((worldEnabled() && isProfileName(n)) || (me.name.trim() && n === me.name.trim().toUpperCase())) return countryCode(me.country)
+  if (((worldEnabled() || local.get('arcadeProfileUsed', false)) && isProfileName(n)) || (me.name.trim() && n === me.name.trim().toUpperCase())) return countryCode(me.country)
   return countryCode(roster.byName(n)?.country)
 }
 /** In portrait, the player's own end is nearest the phone holder. The score identities never move. */
@@ -219,7 +219,12 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     },
     read: () => { announcer.unlock(); match.readScore(now()); flush() },
     /** A new match starts without a word: the board shows who serves. */
-    newMatch: () => { announcer.unlock(); announcer.stop(); match.newMatch(now()); flush(true) },
+    newMatch: () => {
+      announcer.unlock(); announcer.stop(); match.newMatch(now());
+      // Court positions are established at kickoff, not by a later presentation preference.
+      if (webPresentationAvailable()) local.set("scorePresentation", { id: JSON.parse(match.view()).id, redFirst: worldEnabled() })
+      flush(true)
+    },
     quit: () => { match.quitMatch(now()); flush() },
     server: (t: Team) => { match.setServer(t, now()); flush() },
     serverPlayer: (t: Team, side: PlayerSide) => {
@@ -1275,7 +1280,9 @@ const STEP_PX = 44
 function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
   const vp = useViewport()
-  const court = isCourt(p.theme), redFirst = worldEnabled()
+  const court = isCourt(p.theme)
+  const scorePresentation = local.get<{ id: string; redFirst: boolean } | null>("scorePresentation", null)
+  const redFirst = webPresentationAvailable() && !!scorePresentation && scorePresentation.id === v.id && scorePresentation.redFirst
   const [panel, setPanel] = useState(false)
   const [askQuit, setAskQuit] = useState(false)
   const [editing, setEditing] = useState<Start | null>(null)
@@ -1627,7 +1634,7 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <Tile height={58} title={tr(s, 'MATCH RULES', 'REGLAS')} sub={`${setsLabel(s, s.setsToWin)} · ${ruleLabel(s, s.deuceRule)}`} onClick={() => go('rules')} />
             <Tile height={58} title={tr(s, 'NEW MATCH', 'NUEVO PARTIDO')} sub={live ? tr(s, 'ENDS THIS ONE', 'TERMINA ESTE') : tr(s, 'ADD PLAYERS', 'AÑADE JUGADORES')} onClick={() => live ? setAskNew(true) : go('add')} />
             <Tile height={58} title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
-            <Tile height={58} title={webPresentationAvailable()?tr(s,'SCOREBOARD THEME','TEMA DEL MARCADOR'):tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
+            <Tile height={58} title={webPresentationAvailable()?tr(s,'SCORE THEME','MARCADOR'):tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
           </div>
           <CamButton s={s} go={go} />
           <button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
