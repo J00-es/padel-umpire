@@ -105,7 +105,7 @@ export function Social(p: { avatarLogin?: boolean; onAvatarReady?: () => void; l
           {!me && <Join lg={lg} card={p.card} say={p.say} compact onKey={k => push({ v: 'key', key: k })} />}
           <FeedList lg={lg} op="explore" nav={nav} say={p.say} />
         </> : !me ? <Join lg={lg} card={p.card} say={p.say} onKey={k => push({ v: 'key', key: k })} />
-          : tab === 'following' ? <FeedList lg={lg} op="feed" nav={nav} say={p.say} empty={<VoltButton title={t(lg, O.findPlayers)} onClick={() => push({ v: 'search' })} height={60} size={22} />} />
+          : p.avatarLogin ? null : tab === 'following' ? <FeedList lg={lg} op="feed" nav={nav} say={p.say} empty={<VoltButton title={t(lg, O.findPlayers)} onClick={() => push({ v: 'search' })} height={60} size={22} />} />
           : tab === 'you' ? <UserPage lg={lg} handle={me.handle} nav={nav} embedded say={p.say} edit={() => push({ v: 'edit' })} people={(which) => push({ v: 'people', handle: me.handle, which })} />
           : <Alerts lg={lg} nav={nav} />}
       </div>

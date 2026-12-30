@@ -30,7 +30,7 @@ function SpeedField({color}:{color:'red'|'blue'}) {
   </div>
 }
 export function WorldVersus(p:Props){
-  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches || !!document.querySelector('.presentation-beta.beta-still')
   const [phase,setPhase]=useState<Phase>(()=>reduced()?'both':'red')
   const [ready,setReady]=useState(0),[allow,setAllow]=useState(false),[skipped,setSkipped]=useState(false)
   const es=p.friendly.toUpperCase().includes('PARTIDO')

@@ -1,3 +1,4 @@
+import {playerKey} from './beta-keys'
 // The roster for character select: the players you have added, each with a name and, if you want, a photo turned into
 // a cartoon right here on the phone. It lives in this browser only (localStorage): photos are never uploaded and are
 // not part of the Google Drive backup.
@@ -16,12 +17,12 @@ const listeners = new Set<() => void>()
 export const roster = {
   list(): Player[] {
     let all: Player[] = []
-    try { all = JSON.parse(localStorage.getItem(KEY) ?? '[]') } catch { /* start again */ }
-    if (!localStorage.getItem(SEEDED)) {
-      localStorage.setItem(SEEDED, '1')
+    try { all = JSON.parse(localStorage.getItem(playerKey(KEY)) ?? '[]') } catch { /* start again */ }
+    if (!localStorage.getItem(playerKey(SEEDED))) {
+      localStorage.setItem(playerKey(SEEDED), '1')
       const have = new Set(all.map(p => p.name))
       all = [...DEFAULTS.filter(([n]) => !have.has(n)).map(([name, sex]) => ({ id: 'd-' + name.toLowerCase(), name, sex, added: 0 })), ...all]
-      try { localStorage.setItem(KEY, JSON.stringify(all)) } catch { /* full: show them anyway */ }
+      try { localStorage.setItem(playerKey(KEY), JSON.stringify(all)) } catch { /* full: show them anyway */ }
     }
     return all
   },
@@ -32,11 +33,11 @@ export const roster = {
     const at = list.findIndex(x => x.id === p.id)
     const all = list.filter(x => x.name !== p.name || x.id === p.id).map(x => x.id === p.id ? p : x)
     if (at < 0) all.push(p)
-    localStorage.setItem(KEY, JSON.stringify(all))
+    localStorage.setItem(playerKey(KEY), JSON.stringify(all))
     listeners.forEach(f => f())
   },
   remove(id: string) {
-    localStorage.setItem(KEY, JSON.stringify(roster.list().filter(x => x.id !== id)))
+    localStorage.setItem(playerKey(KEY), JSON.stringify(roster.list().filter(x => x.id !== id)))
     listeners.forEach(f => f())
   },
   byName(name: string): Player | undefined {

@@ -1,3 +1,4 @@
+import {playerKey} from './beta-keys'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { Avatar, img, SKINS, HAIRS, KITS, STYLES, type Look } from './kit'
 import { roster } from './roster'
@@ -15,8 +16,8 @@ export type RigPose = 'idle'|'ready'|'emote'
 const STORAGE='pp.worldRigAppearance.v1'
 const norm=(s?:string)=>String(s||'').trim().toUpperCase()
 type SavedAppearance=Partial<RigAppearance>&{headwear?:string;racket?:string;emote?:string}
-function allLooks():Record<string,SavedAppearance>{try{return JSON.parse(localStorage.getItem(STORAGE)||'{}')||{}}catch{return {}}}
-function profileData(){try{return JSON.parse(localStorage.getItem('pp.profile')||'{}')||{}}catch{return {}}}
+function allLooks():Record<string,SavedAppearance>{try{return JSON.parse(localStorage.getItem(playerKey(STORAGE))||'{}')||{}}catch{return {}}}
+function profileData(){try{return JSON.parse(localStorage.getItem(playerKey('pp.profile'))||'{}')||{}}catch{return {}}}
 export function profileRosterName(name?:string){return norm(name===undefined?profileData().name:name)||'YOU'}
 export function isProfileName(name?:string){return !!norm(name)&&norm(name)===profileRosterName()}
 export function avatarKey(name?:string){
@@ -64,11 +65,11 @@ export function readAppearance(key:string,look:Look):RigAppearance{
  if(!saved&&key.startsWith('roster:')){
   const player=roster.list().find(p=>p.id===key.slice(7))
   const legacy=player&&all['player:'+norm(player.name)]
-  if(legacy){saved=legacy;try{all[key]=normalize(legacy,base);localStorage.setItem(STORAGE,JSON.stringify(all))}catch{}}
+  if(legacy){saved=legacy;try{all[key]=normalize(legacy,base);localStorage.setItem(playerKey(STORAGE),JSON.stringify(all))}catch{}}
  }
  return saved?normalize(saved,base):base
 }
-export function saveAppearance(key:string,appearance:RigAppearance){const all=allLooks();all[key]=normalize(appearance,appearance);localStorage.setItem(STORAGE,JSON.stringify(all))}
+export function saveAppearance(key:string,appearance:RigAppearance){const all=allLooks();all[key]=normalize(appearance,appearance);localStorage.setItem(playerKey(STORAGE),JSON.stringify(all))}
 function artFor(key:string,app:RigAppearance,pose:RigPose):ArtId{
  const p=presetOf(key)
  if(p&&app.hairstyle===p.head){
@@ -86,7 +87,7 @@ function sheet(file:string){
  if(!p){p=new Promise<HTMLImageElement>((ok,fail)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>fail(new Error('Avatar image unavailable: '+file));i.src=img(file)}).catch(e=>{imagePromises.delete(file);throw e});imagePromises.set(file,p)}
  return p
 }
-export function prewarmRig(){return Promise.all([...new Set(Object.values(ART).map(a=>a.file))].map(file=>sheet(file).catch(()=>undefined)))}
+export function prewarmRig(){if(presentationMode()==='beta')return Promise.resolve([]);return Promise.all([...new Set(Object.values(ART).map(a=>a.file))].map(file=>sheet(file).catch(()=>undefined)))}
 
 type Prepared={w:number;h:number;original:Uint8ClampedArray;masks:MaterialMasks}
 const materialCache=new Map<ArtId,Promise<Prepared>>()
@@ -160,7 +161,17 @@ function draw(canvas:HTMLCanvasElement,art:HTMLCanvasElement,id:ArtId,pose:RigPo
  const scale=Math.min(w*.965/art.width,h*.962/art.height),dw=art.width*scale,dh=art.height*scale
  g.drawImage(art,(w-dw)/2,h*.98-dh,dw,dh)
 }
-export function WorldAvatar(props:{look:Look;size:number;pose:RigPose;label?:string;portrait?:boolean;appearance?:RigAppearance;avatarKey?:string;personalKit?:boolean;replay?:number;onReady?:()=>void}){
+import {Athlete} from './beta-athlete'
+import {presentationMode} from './world'
+export function WorldAvatar(props:Parameters<typeof PaintedAvatar>[0]){
+ if(presentationMode()!=='beta'||props.look.photo)return <PaintedAvatar {...props}/>
+ const key=props.avatarKey??avatarKey(props.label),app=props.appearance??readAppearance(key,props.look)
+ const team=props.personalKit?app.kit:props.look.shirt
+ const value={...app,kit:team}
+ if(props.appearance)return <Athlete value={value} interactive es={props.es}/>
+ return <div role="img" aria-label={props.label||'Player'} data-avatar-key={key} class={'world-athlete rig-athlete'+(props.portrait?' portrait':'')+(props.pose==='emote'?' emote':'')} style={{width:props.size,'--team':team} as any}><Athlete value={value} portrait={props.portrait} action={props.pose==='emote'} ready={props.onReady}/></div>
+}
+function PaintedAvatar(props:{es?:boolean;look:Look;size:number;pose:RigPose;label?:string;portrait?:boolean;appearance?:RigAppearance;avatarKey?:string;personalKit?:boolean;replay?:number;onReady?:()=>void}){
  const cv=useRef<HTMLCanvasElement>(null),[failed,setFailed]=useState(false)
  const key=props.avatarKey??avatarKey(props.label),app=props.appearance??readAppearance(key,props.look)
  const paint=app.hairstyle==='Cap'?{...app,hair:ART['cap-fair'].hair}:app
