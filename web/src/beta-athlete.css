@@ -123,3 +123,13 @@
 .presentation-beta .pp-model{pointer-events:auto;opacity:0}
 .presentation-beta .pp-model[data-rendered]{opacity:1}
 .presentation-beta .cinematic-fighter:has(.pp-model){overflow:visible}
+.presentation-beta .pp-perform.pp-original{aspect-ratio:720/850;overflow:hidden;border-radius:22px;filter:none;background:#190933}
+.presentation-beta .pp-original .pp-illustration{display:block;width:100%;height:100%;object-fit:contain}
+.presentation-beta .beta-stage>.pp-original{height:min(88cqh,117cqw);bottom:11%;max-width:100%}
+.presentation-beta .beta-stage:has(.pp-original) .pp-earth,.presentation-beta .beta-stage:has(.pp-original):after,.presentation-beta .beta-stage:has(.pp-original):before{display:none}
+.presentation-beta .beta-stage:has(.pp-original) .beta-player{bottom:1%}
+.presentation-beta .rig-stage .pp-original,.presentation-beta .rig-sheet .pp-original{height:auto;max-height:none;width:min(100%,46dvh);margin:auto}
+.presentation-beta .rig-sheet .pp-original{width:min(100%,26dvh)}
+.presentation-beta .cinematic-side .world-athlete canvas.pp-illustration,.presentation-beta .cs-fig .world-athlete canvas.pp-illustration{transform:scaleX(-1)!important}
+.presentation-beta .world-athlete.rig-athlete.portrait canvas.pp-illustration{width:100%;height:100%;transform:none!important;object-fit:contain}
+@media (max-height:490px){.presentation-beta .beta-stage>.pp-original{height:min(80cqh,117cqw);bottom:19%}}

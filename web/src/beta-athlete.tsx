@@ -100,7 +100,7 @@ function FlatFallback({value:v,portrait,action,interactive,es,ready}:{value:RigA
  return interactive?<button type="button" class="pp-perform" onClick={react} aria-label={es?'Toca para celebrar':'Tap to celebrate'}>{graphic}</button>:graphic
 }
 
-export function Athlete(props:Parameters<typeof FlatFallback>[0]){
+function ModelAthlete(props:Parameters<typeof FlatFallback>[0]){
  const cv=useRef<HTMLCanvasElement>(null)
  const [fallback,fail]=useState(false)
  const {value:v,portrait,action,interactive,es}=props
@@ -116,4 +116,51 @@ export function Athlete(props:Parameters<typeof FlatFallback>[0]){
  if(fallback)return <FlatFallback {...props}/>
  const stage=<canvas class={'pp-doll pp-model'+(action?' duel':'')} aria-hidden="true" ref={cv}/>
  return interactive?<button type="button" class="pp-perform" aria-label={es?'Toca para celebrar':'Tap to celebrate'}>{stage}</button>:stage
+}
+
+function Illustrated({value,portrait,action,interactive,es,ready}:Parameters<typeof FlatFallback>[0]){
+ const cv=useRef<HTMLCanvasElement>(null)
+ const [failed,fail]=useState(false)
+ const tap=useRef(()=>{})
+ useEffect(()=>{
+  let stopped=false,frame=0,last=-100,hit=-10000
+  const el=cv.current!
+  const img=new Image()
+  img.src='/beta/home.webp'
+  const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+  const button=el.parentElement
+  const quiet=()=>reduce.matches||!!button?.closest('.beta-still')
+  const abort=()=>{if(!stopped)fail(true)}
+  let draw:((t:number,age:number,still:boolean)=>void)|undefined
+  let visible=true
+  function loop(now:number){
+   frame=0
+   if(!visible||!draw||stopped)return
+   if(now-last>40||quiet()){draw(now/1000,(now-hit)/1000,quiet());last=now}
+   if(!quiet())frame=requestAnimationFrame(loop)
+  }
+  function wake(){if(!frame&&interactive&&!stopped&&draw)frame=requestAnimationFrame(loop)}
+  const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)wake()})
+  const mutation=new MutationObserver(wake)
+  if(interactive){
+   observer.observe(el)
+   const host=el.closest('.presentation-beta')
+   if(host)mutation.observe(host,{attributes:true,attributeFilter:['class']})
+   reduce.addEventListener('change',wake)
+  }
+  tap.current=()=>{if(performance.now()-hit>720){hit=performance.now();wake()}}
+  Promise.all([img.decode(),import('./page-three')]).then(([,module])=>{
+   if(stopped)return
+   draw=module.studio(el,img,value,!!interactive,portrait,action)
+   draw(0,-10,true);el.dataset.rendered='true';ready?.();wake()
+  }).catch(abort)
+  return ()=>{stopped=true;cancelAnimationFrame(frame);observer.disconnect();mutation.disconnect();reduce.removeEventListener('change',wake)}
+ },[value.skin,value.hair,value.kit,portrait,action,interactive])
+ if(failed)return <ModelAthlete {...{value,portrait,action,interactive,es,ready}}/>
+ const graphic=<canvas class={'pp-doll pp-illustration'+(action?' duel':'')} aria-hidden="true" ref={cv}/>
+ return interactive?<button type="button" class="pp-perform pp-original" aria-label={es?'Toca para guiñar un ojo':'Tap to wink'} onClick={()=>tap.current()}>{graphic}</button>:graphic
+}
+
+export function Athlete(props:Parameters<typeof FlatFallback>[0]){
+ return props.value.hairstyle==='Bun'?<Illustrated {...props}/>:<ModelAthlete {...props}/>
 }
