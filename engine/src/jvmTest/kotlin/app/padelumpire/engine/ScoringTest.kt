@@ -54,6 +54,18 @@ class ScoringTest {
         assertEquals("0–0", ScoreText.points(m.state))
     }
 
+    @Test fun starPointAfterTwoLostAdvantages() {
+        val m = session(MatchConfig(deuceRule = DeuceRule.STAR_POINT))
+        m.p(US, US, US, THEM, THEM, THEM)
+        assertFalse(m.state.isStarPoint)
+        m.p(US, THEM)
+        assertFalse(m.state.isStarPoint)
+        m.p(THEM, US)
+        assertTrue(m.state.isStarPoint)
+        m.p(THEM)
+        assertEquals(1, m.state.gamesThem)
+    }
+
     @Test fun fortyAllGoldenPointRule() {
         val m = session(MatchConfig(deuceRule = DeuceRule.GOLDEN_POINT))
         m.p(US, US, US, THEM, THEM, THEM)

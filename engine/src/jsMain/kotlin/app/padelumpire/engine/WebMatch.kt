@@ -41,6 +41,7 @@ data class WebSettings(
     val shortCalls: Boolean = true,
     val shortServeCall: Boolean = false,
     val voiceEnabled: Boolean = true,
+    val matchKind: MatchKind = MatchKind.FRIENDLY,
 ) {
     val names get() = TeamNames(usName.ifBlank { "Team A" }, themName.ifBlank { "Team B" })
     val voiceLang: Lang get() = voiceLanguage ?: language
@@ -54,7 +55,7 @@ data class WebSettings(
     )
     val wakeWords get() = extraWakeWords.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     fun matchConfig() = MatchConfig(
-        setsToWin = setsToWin, deuceRule = deuceRule, finalSetMatchTiebreak = finalSetMatchTiebreak, firstServer = firstServer,
+        setsToWin = setsToWin, deuceRule = deuceRule, finalSetMatchTiebreak = finalSetMatchTiebreak, firstServer = firstServer, matchKind = matchKind,
     )
 }
 
@@ -119,7 +120,7 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
         if (old.names != n.names) session.updateNames(n.names)
         if (old.lineup != n.lineup) session.updateLineup(n.lineup)
         val c = session.record.config
-        val want = c.copy(deuceRule = n.deuceRule, setsToWin = n.setsToWin, finalSetMatchTiebreak = n.finalSetMatchTiebreak)
+        val want = c.copy(deuceRule = n.deuceRule, setsToWin = n.setsToWin, finalSetMatchTiebreak = n.finalSetMatchTiebreak, matchKind = n.matchKind)
         if (want != c) session.updateConfig(want)
         if (n.firstServer != c.firstServer) session.setFirstServer(n.firstServer)
         rebuild()
@@ -524,7 +525,7 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
             put("box", if (s.isOver) null else serve?.box?.name)
             put("serverName", serve?.let { r.lineup.name(it.serverTeam, it.serverSide) }?.takeIf { it.isNotBlank() })
             put("winner", s.winner?.name)
-            put("isDeuce", s.isDeuce); put("isGoldenPoint", s.isGoldenPoint)
+            put("isDeuce", s.isDeuce); put("isGoldenPoint", s.isGoldenPoint); put("isStarPoint", s.isStarPoint)
             put("advantage", s.advantage?.name)
             put("gamePointUs", s.isGamePointFor(Team.US)); put("gamePointThem", s.isGamePointFor(Team.THEM))
             put("breakPoint", s.isBreakPoint)
@@ -533,7 +534,7 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
             put("nameUs", names.label(Team.US, settings.language)); put("nameThem", names.label(Team.THEM, settings.language))
             put("defaultNames", names.isDefault)
             put("bestOf", r.config.bestOf)
-            put("deuceRule", r.config.deuceRule.name)
+            put("deuceRule", r.config.deuceRule.name); put("matchKind", r.config.matchKind.name)
             put("startedAt", r.startedAt.toDouble())
             put("compact", ScoreText.compact(s, settings.language))
             put("lastCall", lastCall)

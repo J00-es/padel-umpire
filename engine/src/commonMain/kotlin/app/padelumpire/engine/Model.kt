@@ -10,7 +10,10 @@ enum class Team {
 }
 
 @Serializable
-enum class DeuceRule { ADVANTAGE, GOLDEN_POINT }
+enum class DeuceRule { ADVANTAGE, GOLDEN_POINT, STAR_POINT }
+
+@Serializable
+enum class MatchKind { FRIENDLY, COMPETITIVE }
 
 @Serializable
 enum class RallySource { VOICE, TAP,
@@ -31,6 +34,7 @@ data class MatchConfig(
     val finalSetMatchTiebreak: Boolean = false,
     val matchTiebreakPoints: Int = 10,
     val firstServer: Team = Team.US,
+    val matchKind: MatchKind = MatchKind.FRIENDLY,
 ) {
     /** Open play: no set count, keep going until you start a new match. */
     val open: Boolean get() = setsToWin >= OPEN
@@ -112,6 +116,9 @@ data class MatchState(
 
     val isGoldenPoint: Boolean
         get() = isDeuce && config.deuceRule == DeuceRule.GOLDEN_POINT
+
+    val isStarPoint: Boolean
+        get() = isDeuce && config.deuceRule == DeuceRule.STAR_POINT && pointsUs >= 5
 
     val advantage: Team?
         get() = when {

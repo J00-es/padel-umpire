@@ -356,6 +356,7 @@ object Calls {
             return if (pa == pb) Seg(if (pa <= MAX_TB_CLIP) "tb_all_$pa" else null, b.tbAll(pa))
             else Seg(if (pa <= MAX_TB_CLIP && pb <= MAX_TB_CLIP) "tb_${pa}_$pb" else null, b.tb(pa, pb))
         }
+        if (state.isStarPoint) return Seg(null, s.lang.t("Star point.", "Punto de estrella."))
         if (state.isGoldenPoint) return Seg("golden_point", b.golden)
         if (state.isDeuce) return Seg("deuce", b.deuce)
         state.advantage?.let { adv ->
@@ -472,7 +473,11 @@ object Calls {
 
     fun rules(config: MatchConfig, lang: Lang): Seg {
         val b = book(lang)
-        return if (config.deuceRule == DeuceRule.ADVANTAGE) Seg("rules_adv", b.rulesAdv) else Seg("rules_golden", b.rulesGolden)
+        return when (config.deuceRule) {
+            DeuceRule.ADVANTAGE -> Seg("rules_adv", b.rulesAdv)
+            DeuceRule.GOLDEN_POINT -> Seg("rules_golden", b.rulesGolden)
+            DeuceRule.STAR_POINT -> Seg(null, lang.t("Star point rules.", "Regla del punto de estrella."))
+        }
     }
     fun rulesChanged(config: MatchConfig, lang: Lang) = Announcement(listOf(rules(config, lang)))
     fun confirmNewMatch(lang: Lang, short: Boolean = false) = if (short) ShortCalls.confirmNewMatch(lang) else simple("confirm_new", book(lang).confirmNewMatch)
