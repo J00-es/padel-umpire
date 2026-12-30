@@ -603,10 +603,7 @@ function BetaHome(p: HomeProps) {
       {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
       <main class="beta-hub">
         <div class="beta-stage">
-          {named ? <div class="beta-personal">
-            <div class="beta-earth"><WorldGlobe/></div>
-            <WorldAvatar avatarKey="profile" personalKit look={profileLook(profile)} size={460} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/>
-          </div> : <div class="beta-cover" role="img" aria-label={tr(s,'Padel player above Earth','Jugador sobre la Tierra')}/>}
+          <div class="beta-cover" role="img" aria-label={tr(s,'Padel player above Earth','Jugador sobre la Tierra')}/>
           <button class="beta-player it" onClick={()=>account || named ? go('card') : p.signIn()}>
             {profile.name && <NameFlag name={profile.name} country={profile.country} lg={s.language}/>}
             <span>{account || named ? tr(s,'EDIT AVATAR','EDITAR AVATAR') : tr(s,'SIGN IN · CREATE AVATAR','ENTRAR · CREAR AVATAR')}</span>

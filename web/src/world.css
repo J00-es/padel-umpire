@@ -765,11 +765,9 @@
 .beta-tools{width:44px;height:44px;font-size:23px;background:#ffffff14;border-radius:14px;color:#fff}
 .beta-hub{display:grid;grid-template-columns: minmax(300px,38%) minmax(0,1fr);grid-template-rows:100%;align-items:center;gap:12px;flex:1;min-height:290px}
 .beta-stage{position:relative;overflow:hidden;height:100%;grid-column:2;grid-row:1;container-type:size;isolation:isolate}
-.beta-cover,.beta-personal{position:absolute;inset:0;margin:auto;max-height:134cqw;max-width:85cqh;overflow:hidden;mask-image:linear-gradient(transparent,#000 7%,#000 85%,transparent);border-radius:24px}
+.beta-cover{position:absolute;inset:0;margin:auto;max-height:134cqw;max-width:85cqh;overflow:hidden;mask-image:linear-gradient(transparent,#000 7%,#000 85%,transparent);border-radius:24px}
 .beta-cover{background:url('/beta/home.webp') 83% top / auto 110% no-repeat;mask-image:radial-gradient(ellipse 66% 64% at 50% 49%,black 58%,transparent 99%)}
 .beta-stage:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 48% 67%,transparent 18%,#ab64ff50 39%,transparent 65%);mix-blend-mode:screen}
-.beta-personal .world-athlete{position:absolute;left:50%;bottom:21%;transform:translateX(-50%);width:min(78cqh,94cqw)!important;filter:drop-shadow(0 0 16px #a977ff80)}
-.beta-earth{position:absolute;top:76%;left:50%;transform:translateX(-50%);width:125%;aspect-ratio:1}
 .beta-player{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);max-width:96%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px;z-index:2;border:1px solid #bc9cff94;background:#160d37f5;color:white;border-radius:28px;padding:8px 18px;font-size:13px;width:max-content}
 .beta-player>span:last-child{color:#e5ff29;flex:none}
 .beta-player>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
