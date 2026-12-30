@@ -515,3 +515,16 @@ details > * + * { margin-top: 8px; }
 .board.tall .serve-foot-group.named { flex-direction:column; align-items:flex-start; }
 .board.tall .foot-server-name { max-width:100%; }
 
+
+/* Presentation preference is separate from the scoreboard palette. */
+.board.red-first .half.a { background:var(--b-panel); --stripe:var(--b-stripe); --name:var(--b-name); --pts:var(--pts-b) }
+.board.red-first .half.b { background:var(--a-panel); --stripe:var(--a-stripe); --name:var(--a-name); --pts:var(--pts-a) }
+.presentation-setting { display:grid;gap:8px;margin:6px 0 8px; width:100%; }
+.presentation-heading { font-size:12px;letter-spacing:.08em;color:#e3dafd;text-align:left; }
+.presentation-options { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px; }
+.presentation-options button { display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;min-height:56px;padding:8px 13px;background:#15102bdc;border:1px solid #7361ac66;border-radius:10px;color:#fff;text-align:left;overflow-wrap:anywhere; }
+.presentation-options button.selected { border-color:#dfff00;color:#dfff00;box-shadow:0 0 12px #dfff0020; }
+.presentation-options button small { font-size:12px;line-height:1.15;color:#d4cbe9; }
+.presentation-options button b { font-size:18px;line-height:1.1; }
+.presentation-options button:focus-visible { outline:2px solid #fff;outline-offset:2px; }
+.vs .nm .country-team-title { display:block;font-size:.85em;line-height:1.05; }

@@ -7,8 +7,11 @@ export type Duo = { lead: string; partner: string; leadLook: Look; partnerLook: 
 
 export function DuoFlags(p: { duo: Duo; title: string }) {
   if (!p.duo.leadCountry && !p.duo.partnerCountry) return <>{p.title}</>
-  return <span class="country-pair">{p.duo.lead && <NameFlag name={p.duo.lead} country={p.duo.leadCountry}/>}
-    {p.duo.partner && <NameFlag name={p.duo.partner} country={p.duo.partnerCountry}/>}</span>
+  const names = [p.duo.lead,p.duo.partner].filter(Boolean).join(" · ").toUpperCase()
+  const reverse = [p.duo.partner,p.duo.lead].filter(Boolean).join(" · ").toUpperCase()
+  const named = p.title.toUpperCase() !== names && p.title.toUpperCase() !== reverse
+  return <>{named && <span class="country-team-title">{p.title}</span>}<span class="country-pair">{p.duo.lead && <NameFlag name={p.duo.lead} country={p.duo.leadCountry}/>}
+    {p.duo.partner && <NameFlag name={p.duo.partner} country={p.duo.partnerCountry}/>}</span></>
 }
 
 export function Versus(p: { blue: Duo; red: Duo; nameL: string; nameR: string; format: string; rule: string; serves: string; friendly: string; formatWord: string; tapLabel: string; play: () => void }) {
