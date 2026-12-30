@@ -40,6 +40,8 @@ object WatchProtocol {
     fun lang(code: String) = "lang:$code"
     /** Who serves first: the team and the player, by the side they play ("first:us:LEFT"). */
     fun first(team: String, side: String) = "first:$team:$side"
+    /** Correct the current individual serving, without changing the serving team or the score. */
+    fun serverPlayer(team: String, side: String) = "serverplayer:$team:$side"
     /** One step on a number: kind is points, games or sets; team us or them; delta +1 or -1 ("edit:games:us:-1"). */
     fun edit(kind: String, team: String, delta: Int) = "edit:$kind:$team:${if (delta > 0) "+1" else "-1"}"
 
@@ -92,7 +94,20 @@ data class WatchScore(
     val avatars: List<String> = emptyList(),
     /** The phone's scoreboard theme (court, aerial, midnight, sunlight, clash, arcade): the watch can use the same colours. */
     val theme: String = "",
+    /** The server's position in their team's lineup, independent of the current service box. */
+    val serverPlayerSide: String? = null,
+    /** Optional ISO country codes by lineup slot. Older phones omit these fields. */
+    val countriesA: List<String> = emptyList(),
+    val countriesB: List<String> = emptyList(),
+    val serverCountry: String = "",
+    /** The holder’s team is nearest (bottom) in an upright view; old phones default to Team A. */
+    val nearTeam: String = "us",
+
 ) {
+    val nearIsUs: Boolean get() = nearTeam != "them"
+    fun uprightTeamAt(bottom: Boolean): String = if (bottom == nearIsUs) "us" else "them"
+    fun playerCountry(us: Boolean, index: Int): String =
+        (if (us) countriesA else countriesB).getOrElse(index) { "" }
     /** "LEFT" or "RIGHT", spelled out, for the serve pill. */
     val side: String? get() = when (box) { "L" -> "LEFT"; "R" -> "RIGHT"; else -> null }
     fun encode(): String = WatchProtocol.json.encodeToString(this)
@@ -113,3 +128,4 @@ fun moment(before: WatchScore?, after: WatchScore): Moment = when {
     after.rallies > before.rallies -> Moment.POINT
     else -> Moment.NONE
 }
+

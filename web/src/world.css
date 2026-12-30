@@ -1,0 +1,814 @@
+/* Web-only World and Cosmic Arena. Shared native screens do not use these classes. */
+.world-home,.world-versus{background:#090722;isolation:isolate}
+.world-home .pop-bg,.world-versus .pop-bg{
+  background:radial-gradient(ellipse at 61% 56%,#321779 0%,#15103e 43%,#090722 76%);
+  box-shadow:inset 0 0 180px #04041577
+}
+.world-home .pop-bg i,.world-versus .pop-bg i{opacity:.18;filter:blur(20px)}
+.world-home-shell{position:absolute;inset:0;z-index:1;display:grid;grid-template-rows:80px minmax(0,1fr);grid-template-columns:clamp(210px,21vw,290px) minmax(0,1fr);padding:0 max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));overflow:hidden}
+.world-top{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;z-index:4;gap:12px;padding:8px 0}
+.world-brand{display:flex;align-items:center;padding:0;max-width:70%}
+.world-logo{display:flex;align-items:center;gap:9px}
+.world-logo svg{width:40px;height:40px;flex:none}
+.world-logo img{width:clamp(125px,15vw,220px);height:auto;object-fit:contain}
+.world-top-tools{display:flex;align-items:center;gap:8px}
+.world-menu-toggle{display:none;width:44px;height:44px;border-radius:12px;background:#231951;color:white;font-size:23px}
+.world-nav{grid-row:2;grid-column:1;position:relative;z-index:4;overflow-y:auto;scrollbar-width:thin;padding:12px 10px 24px 0;display:flex;flex-direction:column;gap:9px;justify-content:safe center}
+.world-nav-action{background:linear-gradient(115deg,#29194de8,#1b1234e6);border:1px solid #6c51b55d;border-radius:14px;min-height:64px;color:white;display:flex;align-items:center;gap:10px;padding:9px 11px;text-align:left;transition:transform .15s,background .15s,border .15s}
+.world-nav-action:hover,.world-nav-action:focus-visible{background:#38246a;border-color:#a084f0;transform:translateX(3px)}
+.world-nav-icon{display:grid;place-items:center;width:34px;height:34px;flex:none;background:#6242a74d;color:#cbd1ff;border-radius:9px;font-size:23px}
+.world-nav-action>span:nth-child(2){min-width:0;display:flex;flex-direction:column;gap:4px;flex:1}
+.world-nav-action b{font-size:clamp(13px,1.3vw,18px);line-height:1.04}
+.world-nav-action small{font:500 11px/1.2 system-ui,sans-serif;color:#c4b8e4}
+.world-nav-action i{font-style:normal;color:#a98dff;font-size:21px}
+.world-action{border:0;cursor:pointer;transition:filter .15s,transform .15s}
+.world-action:hover{filter:brightness(1.09);transform:translateY(-2px)}
+.world-action:active{transform:translateY(1px)}
+.world-play{display:flex;align-items:center;justify-content:center;gap:16px;min-height:65px;padding:14px 20px;white-space:nowrap;background:#e6ff1a;color:#161834;box-shadow:0 6px 0 #92af0d,0 0 28px #d5f31a55;border-radius:999px;font-size:clamp(18px,2vw,29px);font-weight:900;margin:0 0 8px}
+.world-nav-utilities{padding:9px 0 0;display:flex;flex-direction:column;align-items:stretch;gap:7px}
+.world-nav-utilities .install-btn,.world-nav-utilities .status{width:100%;justify-content:center;font-size:11px;min-height:32px;height:auto;padding:8px 9px}
+.world-nav-utilities .pp-privacy{text-align:center;font-size:11px;opacity:.72}
+.world-hero{grid-row:2;grid-column:2;position:relative;min-width:0;min-height:0;isolation:isolate;overflow:visible}
+.world-planet-wrap{--planet:min(73vw,100vh,940px);position:absolute;left:50%;top:51%;transform:translateX(-50%);width:var(--planet);height:var(--planet);z-index:1}
+.world-globe{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 30% 20%,#4084ef44,transparent 55%,#05082288 82%),url('/pop/world-map.webp') center/200% 100% repeat-x;box-shadow:0 0 0 2px #86caff,0 -10px 35px #9871fd96,0 0 80px #4864ff91,0 0 150px #9a3ffa50;overflow:hidden}
+.world-globe canvas{display:block;width:100%;height:100%;opacity:0}
+.world-globe canvas.ready{opacity:1}
+.world-orbit{position:absolute;top:51%;left:50%;width:min(90vw,1000px);height:min(32vw,350px);border:1px solid #a172f09a;border-radius:50%;transform:translate(-50%,-10%) rotate(-24deg);box-shadow:0 0 11px #9b65ff44;z-index:0;pointer-events:none}
+.world-player{position:absolute;bottom:calc(100% - 4px);left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;z-index:3;isolation:isolate}
+.world-avatar-idle{filter:drop-shadow(0 10px 12px #080718aa) drop-shadow(0 0 18px #76b2ff77);transform-origin:center bottom;animation:world-idle 4s ease-in-out infinite}
+.world-player-shadow{position:absolute;bottom:-2px;left:50%;width:48%;height:8px;border-radius:50%;background:#16255380;transform:translateX(-50%);filter:blur(2px);z-index:-1}
+.world-player-name{position:absolute;top:calc(100% + 9px);color:white;white-space:nowrap;font-size:14px;text-shadow:0 2px 6px #000b}
+.world-edit{position:absolute;top:calc(100% + 33px);white-space:nowrap;border:1px solid #d5dfff90;border-radius:99px;background:#141b4bbb;backdrop-filter:blur(7px);padding:9px 17px;color:#fff;font-size:12px;box-shadow:0 3px 14px #0005}
+.world-edit:hover{background:#3c38a5;border-color:#e6ff1a}
+.world-mobile-play{display:none}
+@keyframes world-idle{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px) rotate(1deg)}}
+/* Selecting players brings the original roster controls onto the floating court. */
+.world-arena{max-width:1220px;margin:0 auto;border-radius:22px;animation:world-swoosh .65s cubic-bezier(.15,.7,.25,1) both}
+.world-arena .cs-bg{background:radial-gradient(ellipse at 50% 65%,#291b66 0%,#101034 50%,#080722 100%)}
+.world-arena .cs-floor{max-width:1100px;margin:0 auto;overflow:hidden}
+.world-court-art{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;filter:drop-shadow(0 12px 26px #4732bc77)}
+.world-arena .cs-floor .world-court-art{top:4%;height:96%}
+.world-arena .cs-f{bottom:19%;height:80%;width:23%}
+.world-arena .cs-cap{bottom:-28px}
+.world-arena .cs-f.empty .cs-fig{margin-bottom:10px}
+.world-arena .cs-name{font-size:clamp(14px,2vw,24px)}
+.world-arena .cs-team{top:12px}
+.world-arena .cs-plaque{background:#090722b8;border:1px solid #9269ee66;border-radius:7px;top:6px;bottom:auto}
+.world-arena .cs-roster{border-top:1px solid #7e54cf55;background:linear-gradient(180deg,#100b2ee8,#0b0a16f2)}
+@keyframes world-swoosh{from{opacity:0;transform:scale(1.13) translate(12%,-8%);filter:blur(9px)}to{opacity:1;transform:none;filter:none}}
+/* Original PadelPop emote sequence: arrivals, full-body victory hops, match format. */
+.world-vs-stage{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:safe center;overflow:hidden;padding:clamp(9px,2vh,20px);animation:world-swoosh .7s ease-out both}
+.world-vs-horizon{position:absolute;top:79%;width:min(100vw,1000px);aspect-ratio:1;border-radius:50%;background:linear-gradient(#1b2b6c33,#080722),url('/pop/world-map.webp') center/200% 100%;box-shadow:0 0 0 2px #87b9ffbb,0 0 70px #946aff;z-index:-1}
+.world-vs-title{z-index:2;font-size:clamp(18px,3vw,35px);color:#e2d9ff;letter-spacing:2px;text-shadow:0 0 20px #9b69ff;line-height:1.05}
+.world-vs-court{position:relative;width:min(100%,970px,105vh);aspect-ratio:2/1;min-height:0;flex-shrink:1}
+.world-vs-fighter{position:absolute;bottom:21%;display:flex;flex-direction:column;align-items:center;gap:0;z-index:2;opacity:0;animation:world-enter .6s cubic-bezier(.15,.8,.25,1.2) both}
+.world-vs-fighter.f0{left:10%;animation-delay:.15s}
+.world-vs-fighter.f1{left:27%;bottom:27%;animation-delay:.3s}
+.world-vs-fighter.f2{right:27%;bottom:27%;animation-delay:.45s}
+.world-vs-fighter.f3{right:10%;animation-delay:.6s}
+.world-vs-pose>div{width:clamp(62px,13vw,17vh,155px)!important;height:auto!important;aspect-ratio:100/135}
+.world-vs-pose{filter:drop-shadow(0 9px 8px #0008);transform-origin:center bottom;animation:world-emote 1.1s ease-in-out 1s both}
+.world-vs-fighter.f1 .world-vs-pose,.world-vs-fighter.f3 .world-vs-pose{animation-delay:1.12s}
+.world-vs-fighter.f2 .world-vs-pose,.world-vs-fighter.f3 .world-vs-pose{scale:-1 1}
+.world-vs-fighter>span{font-size:clamp(10px,1.6vw,19px);text-shadow:0 2px 3px #000;color:white;max-width:110px;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.world-vs-stamp{position:absolute;left:50%;top:39%;transform:translate(-50%,-50%);font-size:clamp(26px,5vw,68px);z-index:3;background:#171034;padding:4px 20px;border-radius:14px;border:2px solid #a16dff;box-shadow:0 0 24px #a16dff;animation:world-stamp .45s cubic-bezier(.2,1.5,.4,1) .8s both}
+.world-vs-names{display:flex;justify-content:space-between;width:min(92%,900px);gap:10px;z-index:3;margin-top:-3%;font-size:clamp(13px,2.1vw,28px);text-shadow:0 2px 5px #000}
+.world-vs-names span:first-child{color:#8fcbff}.world-vs-names span:last-child{color:#ff95a3;text-align:right}
+.world-vs-detail{display:flex;flex-direction:column;align-items:center;gap:4px;z-index:3;animation:world-arrive .6s ease-out 1.6s both}
+.world-vs-detail small{font-size:11px;color:#d4cbf4;letter-spacing:1.6px}
+.world-vs-detail strong{font-size:clamp(28px,5vw,57px);line-height:1.05;text-shadow:0 0 18px #9c62ff}
+.world-vs-detail>span{font-size:14px;color:#e6ff1a}
+.world-vs-detail .world-play{min-height:42px;padding:10px 30px;font-size:16px;margin-top:8px}
+@keyframes world-enter{from{opacity:0;transform:translateY(-35px) scale(.5)}to{opacity:1;transform:none}}
+@keyframes world-emote{0%,100%{transform:none}25%{transform:translateY(-24px) rotate(-7deg) scale(1.05)}53%{transform:translateY(0) scale(1.05,.94)}76%{transform:translateY(-13px) rotate(7deg)}}
+@keyframes world-stamp{from{opacity:0;transform:translate(-50%,-50%) scale(2)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+@keyframes world-arrive{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:none}}
+@media(max-width:700px), (orientation:portrait){
+  .world-home-shell{grid-template-rows:66px minmax(0,1fr);grid-template-columns:1fr;padding:0 13px}
+  .world-top{padding:6px 0}.world-logo svg{width:32px;height:32px}.world-logo img{width:144px}
+  .world-menu-toggle{display:block}
+  .world-nav{grid-row:2;grid-column:1;position:absolute;left:0;top:0;bottom:0;width:min(270px,82vw);background:#100c2df5;backdrop-filter:blur(12px);border:1px solid #7951cf66;border-radius:14px;padding:12px;justify-content:flex-start;display:none}
+  .world-nav.open{display:flex}
+  .world-nav-action{min-height:50px}
+  .world-hero{grid-row:2;grid-column:1}
+  .world-planet-wrap{--planet:min(112vw,670px);top:49%}
+  .world-orbit{top:49%;width:110vw;height:34vw}
+  .world-mobile-play{display:flex;position:absolute;z-index:4;bottom:max(28px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(80%,320px);font-size:21px}
+  .world-mobile-play:hover,.world-mobile-play:active{transform:translateX(-50%)}
+  .world-edit{top:calc(100% + 28px)}
+  .world-arena .cs-floor{min-height:165px}
+  .world-arena .cs-name{font-size:13px}
+  .world-arena .cs-team{top:6px}
+  .world-arena .cs-plaque{top:25px!important;font-size:11px}
+  .world-vs-court{width:100%;aspect-ratio:1.75/1}
+  .world-vs-stage{gap:12px}
+  .world-vs-fighter.f0{left:6%}.world-vs-fighter.f1{left:23%}.world-vs-fighter.f2{right:23%}.world-vs-fighter.f3{right:6%}
+  .world-vs-pose>div{width:clamp(60px,19vw,125px)!important}
+  .world-vs-names{margin-top:-5%}
+}
+@media (max-height:650px) and (min-width:701px) and (orientation:landscape){
+  .world-home-shell{grid-template-rows:56px minmax(0,1fr)}.world-nav{justify-content:flex-start;padding-top:5px}.world-nav-action{min-height:46px}.world-nav-utilities{gap:4px}
+  .world-vs-detail .world-play{margin-top:3px;min-height:36px;padding:6px 22px}.world-vs-stage{padding:5px}
+}
+@media(prefers-reduced-motion:reduce){
+  .world-avatar-idle,.world-arena,.world-vs-stage,.world-vs-fighter,.world-vs-pose,.world-vs-detail,.world-vs-stamp{animation:none}
+  .world-vs-fighter{opacity:1}
+}
+
+
+/* Match the homepage atmosphere and center the complete arena on large displays. */
+.world-select .pop-bg{background:radial-gradient(ellipse at 50% 50%,#2b1d69,#100c32 56%,#090722)}
+.world-select .pop-bg i{opacity:.18;filter:blur(20px)}
+.world-select .pop-scroll{max-width:1280px;margin:0 auto}
+.world-select .cs-arena.world-arena{margin:0 auto;width:100%;border:1px solid #7054ba55}
+.world-select .cs-arena.world-arena .cs-floor{margin:0 auto}
+.world-select .rules-box{margin-top:14px}
+@media(min-width:1000px) and (min-height:750px){
+  .world-vs-court{width:min(94%,1220px,125vh)}
+  .world-vs-pose>div{width:clamp(120px,15vw,19vh,185px)!important}
+}
+@media(max-width:700px),(orientation:portrait){
+  .world-select .cs-arena.world-arena{margin:0 -4px;width:calc(100% + 8px)}
+  .world-select .cs-arena .cs-floor{min-height:176px}
+}
+
+/* High-detail second art direction. No shared native layout is modified. */
+.world-home .pop-bg{background:radial-gradient(ellipse at 63% 49%,#3d1a9470,transparent 46%),radial-gradient(ellipse at 60% 68%,#21115b,#0d0a29 52%,#09071e 86%)}
+.world-planet-wrap{--planet:min(86vw,130vh,1350px);top:45%;left:50%}
+.world-globe{inset:-7.1%;background:none;box-shadow:none;border-radius:0;overflow:visible;pointer-events:none}
+.world-globe img{display:block;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 0 34px #7353fb50);animation:planet-drift 18s ease-in-out infinite;transform-origin:50% 50%}
+.world-orbit{top:45%;width:min(97vw,1250px);height:min(40vw,410px);border-color:#b369ffba;box-shadow:0 0 18px #9f4dff99;transform:translate(-50%,5%) rotate(-24deg)}
+.world-player{bottom:calc(100% - 5px)}
+.world-player-shadow{bottom:4%;height:12px;width:42%;filter:blur(4px)}
+.world-avatar-idle{animation:athlete-breathe 3s ease-in-out infinite;filter:drop-shadow(0 0 15px #8ce2ff4d) drop-shadow(0 9px 5px #09071d88)}
+.world-edit{background:#1b1044e0;border-color:#a9c5ffb3;top:calc(100% + 15px);font-size:13px}
+.world-player-name+.world-edit{top:calc(100% + 34px)}
+.world-athlete{position:relative;display:block;flex:none;aspect-ratio:1;max-width:100%;isolation:isolate}
+.world-athlete canvas{width:100%;height:100%;object-fit:contain;display:block}
+.world-athlete.emote{aspect-ratio:3/4}
+.world-athlete.portrait{aspect-ratio:1;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--team) 60%,#171034),#110b28 90%)}
+.world-athlete.portrait canvas{width:150%;height:150%;max-width:none;transform:translate(-16%,-2%);object-fit:contain}
+@keyframes planet-drift{0%,100%{transform:rotate(-1deg)}50%{transform:rotate(1.4deg)}}
+@keyframes athlete-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.015,1.027)}}
+.world-select .cs-arena.world-arena{max-width:1230px;overflow:hidden}
+.world-arena .cs-floor{max-width:none;isolation:isolate;overflow:visible}
+.world-arena .cs-bg{background:radial-gradient(ellipse at 50% 78%,#5326b3 0%,#181047 47%,#080722 90%)}
+.world-arena .cs-floor:before{content:'';position:absolute;z-index:-1;left:8%;right:8%;top:82%;height:45%;background:url('/pop/planet-earth.webp') center top/100% auto no-repeat;opacity:.72;pointer-events:none}
+.world-arena .cs-floor .world-court-art{width:100%;height:94%;top:4%;object-fit:contain;z-index:0;filter:drop-shadow(0 11px 20px #5325d8a0)}
+.world-arena .cs-f{bottom:22%;height:68%;width:23%;z-index:2}
+.world-arena .cs-f.world-back-fighter{bottom:30%;scale:.82;transform-origin:bottom center;z-index:1}
+.world-arena .cs-f.empty{height:60%}
+.world-arena .cs-cap{bottom:-31px;gap:3px}
+.world-arena .cs-f:not(.on):not(.empty) .cs-fig{filter:none}
+.world-arena .cs-fig{filter:drop-shadow(0 6px 6px #03041a6b)}
+.world-arena .cs-f.on .cs-glow{opacity:.42}
+.world-arena .cs-f:not(.empty) .cs-breathe{animation:athlete-breathe 3.2s ease-in-out infinite}
+.world-arena .cs-roster{position:relative;background:linear-gradient(180deg,#100b2ee8,#0b0a16f2)}
+/* Original cinematic faceoff. Large overlapping teams are animated into a close-up,
+   followed by a central game-format reveal. Player names stay locked to screen. */
+.world-faceoff{position:absolute;inset:0;isolation:isolate;overflow:hidden;display:flex;align-items:center;justify-content:center;z-index:1}
+.world-versus .pop-bg{background:radial-gradient(ellipse at 50% 48%,#4723a6,#170d47 47%,#090722 83%)}
+.world-vs-wash{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 12% 72%,#1863f49c,transparent 53%),radial-gradient(ellipse at 88% 72%,#eb1c547f,transparent 53%),linear-gradient(126deg,transparent 17%,#7943ff2d 18%,#8c56ff66 24%,transparent 34%,transparent 55%,#a773ff44 58%,transparent 75%);animation:wash-slide 4s ease-out both}
+.world-vs-title{position:absolute;top:5%;left:50%;transform:translateX(-50%);white-space:nowrap;z-index:6;font-size:clamp(17px,2.4vw,36px);letter-spacing:2px;color:#fff;text-align:center;text-shadow:0 0 22px #946aff;animation:title-hit .7s ease-out both}
+.world-vs-camera{position:absolute;inset:0;transform-origin:50% 33%;animation:faceoff-camera 3.2s cubic-bezier(.16,.88,.25,1) both;z-index:1;pointer-events:none}
+.world-vs-side{position:absolute;inset:0 50% 0 0;animation:team-in-left .64s cubic-bezier(.1,.8,.25,1.1) both}
+.world-vs-side.red{inset:0 0 0 50%;animation-name:team-in-right;animation-delay:.09s}
+.world-vs-combatant{position:absolute;bottom:2%;width:min(32vw,56vh);filter:drop-shadow(0 12px 10px #0008) drop-shadow(0 0 14px #256dff72);transform-origin:center bottom}
+.world-vs-combatant.f0{right:1%;z-index:3}
+.world-vs-combatant.f1{right:43%;bottom:13%;width:min(27vw,46vh);z-index:2}
+.world-vs-combatant.f2{left:43%;bottom:13%;width:min(27vw,46vh);z-index:2}
+.world-vs-combatant.f3{left:1%;z-index:3}
+.world-vs-side.red .world-vs-combatant{filter:drop-shadow(0 12px 10px #0008) drop-shadow(0 0 14px #ff275e82)}
+.world-vs-side.red .world-vs-gesture{scale:-1 1}
+.world-vs-gesture{animation:faceoff-gesture 1.15s ease-in-out .62s both;transform-origin:50% 72%}
+.world-vs-combatant.f1 .world-vs-gesture,.world-vs-combatant.f2 .world-vs-gesture{animation-delay:.75s}
+.world-vs-gesture>.world-athlete,.world-vs-gesture>.ph-av{width:100%!important;max-width:none}
+.world-vs-impact{position:absolute;left:50%;top:43%;z-index:4;font-size:clamp(70px,13vw,200px);color:#e6ff1a;font-weight:900;letter-spacing:-.08em;text-shadow:0 5px 0 #120a27,0 0 35px #d5f31a9c;transform:translate(-50%,-50%) rotate(-8deg);animation:vs-punch 2.45s cubic-bezier(.15,.83,.3,1) both;pointer-events:none}
+.world-vs-teamnames{position:absolute;z-index:6;left:5%;right:5%;bottom:7%;display:flex;justify-content:space-between;font-size:clamp(22px,3.8vw,54px);line-height:1;text-shadow:0 4px 0 #090722,0 0 22px #432caa;gap:20px;animation:team-name-in .5s ease .58s both}
+.world-vs-teamnames>span{max-width:46%;overflow-wrap:anywhere;white-space:normal;color:#b5e3ff}
+.world-vs-teamnames>span:last-child{text-align:right;color:#ffafbb}
+.world-vs-reveal{z-index:5;position:absolute;inset:36% 0 auto;display:flex;align-items:center;flex-direction:column;gap:14px;animation:format-in .65s cubic-bezier(.13,.82,.22,1.12) 2.15s both}
+.world-vs-format{width:min(55vw,780px);display:flex;flex-direction:column;gap:4px;padding:20px clamp(13px,3vw,40px);background:linear-gradient(110deg,#100b2af5,#211344fc 50%,#100b2af5);border:1px solid #ae8bff99;border-left:5px solid #96a4ff;border-right:5px solid #ff77bc;box-shadow:0 0 45px #6d3cf99e,0 16px 50px #090719a0;transform:skewX(-7deg);border-radius:16px;text-align:center}
+.world-vs-format small,.world-vs-format strong,.world-vs-format span{transform:skewX(7deg)}
+.world-vs-format small{color:#d8ccff;letter-spacing:.13em;font-size:clamp(13px,1.65vw,24px)}
+.world-vs-format strong{font-size:clamp(38px,6.6vw,104px);line-height:1.04;color:#fff;text-shadow:0 0 23px #9865ff}
+.world-vs-format span{color:#e6ff1a;font-size:clamp(15px,2vw,29px)}
+.world-vs-reveal .world-play{min-height:48px;font-size:clamp(15px,2vw,24px);padding:10px 24px;box-shadow:0 4px 0 #91ad08,0 0 22px #d4ef3355}
+.world-vs-flash{position:absolute;inset:0;pointer-events:none;z-index:4;background:radial-gradient(ellipse,#eff5ff 0%,#9c7aff66 32%,transparent 78%);animation:camera-flash 3s linear both}
+@keyframes team-in-left{from{transform:translateX(-100%) rotate(-5deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes team-in-right{from{transform:translateX(100%) rotate(5deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes title-hit{from{opacity:0;transform:translate(-50%,-20px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes wash-slide{from{opacity:.35;transform:scale(1.36) translateX(12%)}to{opacity:1;transform:none}}
+@keyframes faceoff-gesture{0%,100%{transform:none}25%{transform:translate(6%,-5%) rotate(-6deg) scale(1.045)}52%{transform:translate(-4%,1%) rotate(2deg) scale(1.015)}74%{transform:translate(3%,-2%) rotate(-2deg)}}
+@keyframes faceoff-camera{0%,48%{transform:scale(.94)}59%{transform:scale(.91)}78%,100%{transform:scale(1.58) translateY(3%)}}
+@keyframes vs-punch{0%{opacity:0;transform:translate(-50%,-50%) rotate(-8deg) scale(2.3)}23%,62%{opacity:1;transform:translate(-50%,-50%) rotate(-8deg) scale(1)}90%,100%{opacity:0;transform:translate(-50%,-50%) rotate(10deg) scale(2.6)}}
+@keyframes format-in{from{opacity:0;transform:scale(1.5) translateY(-10px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+@keyframes team-name-in{from{opacity:0;translate:0 15px}to{opacity:1;translate:0 0}}
+@keyframes camera-flash{0%,55%,100%{opacity:0}64%{opacity:.72}73%{opacity:0}}
+@media(max-width:700px),(orientation:portrait){
+  .world-planet-wrap{--planet:min(130vw,890px);top:44%}.world-orbit{width:125vw;height:37vw;top:44%}
+  .world-arena .cs-floor{min-height:175px}
+  .world-arena .cs-f{bottom:23%}
+  .world-arena .cs-f.world-back-fighter{bottom:31%;scale:.85}
+  .world-arena .cs-cap{bottom:-18px;gap:0}
+  .world-vs-combatant{width:53vw;bottom:12%}
+  .world-vs-combatant.f1,.world-vs-combatant.f2{width:40vw;bottom:27%}
+  .world-vs-combatant.f0{right:-10%}.world-vs-combatant.f3{left:-10%}
+  .world-vs-combatant.f1{right:42%}.world-vs-combatant.f2{left:42%}
+  .world-vs-title{top:10%}
+  .world-vs-camera{transform-origin:50% 51%}
+  .world-vs-impact{top:39%;font-size:23vw}
+  .world-vs-reveal{inset:31% 0 auto;gap:12px}
+  .world-vs-format{width:76vw;padding:15px 12px}
+  .world-vs-format strong{font-size:clamp(34px,8.5vw,62px)}
+  .world-vs-teamnames{bottom:9%;font-size:clamp(16px,5vw,30px)}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .world-vs-reveal{inset:30% 0 auto;gap:7px}.world-vs-format{padding:9px 15px}
+ .world-vs-format strong{font-size:clamp(28px,6vw,68px)}.world-vs-reveal .world-play{min-height:38px;padding:6px 15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .world-globe img,.world-avatar-idle,.world-arena .cs-breathe,.world-vs-wash,.world-vs-title,.world-vs-camera,.world-vs-side,.world-vs-gesture,.world-vs-teamnames,.world-vs-reveal{animation:none}
+  .world-vs-camera{transform:scale(1.45)}
+  .world-vs-impact,.world-vs-flash{display:none}
+}
+
+/* Final framing pass after testing the desktop view. Feet sit on the painted
+   playing surface, the rear pair is raised, and all four faces survive the zoom. */
+@media(min-width:1000px) and (orientation:landscape){
+  .world-select .pop-scroll{max-width:min(94vw,1660px)}
+  .world-select .cs-arena.world-arena{max-width:none}
+  .world-arena .cs-f{bottom:25%}
+  .world-arena .cs-f.world-back-fighter{bottom:34%;scale:.82}
+  .world-arena .cs-floor:before{top:73%;height:35%}
+}
+.world-arena .cs-f.on .cs-pos{color:#fff;text-shadow:0 0 7px var(--c),0 2px 3px #000;animation:none}
+.world-vs-combatant{bottom:11%}
+.world-vs-combatant.f1{right:32%;bottom:29%;width:min(27vw,46vh)}
+.world-vs-combatant.f2{left:32%;bottom:29%;width:min(27vw,46vh)}
+.world-vs-camera{transform-origin:50% 33%}
+@keyframes faceoff-camera{0%,48%{transform:scale(.94)}59%{transform:scale(.92)}78%,100%{transform:scale(1.49) translateY(-1%)}}
+@media(max-width:700px),(orientation:portrait){
+  .world-vs-combatant{bottom:22%}
+  .world-vs-combatant.f1{right:30%;bottom:38%;width:40vw}
+  .world-vs-combatant.f2{left:30%;bottom:38%;width:40vw}
+  .world-vs-camera{transform-origin:50% 43%;animation-name:faceoff-camera-mobile}
+  .world-vs-reveal{inset:47% 0 auto}
+}
+@keyframes faceoff-camera-mobile{0%,48%{transform:scale(.94)}59%{transform:scale(.92)}78%,100%{transform:scale(1.32) translateY(-1%)}}
+@media(prefers-reduced-motion:reduce){.world-vs-camera{animation:none;transform:scale(1.4)}}
+
+/* Articulated sprite characters: no scaling/stretching the entire character to imitate movement. */
+.world-avatar-idle,.world-arena .cs-f:not(.empty) .cs-breathe,.world-vs-gesture{animation:none!important}
+.world-athlete.rig-athlete.portrait canvas{width:100%;height:100%;transform:none}
+.world-athlete.rig-athlete.emote{aspect-ratio:4/5}
+.rig-editor .pop-scroll{max-width:1180px;margin:0 auto;width:100%}
+.rig-editor-wrap{padding:0 12px 24px}
+.rig-editor-grid{display:grid;grid-template-columns:minmax(275px,.9fr) minmax(0,1.1fr);gap:22px;align-items:start}
+.rig-stage{position:sticky;top:10px;display:flex;flex-direction:column;align-items:center;isolation:isolate;overflow:hidden;padding:18px 12px 22px;background:radial-gradient(ellipse at 50% 28%,#4c2ca68f 0%,#1d1549 47%,#100c2b 82%);border:1px solid #6e56b16b;border-radius:22px;min-width:0}
+.rig-stage-glow{position:absolute;z-index:-1;top:45%;left:10%;width:80%;height:19%;background:radial-gradient(ellipse,#ad9aff6b,#6947c724 35%,transparent 71%);filter:blur(8px)}
+.rig-stage .rig-athlete{width:min(100%,370px)!important;max-height:380px}
+.rig-stage-name{font-size:clamp(20px,3vw,34px);color:#fff;text-shadow:0 0 16px #a88cff;margin:2px 0 16px}
+.rig-stage-lbl{font-size:12px;letter-spacing:1.1px;color:#c6b6ed;margin:0 0 8px}
+.rig-panel{padding:16px 18px 20px;border:1px solid #55458173;border-radius:20px;background:#100d29e8;min-width:0}
+.rig-name-fields{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px;padding-bottom:15px}
+.rig-name-fields label{min-width:0;display:grid;gap:6px;color:#ded6f5;font-size:12px}
+.rig-name-fields input{width:100%;min-width:0;box-sizing:border-box}
+.rig-options{display:flex;flex-direction:column;gap:0}
+.rig-option{border-top:1px solid #9a80ff25;padding:12px 0}
+.rig-option h3{margin:0 0 9px;color:#e1d7ff;font-size:13px;letter-spacing:.055em}
+.rig-choices,.rig-color-row,.rig-emotes{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.rig-emotes{justify-content:center}
+.rig-choice,.rig-emote,.rig-edit-selected{font:inherit;font-weight:700;font-size:12px;color:#ddcff9;border:1px solid #6850a66b;padding:8px 10px;border-radius:8px;background:linear-gradient(180deg,#342758,#21183e);cursor:pointer}
+.rig-choice.selected,.rig-emote.selected,.rig-edit-selected:hover{border-color:#e6ff1a;color:#e6ff1a;background:#453e286e;box-shadow:0 0 10px #dafa202b}
+.rig-choice:focus-visible,.rig-emote:focus-visible,.rig-swatch:focus-visible,.rig-edit-selected:focus-visible{outline:2px solid #e6ff1a;outline-offset:3px}
+.rig-swatch{width:34px;height:34px;border-radius:50%;border:2px solid #bfb1ec6b;cursor:pointer;box-shadow:0 2px 6px #0006;transition:box-shadow .15s}
+.rig-swatch.selected{border:3px solid #e6ff1a;box-shadow:0 0 0 2px #151127,0 0 13px #dafa207b}
+.rig-done{width:100%;margin-top:12px;font-size:18px;padding:12px;min-height:44px}
+.rig-sheet{width:min(580px,94vw)!important;max-width:580px!important;max-height:89vh;overflow-y:auto;overscroll-behavior:contain}
+.rig-sheet-controls{width:100%;padding:0 4px;box-sizing:border-box}
+.rig-sheet .rig-option{padding:8px 0}
+.rig-sheet .rig-emotes{margin-bottom:10px}
+.rig-sheet .rig-swatch{width:28px;height:28px}
+.rig-edit-selected{margin:2px auto 10px}
+@media(max-width:720px){.rig-editor-grid{grid-template-columns:1fr;gap:12px}.rig-stage{position:relative;top:auto;padding:8px 10px 15px}.rig-stage .rig-athlete{width:min(75vw,275px)!important;max-height:270px}.rig-stage-name{margin:0 0 8px}.rig-panel{padding:10px 12px 15px}.rig-editor-wrap{padding:0 6px 16px}}
+
+.rig-choice-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
+.rig-editor .pop-bg{background:radial-gradient(ellipse at 42% 42%,#352269,#17133d 53%,#090820 92%)}
+.rig-stage .rig-athlete.emote{width:min(100%,304px)!important}
+@media(max-width:720px){.rig-stage .rig-athlete.emote{width:min(60vw,216px)!important}}
+
+/* Protect the faces, hands and match rules from the close-up camera crop. */
+.world-vs-camera{transform-origin:50% 48%;animation-name:connected-faceoff-camera}
+@keyframes connected-faceoff-camera{0%,43%{transform:scale(.94)}58%{transform:scale(.92)}80%,100%{transform:scale(1.115)}}
+.world-vs-combatant.f0{right:12%;bottom:2%;width:min(27vw,58vh)}
+.world-vs-combatant.f3{left:12%;bottom:2%;width:min(27vw,58vh)}
+.world-vs-combatant.f1{right:49%;bottom:27%;width:min(22vw,48vh)}
+.world-vs-combatant.f2{left:49%;bottom:27%;width:min(22vw,48vh)}
+.world-vs-format{width:clamp(240px,25vw,560px);padding:16px clamp(10px,1.8vw,22px);box-sizing:border-box}
+.world-vs-format strong{font-size:clamp(29px,4.15vw,80px);white-space:nowrap;letter-spacing:-.03em}
+.world-vs-format small{font-size:clamp(10px,1.25vw,20px)}
+.world-vs-format span{font-size:clamp(13px,1.6vw,24px)}
+.world-vs-reveal{inset:38% 0 auto;gap:12px}
+.world-vs-teamnames{bottom:5%;left:5%;right:5%;font-size:clamp(19px,3.2vw,50px)}
+@media(max-width:700px),(orientation:portrait){
+  .world-vs-combatant.f0{right:-2%;bottom:26%;width:52vw}
+  .world-vs-combatant.f3{left:-2%;bottom:26%;width:52vw}
+  .world-vs-combatant.f1{right:36%;bottom:43%;width:40vw}
+  .world-vs-combatant.f2{left:36%;bottom:43%;width:40vw}
+  .world-vs-camera{transform-origin:50% 43%;animation-name:connected-faceoff-mobile}
+  .world-vs-reveal{inset:auto 0 15%;gap:8px}
+  .world-vs-format{width:min(65vw,430px);padding:10px 12px}
+  .world-vs-format strong{font-size:clamp(28px,6.6vw,48px)}
+  .world-vs-teamnames{bottom:5%;font-size:clamp(15px,4.5vw,25px)}
+}
+@keyframes connected-faceoff-mobile{0%,45%{transform:scale(.94)}75%,100%{transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.world-vs-camera{animation:none;transform:none}}
+
+/* Avatar-first presentation: the athlete, not the planet, is the hero. */
+.world-planet-wrap{--planet:min(58vw,63dvh,780px);top:65%;left:50%}
+.world-orbit{top:65%;width:min(70vw,900px);height:min(25vw,280px);opacity:.6}
+.world-player{bottom:calc(100% - 13px)}
+.world-player .world-athlete{width:clamp(230px,43dvh,475px)!important;max-width:none}
+.world-player-shadow{bottom:2%;width:30%;height:13px}
+.world-player-name{top:calc(100% + 11px)}
+.world-edit{top:calc(100% + 18px);padding:10px 19px;font-size:13px;min-height:40px}
+.world-player-name+.world-edit{top:calc(100% + 36px)}
+.world-vs-combatant.f1{right:45%}
+.world-vs-combatant.f2{left:45%}
+@media(max-width:700px),(orientation:portrait){
+  .world-planet-wrap{--planet:min(112vw,560px);top:61%;left:50%}
+  .world-orbit{top:61%;width:110vw;height:34vw;opacity:.5}
+  .world-player{bottom:calc(100% - 9px)}
+  .world-player .world-athlete{width:min(92vw,52dvh,420px)!important;max-width:none}
+  .world-player-name{font-size:13px}
+  .world-edit{top:calc(100% + 15px);font-size:13px}
+  .world-player-name+.world-edit{top:calc(100% + 34px)}
+  .world-mobile-play{bottom:max(28px,calc(env(safe-area-inset-bottom) + 18px));width:min(89%,390px);min-height:56px;box-shadow:0 6px 0 #91ad08,0 0 25px #cdeb2a80}
+  .rig-stage .rig-athlete{width:min(89vw,39dvh,350px)!important;max-height:none}
+  .rig-stage .rig-athlete.emote{width:min(85vw,33dvh,330px)!important;max-height:none}
+  .world-vs-combatant.f1{right:36%}
+  .world-vs-combatant.f2{left:36%}
+}
+@media (max-height:620px) and (orientation:portrait){
+  .world-planet-wrap{top:56%}
+  .world-orbit{top:56%}
+  .world-player .world-athlete{width:min(86vw,45dvh,350px)!important}
+  .world-mobile-play{bottom:15px;min-height:48px}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .world-planet-wrap{top:61%}
+ .world-orbit{top:61%}
+ .world-player .world-athlete{width:41dvh!important}
+ .world-player-name+.world-edit{top:calc(100% + 20px)}
+ .world-edit{min-height:32px;padding:5px 13px}
+}
+
+/* Keep the format card clear of the inward-facing rackets. */
+@media (min-width:1000px) and (orientation:landscape){.world-vs-format{width:clamp(240px,23vw,535px)}.world-vs-format strong{font-size:clamp(29px,3.8vw,72px)}}
+
+/* Avatar-first lobby: a fixed green horizon and a luminous hero. */
+.world-planet-wrap{--planet:min(60vw,65dvh,800px);top:73%;left:50%}
+.world-orbit{top:73%;opacity:.45}
+.world-globe{inset:-7.1%}
+.world-globe img{animation:none!important;transform:none!important;filter:drop-shadow(0 0 23px #8262fd60)}
+.world-player{bottom:calc(100% - 13px)}
+.world-player .world-athlete{width:clamp(240px,49dvh,540px)!important}
+.world-player::before{content:'';position:absolute;z-index:-1;pointer-events:none;left:50%;bottom:-1%;width:180%;height:130%;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 91%,#f4deffdb 0%,#bd8bffb5 8%,#8d47f085 26%,#6a35c739 50%,transparent 73%),repeating-conic-gradient(from -8deg at 50% 94%,#aa79ff58 0deg,#a16afe41 4deg,transparent 11deg,transparent 19deg);mask-image:radial-gradient(ellipse at 50% 75%,#000 5%,#000 43%,#0000 78%);filter:blur(4px)}
+.world-player::after{content:'';position:absolute;pointer-events:none;z-index:-1;left:50%;bottom:-8px;width:62%;height:18px;transform:translateX(-50%);background:radial-gradient(ellipse,#fff9ffdd,#c488ff7d 35%,transparent 72%);filter:blur(4px)}
+.world-avatar-idle{filter:drop-shadow(0 0 3px #f4d0ff6b) drop-shadow(0 0 20px #bd7dffa1) drop-shadow(0 8px 6px #0e072977)}
+.world-player-shadow{bottom:2%;opacity:.5}
+.world-edit{background:#1b1044e8;border-color:#c5b3ffb3;box-shadow:0 3px 14px #0006}
+@media(max-width:700px),(orientation:portrait){
+  .world-planet-wrap{--planet:min(111vw,570px);top:73%}
+  .world-orbit{top:73%;opacity:.4}
+  .world-player .world-athlete{width:min(111vw,59dvh,465px)!important}
+  .world-player{bottom:calc(100% - 9px)}
+  .world-player::before{width:142%;height:123%;filter:blur(3px)}
+  .world-edit{top:calc(100% + 13px)}
+  .world-player-name+.world-edit{top:calc(100% + 30px)}
+  .world-mobile-play{bottom:max(25px,calc(env(safe-area-inset-bottom) + 15px))}
+  .world-vs-combatant.f0{right:-7%;bottom:32%;width:55vw}
+  .world-vs-combatant.f3{left:-7%;bottom:32%;width:55vw}
+  .world-vs-combatant.f1{right:7%;bottom:55%;width:46vw}
+  .world-vs-combatant.f2{left:7%;bottom:55%;width:46vw}
+  .world-vs-reveal{inset:auto 0 13%;gap:8px}
+}
+@media (max-height:620px) and (orientation:portrait){
+  .world-planet-wrap{top:66%}.world-orbit{top:66%}
+  .world-player .world-athlete{width:min(101vw,49dvh,365px)!important}
+  .world-mobile-play{bottom:12px;min-height:44px}
+  .world-edit{min-height:32px;padding:5px 13px;top:calc(100% + 7px)}
+  .world-player-name+.world-edit{top:calc(100% + 21px)}
+  .world-vs-combatant.f0,.world-vs-combatant.f3{width:min(52vw,38dvh);bottom:33%}
+  .world-vs-combatant.f1,.world-vs-combatant.f2{width:min(44vw,32dvh);bottom:52%}
+}
+@media (max-height:500px) and (orientation:landscape){
+ .world-planet-wrap{top:63%}.world-orbit{top:63%}
+ .world-player .world-athlete{width:46dvh!important}
+ .world-edit{min-height:32px}
+}
+
+.rig-preview-note{display:block;color:#b9abd8;font:500 11px/1.35 system-ui,sans-serif;margin:-4px 0 10px}.world-avatar-idle,.world-arena .cs-f:not(.empty) .cs-breathe,.world-vs-gesture{animation:none!important}
+
+/* Feather the light into space and seat the shoes on the illuminated horizon. */
+.world-player{bottom:calc(100% - 25px)}
+.world-player::before{bottom:-36px;mask-image:radial-gradient(ellipse at 50% 75%,#000 4%,#000 42%,#0000 79%),linear-gradient(to bottom,transparent 0%,#000 14%,#000 80%,transparent 100%);mask-composite:intersect}
+.world-player::after{bottom:-3px}
+@media(max-width:700px),(orientation:portrait){
+ .world-player{bottom:calc(100% - 23px)}
+ .world-player::before{bottom:-33px}
+ .world-vs-combatant.f0{right:-10%}
+ .world-vs-combatant.f3{left:-10%}
+}
+@media (max-height:620px) and (orientation:portrait){.world-player{bottom:calc(100% - 15px)}}
+@media (max-height:500px) and (orientation:landscape){.world-player{bottom:calc(100% - 13px)}}
+
+/* Responsive stage bounds: keep controls apart, preserve illustration proportions,
+   and avoid forcing a tall four-player layout onto a short display. */
+.world-nav,.world-select .pop-scroll,.rig-editor .pop-scroll{scrollbar-width:thin;scrollbar-color:#61439c #100c2b}
+.world-arena .cs-f .cs-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.world-vs-title{max-width:92vw;white-space:normal;line-height:1.13}
+.world-vs-format strong{font-size:clamp(23px,3.8vw,72px);white-space:normal;overflow-wrap:normal}
+.world-vs-teamnames>span{min-width:0}
+@media(min-width:1000px) and (orientation:landscape){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(220px,44dvh,700px)!important;width:100%;max-width:calc(44dvh * 3.05)}
+ .world-arena .cs-roster{padding-top:7px!important;padding-bottom:10px}
+ .world-vs-combatant.f0{right:17%;bottom:5%;width:min(29vw,57dvh)}
+ .world-vs-combatant.f3{left:17%;bottom:5%;width:min(29vw,57dvh)}
+ .world-vs-combatant.f1{right:45%;bottom:34%}
+ .world-vs-combatant.f2{left:45%;bottom:34%}
+ .world-vs-reveal{inset:34% 0 auto}
+ .world-vs-format{width:clamp(235px,22vw,530px)}
+ .world-vs-format strong{font-size:clamp(25px,3.6vw,70px)}
+}
+@media (max-width:520px) and (orientation:portrait){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(180px,52vw,265px)!important}
+ .world-arena .cs-f{width:23%}
+ .world-arena .cs-f:first-of-type{left:5%!important}
+ .world-arena .cs-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px 5px;width:min(100%,360px);margin:0 auto}
+ .world-arena .cs-tile{min-width:0;width:100%;max-width:72px;margin:0;justify-self:center}
+ .world-arena .cs-tile>.world-athlete.portrait,.world-arena .cs-tile>.cs-plus{width:min(100%,54px)!important;height:auto;aspect-ratio:1}
+ .world-arena .cs-tn{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .world-arena .cs-badge{font-size:10px}
+ .world-arena .cs-hint{margin:8px 0;font-size:12px}
+ .world-arena .rig-edit-selected{padding:7px 9px;margin:0 auto 6px}
+ .world-select .rules-box .stepper .st-l{font-size:clamp(12px,4.2vw,18px)}
+ .world-select .rules-box .stepper .st-v{min-width:0}
+ .world-vs-format strong{font-size:clamp(24px,6.6vw,48px)}
+}
+/* Short portrait phones must reserve real space between Edit Avatar and Play. */
+@media(max-height:740px) and (orientation:portrait){
+ .world-planet-wrap{top:66%}
+ .world-orbit{top:66%}
+ .world-player .world-athlete{width:min(101vw,49dvh,390px)!important}
+ .world-player{bottom:calc(100% - 15px)}
+ .world-edit{min-height:32px;padding:5px 13px;top:calc(100% + 7px)}
+ .world-player-name+.world-edit{top:calc(100% + 21px)}
+ .world-mobile-play{bottom:12px;min-height:45px;padding:9px 16px}
+ .world-vs-combatant.f0,.world-vs-combatant.f3{width:min(52vw,38dvh);bottom:34%}
+ .world-vs-combatant.f1,.world-vs-combatant.f2{width:min(44vw,32dvh);bottom:56%}
+ .world-vs-format{padding:8px 10px}
+ .world-vs-reveal{inset:auto 0 11%;gap:7px}
+ .world-vs-reveal .world-play{min-height:43px;padding:8px 18px}
+}
+/* For a rotated phone, the court and rules use two columns. Navigation opens
+   from the header; the primary action remains visible without a long sidebar. */
+@media(max-height:520px) and (orientation:landscape){
+ .world-home-shell{grid-template-columns:1fr;grid-template-rows:54px minmax(0,1fr);padding:0 12px}
+ .world-menu-toggle{display:block}
+ .world-nav{grid-row:2;grid-column:1;position:absolute;left:0;top:0;bottom:0;width:min(260px,60vw);min-height:0;background:#100c2df5;backdrop-filter:blur(12px);border:1px solid #7951cf66;border-radius:12px;padding:9px;justify-content:flex-start;display:none}
+ .world-nav.open{display:flex}
+ .world-nav-action{min-height:43px}
+ .world-hero{grid-column:1;grid-row:2}
+ .world-planet-wrap{top:65%;left:58%;--planet:min(65dvh,48vw,420px)}
+ .world-orbit{top:65%;left:58%}
+ .world-player .world-athlete{width:min(50dvh,43vw,275px)!important}
+ .world-mobile-play{display:flex;position:absolute;z-index:4;bottom:15px;left:12px;transform:none;width:min(32vw,225px);font-size:clamp(15px,3vw,20px);min-height:44px}
+ .world-mobile-play:hover,.world-mobile-play:active{transform:none}
+ .world-select .pop-scroll{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;align-content:start;align-items:start;gap:8px;padding:6px 12px 12px;max-width:100%}
+ .world-select .pop-head{grid-column:1/-1;margin:0;padding:0;min-height:44px}
+ .world-select .pop-head .it{font-size:clamp(18px,3.3vw,26px)}
+ .world-select .cs-arena.world-arena{grid-column:1;grid-row:2/4;margin:0;min-width:0;width:100%;max-width:none}
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(132px,39dvh,205px)!important}
+ .world-arena .cs-f{bottom:22%;height:64%;width:23%}
+ .world-arena .cs-f.world-back-fighter{bottom:31%;scale:.82}
+ .world-arena .cs-f .cs-cap{bottom:-12px}
+ .world-arena .cs-f .cs-pos{font-size:9px}
+ .world-arena .cs-f .cs-name{font-size:12px}
+ .world-arena .cs-team{font-size:10px}
+ .world-arena .cs-plaque{font-size:12px}
+ .world-arena .cs-roster{padding:6px 5px 7px!important}
+ .world-arena .cs-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:5px}
+ .world-arena .cs-tile{width:clamp(39px,6vw,58px);min-width:0;margin:0}
+ .world-arena .cs-tile>.world-athlete.portrait,.world-arena .cs-tile>.cs-plus{width:38px!important;height:38px;aspect-ratio:1}
+ .world-arena .cs-tn{font-size:9px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+ .world-arena .cs-badge{font-size:8px}
+ .world-arena .cs-hint{font-size:10px;margin:5px 0}
+ .world-arena .rig-edit-selected{font-size:10px;padding:5px 7px;margin:0}
+ .world-select .rules-box{grid-column:2;grid-row:2;margin:0;min-width:0;display:grid;gap:6px}
+ .world-select .rules-t{font-size:16px}
+ .world-select .stepper{display:grid;grid-template-columns:35px minmax(0,1fr) 35px;grid-template-rows:auto auto;gap:4px;padding:6px;min-height:0;margin:0}
+ .world-select .stepper .st-l{grid-column:1/-1;font-size:12px;padding:0;text-align:center}
+ .world-select .stepper .st-b{width:32px;height:32px;min-width:0}
+ .world-select .stepper .st-v{width:auto;min-width:0;padding:0;font-size:12px}
+ .world-select .stepper .st-v .it{font-size:12px}
+ .world-select .add-foot{grid-column:2;grid-row:3;justify-content:flex-end;padding:0;margin:0}
+ .world-select .start-btn{width:100%;min-height:40px;padding:8px 12px;font-size:17px}
+ .rig-stage{padding:5px 8px 10px;top:3px}
+ .rig-stage .rig-athlete{width:min(100%,44dvh,300px)!important;max-height:none}
+ .rig-stage .rig-athlete.emote{width:min(100%,35dvh,270px)!important}
+ .rig-stage-name{font-size:19px;margin:3px 0}
+ .rig-stage-lbl{font-size:10px}
+ .rig-emote{padding:5px 7px;font-size:10px}
+ .world-vs-format{width:clamp(184px,24vw,270px);padding:9px 10px;min-width:0}
+ .world-vs-format strong{font-size:clamp(21px,3.7vw,34px)}
+ .world-vs-format small{font-size:10px}
+ .world-vs-format span{font-size:12px}
+ .world-vs-reveal{inset:35% 0 auto;gap:7px}
+ .world-vs-reveal .world-play{min-height:36px;font-size:13px;padding:7px 14px}
+ .world-vs-combatant.f0{right:16%;bottom:4%;width:min(28vw,53dvh)}
+ .world-vs-combatant.f3{left:16%;bottom:4%;width:min(28vw,53dvh)}
+ .world-vs-combatant.f1{right:49%;bottom:29%;width:min(23vw,44dvh)}
+ .world-vs-combatant.f2{left:49%;bottom:29%;width:min(23vw,44dvh)}
+ .world-vs-title{font-size:clamp(14px,2.4vw,25px)}
+ .world-vs-teamnames{font-size:clamp(13px,3vw,22px)}
+}
+
+/* Reserve the title strip and the team-name/footer zones instead of allowing
+   their text to overlap the still character art. */
+@media(min-width:1000px) and (orientation:landscape){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(210px,41dvh,700px)!important;max-width:calc(41dvh * 3.05)}
+ .world-vs-combatant.f0,.world-vs-combatant.f3{bottom:12%}
+ .world-vs-teamnames{bottom:2.5%}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .world-select .cs-arena.world-arena .cs-floor{height:clamp(145px,43dvh,220px)!important}
+ .world-arena .cs-f{bottom:17%;height:55%}
+ .world-arena .cs-f.world-back-fighter{bottom:25%;scale:.82}
+ .world-arena .cs-tile.add .cs-tn{white-space:normal;line-height:1;text-overflow:clip}
+}
+
+/* Light breathes behind the still character and still planet; no sprite distortion. */
+@keyframes world-halo-shimmer{0%,100%{opacity:.79}16%{opacity:.96}32%{opacity:.83}48%{opacity:1}63%{opacity:.87}78%{opacity:.96}90%{opacity:.83}}
+@keyframes world-halo-base-glow{0%,100%{opacity:.7}45%{opacity:1}72%{opacity:.83}}
+.world-player::before{animation:world-halo-shimmer 7.6s ease-in-out infinite;will-change:opacity}
+.world-player::after{animation:world-halo-base-glow 4.8s ease-in-out infinite;will-change:opacity}
+@media (prefers-reduced-motion:reduce){.world-player::before,.world-player::after{animation:none;will-change:auto}}
+
+/* The personal player is always first in the local web roster. */
+.world-arena .cs-own .world-athlete.portrait{box-shadow:0 0 0 2px #e6ff1a,0 0 15px #e6ff1a55}
+.world-arena .cs-own-label{display:block;color:#e6ff1a;font:700 9px/1.1 system-ui,sans-serif;letter-spacing:.025em;white-space:nowrap;margin-top:3px}
+.world-arena .cs-tile.cs-own{position:relative}
+@media(max-width:520px){.world-arena .cs-own-label{font-size:8px;letter-spacing:0;white-space:normal;line-height:1.04}}
+@media(max-height:520px) and (orientation:landscape){.world-arena .cs-own-label{font-size:7px;letter-spacing:0;white-space:normal}}
+.rig-panel .rig-preview-note,.rig-sheet-controls .rig-preview-note{margin-top:4px;line-height:1.45}
+
+/* The original arena art is blue-left; mirror only the scenery to match the world preview matchup. */
+.world-arena .cs-floor .world-court-art{transform:scaleX(-1)}
+
+
+/* Browser-only settings: keep the original angular arcade tiles and neon
+   actions, on the same deep-space palette as the home and character arena.
+   Stars here are static, not gameplay motion. */
+.web-settings .pop,
+.web-settings .pop-bg,
+.web-settings .ctl-dark {
+  background: radial-gradient(ellipse at 63% 49%, #3d1a9470, transparent 46%),
+    radial-gradient(ellipse at 60% 68%, #21115b, #0d0a29 52%, #09071e 86%);
+}
+.web-settings .pop-bg i {
+  opacity: .20;
+  filter: blur(20px);
+  animation: none;
+}
+.app.web-settings.web-no-stars .pop :is(.pop-bg,.ctl-dark)::before,
+.app.web-settings.web-no-stars .pop :is(.pop-bg,.ctl-dark)::after {
+  content: '';
+  animation: none;
+  transform: none;
+  will-change: auto;
+  opacity: .50;
+}
+.web-settings .world-settings-menu .center-col .mid-col {
+  width: min(810px, 100%);
+  gap: clamp(10px, 1.8dvh, 17px);
+}
+.web-settings .world-settings-menu .logo-row.center {
+  display: grid;
+  grid-template-columns: 44px minmax(0,1fr) auto 44px;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  margin-bottom: 4px;
+}
+.web-settings .world-settings-menu .logo-row.center :is(.pback,.ptag,.sound-btn) {
+  position: static;
+}
+.web-settings .world-settings-menu .logo-row .logo-btn {
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.web-settings .world-settings-menu .logo-row .logo {
+  max-width: 100%;
+  height: auto;
+}
+.web-settings .world-settings-menu .ptag {
+  white-space: nowrap;
+  font-size: 12px;
+}
+.web-settings .world-settings-menu .volt-btn {
+  min-height: 64px;
+  height: clamp(66px, 10dvh, 88px) !important;
+  padding-inline: clamp(20px, 4vw, 32px);
+}
+.web-settings .world-settings-menu :is(.tiles2,.tiles3) {
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  grid-auto-rows: 1fr;
+  gap: clamp(9px, 1.5vw, 16px);
+}
+.web-settings .world-settings-menu .tile-pop {
+  height: auto !important;
+  min-height: clamp(82px, 12dvh, 120px);
+  padding: clamp(11px, 2vw, 19px) clamp(17px, 2.8vw, 25px);
+  gap: 6px;
+  background: linear-gradient(125deg,#2c1f55,#100c24 88%);
+  box-shadow: inset 0 -3px 0 #6940bf80;
+}
+.web-settings .world-settings-menu .tile-pop .t {
+  font-size: clamp(15px, 1.65vw, 20px);
+  line-height: 1.06;
+}
+.web-settings .world-settings-menu .tile-pop .s {
+  font-size: clamp(10px, 1.25vw, 13px);
+  line-height: 1.2;
+}
+.web-settings .world-settings-menu .tile-pop :is(.t,.s) {
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+.web-settings .world-settings-menu .tile-pop:hover,
+.web-settings .world-settings-menu .tile-pop:focus-visible {
+  filter: brightness(1.23);
+  box-shadow: inset 0 -3px 0 #b18cf4;
+}
+.web-settings .world-settings-menu .install-btn { background: #100c24b3; }
+.web-settings .pcard {
+  background: #15102de8;
+  border-color: #5a41868c;
+}
+@media (max-width: 640px) {
+  .web-settings .world-settings-menu .center-col .mid-col { width: min(470px,100%); }
+  .web-settings .world-settings-menu :is(.tiles2,.tiles3) {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+  }
+  .web-settings .world-settings-menu .tile-pop { min-height: 78px; }
+}
+@media (max-width: 460px) {
+  .web-settings .world-settings-menu .logo-row.center {
+    grid-template-columns: 44px minmax(0,1fr) 44px;
+    grid-template-rows: auto auto;
+    gap: 4px 10px;
+  }
+  .web-settings .world-settings-menu .logo-row .pback { grid-column:1; grid-row:1/3; }
+  .web-settings .world-settings-menu .logo-row .logo-btn { grid-column:2; grid-row:1; }
+  .web-settings .world-settings-menu .logo-row .ptag { grid-column:2; grid-row:2; justify-self:center; padding: 2px 8px; }
+  .web-settings .world-settings-menu .logo-row .sound-btn { grid-column:3; grid-row:1/3; }
+  .web-settings .world-settings-menu .volt-btn .col > span:first-child { font-size: clamp(23px,6.6vw,30px)!important; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  .web-settings .world-settings-menu .center-col .mid-col { gap:8px; }
+  .web-settings .world-settings-menu .logo-row.center { margin-bottom: 0; min-height:42px; }
+  .web-settings .world-settings-menu .volt-btn { height:58px!important; min-height:58px; }
+  .web-settings .world-settings-menu .tile-pop { min-height:58px; padding-block:8px; gap:3px; }
+  .web-settings .world-settings-menu .tile-pop .t { font-size:15px; }
+  .web-settings .world-settings-menu .tile-pop .s { font-size:11px; }
+}
+
+
+.world-logo .world-logo-mark{width:40px;height:40px;flex:none;object-fit:contain}
+@media (max-width:700px){.world-logo .world-logo-mark{width:32px;height:32px}}
+
+/* Browser Home. The installed shells retain the original landing screen. */
+.home-mode{display:flex;align-items:center;justify-content:center;align-self:center;gap:3px;padding:3px;border-radius:32px;border:1px solid #ffffff36;background:#100d2dde;width:max-content;flex:none}
+.home-mode button{min-height:40px;padding:0 16px;border-radius:28px;color:#d8d1fa;font-size:13px;text-transform:uppercase}
+.home-mode button[aria-pressed=true]{color:#150d2e;background:#e6ff1a}
+.home-mode button:focus-visible,.play-sheet button:focus-visible,.play-dock button:focus-visible{outline:3px solid white;outline-offset:3px}
+.play-sheet{margin:auto;padding:0;border:1px solid #ab8fff66;color:white;border-radius:24px;width:min(410px,94vw);max-height:92dvh;background:linear-gradient(145deg,#322067,#100c2b 75%);box-shadow:0 18px 70px #08051bc9;overflow:auto}
+.play-sheet::backdrop{background:#05031bc9}
+.play-sheet>div{display:grid;gap:12px;padding:18px}
+.play-sheet header{display:flex;align-items:center;justify-content:space-between}
+.play-sheet h2{margin:0;font-size:30px}
+.play-sheet header button{width:44px;height:44px;background:#ffffff14;border-radius:50%;font:26px system-ui;color:white}
+.play-sheet .world-play{font-size:clamp(16px,5vw,22px);min-height:56px}
+.play-sheet .world-nav-action{min-height:68px}
+.play-dock{display:none}
+@media(prefers-reduced-motion:no-preference){.play-sheet[open]{animation:play-in .22s ease-out}@keyframes play-in{from{opacity:0;translate:0 14px}}}
+@media(max-width:700px),(orientation:portrait){
+ .world-top{gap:4px}
+ .world-top-tools{gap:4px}
+ .world-brand{min-width:0}
+ .world-logo img:not(.world-logo-mark){width:clamp(78px,21vw,144px)}
+ .world-top .home-mode button{font-size:11px;padding:0 8px}
+}
+@media(max-width:455px){.world-top .world-logo img:not(.world-logo-mark){display:none}}
+@media(orientation:portrait){
+ .world-home .world-mobile-play{display:none}
+ .play-dock{display:grid;grid-template-columns:1fr 1fr 1.7fr 1fr 1.15fr;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(100%,520px);border:1px solid #ad91ff61;background:#100929f5;box-shadow:0 8px 24px #06022180;z-index:5;align-items:center;border-radius:24px;padding:7px 4px;gap:2px}
+ .play-dock button{grid-row:1;min-width:0;min-height:49px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:clamp(10px,2.7vw,13px);color:#e6e2fc;font-weight:700}
+ .play-dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+ .play-dock .world-play{display:flex;grid-column:3;padding:0 4px;color:#120c29;font-size:clamp(14px,4vw,20px);margin:0 0 3px;box-shadow:0 4px #90a607,0 0 18px #eeff292e}
+ .world-home .world-planet-wrap,.world-home .world-orbit{top:min(71%,calc(100% - 166px - env(safe-area-inset-bottom)))}
+}
+@media(orientation:portrait) and (max-height:630px){.world-home .world-player .world-athlete{width:min(78vw,42dvh)!important}}
+
+/* Section illustrations load only when the corresponding Arcade panel is mounted. */
+.presentation-arcade .tr-hero-figs,
+.presentation-arcade .sc-join::before,
+.presentation-arcade .comp-welcome::before,
+.presentation-arcade .matches-empty::before {
+  content:"";display:block;width:100%;height:clamp(110px,22dvh,210px);border-radius:16px;
+  background-position:center 37%;background-size:cover;margin:0 auto 14px;
+}
+.presentation-arcade .tr-hero-figs{background-image:url('/pop/stories-0.webp')}
+.presentation-arcade .tr-hero-figs>*{display:none}
+.presentation-arcade .sc-join::before{background-image:url('/pop/stories-1.webp')}
+.presentation-arcade .comp-welcome::before{background-image:url('/pop/stories-2.webp')}
+.presentation-arcade .matches-empty::before{background-image:url('/pop/stories-3.webp')}
+.play-arrow{display:inline-block;width:.58em;height:.72em;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);flex:none}
+.play-dock button:not(.world-play){text-transform:uppercase;font-size:clamp(9px,2.4vw,12px);padding:0}
+@media(max-width:355px){.play-dock .world-play{font-size:12px}}
+
+/* Beta is an isolated demo, never a saved scoring preference. */
+.home-mode .beta-entry,.presentation-options .beta-entry{color:#dac4ff}
+.presentation-setting .presentation-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.presentation-setting .presentation-options button{padding:8px;overflow-wrap:anywhere}
+@media(max-width:520px){
+ .world-top .world-logo img:not(.world-logo-mark){display:none}
+ .world-top .home-mode button{padding:0 6px}
+ .presentation-setting .presentation-options button b{font-size:14px}
+ .presentation-setting .presentation-options button small{font-size:11px}
+}
+@media(max-width:375px){
+ .world-home-shell{padding-inline:6px}
+ .world-top .home-mode button{font-size:10px;padding:0 5px}
+ .world-top .world-top-tools{gap:0}
+ .world-top .home-mode{gap:0}
+}
+
+/* Live Beta player hub. Scoring and match data use the shared app. */
+.beta-home .pop-bg{background:radial-gradient(ellipse at 68% 60%,#321469,#10092b 65%,#080521)}
+.beta-home .pop-bg i{display:none}
+.beta-shell{position:absolute;inset:0;display:flex;flex-direction:column;max-width:1480px;margin:auto;padding:max(env(safe-area-inset-top),6px) max(env(safe-area-inset-right),3vw) max(env(safe-area-inset-bottom),14px) max(env(safe-area-inset-left),3vw);overflow:auto}
+.beta-tools{width:44px;height:44px;font-size:23px;background:#ffffff14;border-radius:14px;color:#fff}
+.beta-hub{display:grid;grid-template-columns: minmax(300px,38%) minmax(0,1fr);grid-template-rows:100%;align-items:center;gap:12px;flex:1;min-height:290px}
+.beta-stage{position:relative;overflow:hidden;height:100%;grid-column:2;grid-row:1;container-type:size;isolation:isolate}
+.beta-cover{position:absolute;inset:0;margin:auto;max-height:134cqw;max-width:85cqh;overflow:hidden;mask-image:linear-gradient(transparent,#000 7%,#000 85%,transparent);border-radius:24px}
+.beta-cover{background:url('/beta/home.webp') 83% top / auto 110% no-repeat;mask-image:radial-gradient(ellipse 66% 64% at 50% 49%,black 58%,transparent 99%)}
+.beta-stage:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 48% 67%,transparent 18%,#ab64ff50 39%,transparent 65%);mix-blend-mode:screen}
+.beta-player{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);max-width:96%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px;z-index:2;border:1px solid #bc9cff94;background:#160d37f5;color:white;border-radius:28px;padding:8px 18px;font-size:13px;width:max-content}
+.beta-player>span:last-child{color:#e5ff29;flex:none}
+.beta-player>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beta-actions{grid-column:1;grid-row:1;display:grid;gap:16px;width:100%;max-width:500px;justify-self:center;align-content:center}
+.beta-actions h1{font-size:clamp(42px,6.6vw,92px);text-transform:uppercase;line-height:.96;letter-spacing:-.04em;margin:0 0 18px}
+.beta-actions em{color:#e5ff29}
+.beta-actions nav,.beta-pair{display:flex;gap:10px}
+.beta-pair button,.beta-actions nav button{flex:1;min-height:50px;color:#f6f4ff;font-weight:700;border-radius:16px;font-size:14px}
+.beta-pair button{background:linear-gradient(125deg,#382466,#211645);border:1px solid #b294fa59}
+.beta-actions nav{border-top:1px solid #ffffff24;padding-top:12px;gap:2px}
+.beta-actions nav button{display:grid;justify-items:center;align-content:center;gap:6px;font-size:12px;color:#e3ddff;text-transform:uppercase}
+.beta-actions nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.beta-sheet .world-nav-action>span{display:grid;gap:4px;flex:1}
+.beta-sheet .world-nav-action .play-arrow{color:#e5ff29;font-size:17px}
+.beta-home button:hover{filter:brightness(1.13)}
+.beta-home button:focus-visible{outline:2px solid white;outline-offset:2px}
+.presentation-beta .world-select .rules-box .stepper,.presentation-beta .match-row{border:1px solid #ac8aff42;border-radius:16px;background:linear-gradient(120deg,#302056,#17112c)}
+.presentation-beta .world-select .start-btn,.presentation-beta .comp .comp-primary{background:#e5ff29;color:#130b26;border-radius:24px}
+@media(prefers-reduced-motion:no-preference){
+ .beta-stage:after{animation:beta-light 3.5s ease-in-out infinite alternate}
+ .beta-actions,.beta-stage,.presentation-beta .world-select .world-arena{animation:play-in .28s ease-out}
+ @keyframes beta-light{from{opacity:.25}to{opacity:1}}
+}
+@media(orientation:portrait){
+ .beta-hub{grid-template-columns:100%;grid-template-rows:minmax(230px,1fr) auto;min-height:420px;gap:14px}
+ .beta-actions{grid-row:2;gap:10px}
+ .beta-actions h1{display:none}
+ .beta-stage{grid-column:1}
+ .beta-actions .world-play{min-height:53px;font-size:21px;padding:10px}
+ .beta-actions nav{padding-top:7px}
+ .beta-pair button{min-height:44px}
+ .beta-actions nav button{font-size:clamp(10px,2.7vw,13px)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .beta-hub{grid-template-columns:minmax(250px,46%) minmax(0,1fr);min-height:232px}
+ .beta-shell{padding-block:0 6px}
+ .beta-actions{gap:7px}
+ .beta-actions h1{font-size:25px;margin-bottom:4px}
+ .beta-actions .world-play,.beta-pair button{min-height:44px;padding:6px;font-size:14px}
+ .beta-actions nav{padding-top:4px}
+ .beta-actions nav button{font-size:10px}
+ .beta-player{font-size:10px;padding:5px 9px;min-height:34px}
+}
+@media(max-width:375px){.beta-shell{padding-inline:6px}.beta-player{font-size:11px}}

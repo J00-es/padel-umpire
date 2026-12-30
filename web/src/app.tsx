@@ -1,3 +1,7 @@
+import {playerKey} from './beta-keys'
+import {LocalClub,Journal,PrivateComposer} from './beta-local'
+import {signOut} from './social/api'
+import {Athlete} from './beta-athlete'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { WebMatch, WebHistory } from '@engine'
@@ -7,14 +11,20 @@ import { files } from './idb'
 import { music } from './music'
 import { Listener, speechSupported } from './listen'
 import { store } from './store'
+import { CountryPicker, NameFlag, countryCode } from './country'
 import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
 import { ComposerHost, Social, type MyCard } from './social/screens'
-import { routeFromPath } from './social/api'
+import { routeFromPath, call, currentUser, setSession, refreshMe, useMe } from './social/api'
+import { CompetitionHub, compScore, inviteFromPath, type Competition, type Game } from './competition'
+import type { User } from './social/types'
 import { O as SO, f as sf } from './social/copy'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
+import { worldEnabled, webPresentationAvailable, presentationMode, storePresentationMode, type PresentationMode, WorldLogo, WorldGlobe, WorldCourt, WorldVersus, WorldAvatar } from './world'
+import { AvatarControls, avatarKey, isProfileName, profileRosterName, readAppearance, saveAppearance, type RigAppearance, HAIRSTYLES, SKIN_COLORS, HAIR_COLORS, KIT_COLORS } from './world-rig'
+import './world.css'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
@@ -31,17 +41,40 @@ import { Training, trainingNav } from './training/train'
 import { f as tf, W as TW } from './training/copy'
 import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
-type Screen = 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
+type Screen = 'setup' | 'competition' | 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
 type Team = 'US' | 'THEM'
+type PlayerSide = 'LEFT' | 'RIGHT'
+
+// The scoring engine owns the rotation. Correcting a serving player changes only that team's
+// starting player, never the court box, team serving or any of the points.
+function serverPlayers(s: S, team: Team): { side: PlayerSide; name: string }[] {
+  const L = s.lineup ?? {}
+  return ([
+    { side: 'LEFT', name: String(team === 'US' ? L.usLeft ?? '' : L.themLeft ?? '').trim() },
+    { side: 'RIGHT', name: String(team === 'US' ? L.usRight ?? '' : L.themRight ?? '').trim() },
+  ] as { side: PlayerSide; name: string }[]).filter(player => player.name)
+}
+function servingPlayerPatch(s: S, v: View, team: Team, side: PlayerSide): S | null {
+  if (v.winner || v.askServe || v.server !== team) return null
+  const player = serverPlayers(s, team).find(p => p.side === side)
+  if (!player || player.name === String(v.serverName ?? '').trim()) return null
+  const lineup = s.lineup ?? {}
+  const key = team === 'US' ? 'firstServerUs' : 'firstServerThem'
+  return { lineup: { ...lineup, [key]: lineup[key] === 'LEFT' ? 'RIGHT' : 'LEFT' } }
+}
 
 const history = WebHistory.getInstance()
 const listener = new Listener()
 const THEMES: Theme[] = ['court', 'aerial', 'midnight', 'sunlight', 'clash', 'arcade']
 /** Aerial is a test copy of Court: the same board, but the serve half is shown as seen from above the court. */
 const isCourt = (t: Theme) => t === 'court' || t === 'aerial'
+const WEB_THEMES: Theme[] = ['aerial', 'court', 'midnight', 'sunlight', 'clash', 'arcade']
+const displayTeams = (redFirst = worldEnabled()): [Team, Team] => redFirst ? ['THEM','US'] : ['US','THEM']
+const displaySet = (label: string, redFirst: boolean) => redFirst ? String(label||'').replace(/^(\d+)([–-])(\d+)/, '$3$2$1') : label
+const WEB_SETTINGS_SCREENS: Screen[] = ['paused','announcer','myvoice','controls','theme','rules','history','help','card','backup','share']
 const themeClass = (t: Theme) => t === 'aerial' ? 'theme-court theme-aerial' : `theme-${t}`
 
 // ---------- Small helpers ----------
@@ -60,9 +93,10 @@ const shortOnly = (l: Lg) => l === 'CA'
 const code = (l: Lg | null | undefined) => (l ?? 'EN').toLowerCase()
 
 /** Small things the web app keeps for itself (not part of the shared match settings). */
+function localKey(k:string){return ['profile','arcadeProfileUsed','teams','worldRigAppearance.v1'].includes(k)?playerKey('pp.'+k):'pp.'+k}
 const local = {
-  get<T>(k: string, d: T): T { try { const v = localStorage.getItem('pp.' + k); return v == null ? d : JSON.parse(v) } catch { return d } },
-  set(k: string, v: unknown) { localStorage.setItem('pp.' + k, JSON.stringify(v)) },
+  get<T>(k: string, d: T): T { try { const v = localStorage.getItem(localKey(k)); return v == null ? d : JSON.parse(v) } catch { return d } },
+  set(k: string, v: unknown) { localStorage.setItem(localKey(k), JSON.stringify(v)) },
 }
 function useLocal<T>(k: string, d: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => local.get(k, d))
@@ -70,16 +104,49 @@ function useLocal<T>(k: string, d: T): [T, (v: T) => void] {
 }
 /** Court (the first app's green board) is the default theme; everyone moves to it once, then their own pick stays. */
 const themeOf = (): Theme => {
+  if (webPresentationAvailable()) {
+    const saved = localStorage.getItem('pp.webTheme') as Theme
+    if (THEMES.includes(saved)) return saved
+    // Court was the previous automatic default, so move that default to Aerial.
+    // Preserve other existing choices.
+    const previous = localStorage.getItem('pp.theme') as Theme
+    const initial: Theme = previous !== 'court' && THEMES.includes(previous) ? previous : 'aerial'
+    localStorage.setItem('pp.webTheme', initial)
+    return initial
+  }
   if (!localStorage.getItem('pp.themeCourt')) { localStorage.setItem('pp.themeCourt', '1'); localStorage.setItem('pp.theme', 'court') }
   return (localStorage.getItem('pp.theme') as Theme) || 'court'
 }
 
-type Profile = { name: string; skin: number; hair: number; kit: number; style: number; level: string }
+type Profile = { name: string; skin: number; hair: number; kit: number; style: number; level: string; country?: string }
 const profileOf = (): Profile => local.get('profile', { name: '', skin: 1, hair: 1, kit: 0, style: 1, level: '' })
+function playerCountry(name?: string): string {
+  const n = (name ?? '').trim().toUpperCase()
+  if (!n) return ''
+  const online=local.get<Record<string,User>>('competitionPlayers',{})[n]
+  if(online)return countryCode(online.country)
+  const me = profileOf()
+  if (((worldEnabled() || local.get('arcadeProfileUsed', false)) && isProfileName(n)) || (me.name.trim() && n === me.name.trim().toUpperCase())) return countryCode(me.country)
+  return countryCode(roster.byName(n)?.country)
+}
+/** In portrait, the player's own end is nearest the phone holder. The score identities never move. */
+function holderTeam(s: S): Team {
+  const online=Object.entries(local.get<Record<string,User>>('competitionPlayers',{})).find(([,u])=>u.id===currentUser()?.id)?.[0]
+  const me = online||profileOf().name.trim().toUpperCase()
+  const name = me || (worldEnabled() || local.get('arcadeProfileUsed', false) ? profileRosterName(me) : '')
+  if (!name) return 'US'
+  const L = s.lineup ?? {}
+  const has = (players: unknown[]) => players.some(n => String(n ?? '').trim().toUpperCase() === name)
+  const a = has([L.usLeft, L.usRight]), b = has([L.themLeft, L.themRight])
+  return b && !a ? 'THEM' : 'US'
+}
+function otherTeam(team: Team): Team { return team === 'US' ? 'THEM' : 'US' }
 const profileLook = (p: Profile, shirt?: string): Look => ({ skin: SKINS[p.skin], hair: HAIRS[p.hair], shirt: shirt ?? KITS[p.kit], style: STYLES[p.style] })
 
 const setsLabel = (s: S, n: number) => n === 1 ? tr(s, '1 SET', '1 SET') : tr(s, `BEST OF ${n * 2 - 1}`, `AL MEJOR DE ${n * 2 - 1}`)
-const ruleLabel = (s: S, r: string) => r === 'GOLDEN_POINT' ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO') : tr(s, 'ADVANTAGE', 'VENTAJA')
+const DEUCE_RULES = ['ADVANTAGE','GOLDEN_POINT','STAR_POINT']
+const kindLabel=(s:S,k:string)=>k==='COMPETITIVE'?tr(s,'COMPETITIVE MATCH','PARTIDO COMPETITIVO'):tr(s,'FRIENDLY MATCH','PARTIDO AMISTOSO')
+const ruleLabel = (s: S, r: string) => r === 'STAR_POINT' ? tr(s,'STAR POINT','PUNTO ESTRELLA') : r === 'GOLDEN_POINT' ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO') : tr(s, 'ADVANTAGE', 'VENTAJA')
 function announcerName(s: S) {
   const es = voiceLang(s) === 'ES'
   switch (s.voice) {
@@ -106,7 +173,13 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const [followCode, setFollowCode] = useState<string | null>(() => codeFromPath())
   // Opened from a profile or post link (/u/handle, /p/id): straight to it.
   const [socialStart] = useState(() => routeFromPath())
+  const [inviteCode] = useState(()=>inviteFromPath())
+  const [playerId,editPlayer]=useState<string|null>(null)
+  const [avatarLogin,setAvatarLogin]=useState(false)
+  const [competitionOrigin,setCompetitionOrigin]=useState(false)
+  const [pendingCompetition,setPendingCompetition]=useState<{code:string;game:string;patch:S}|null>(null)
   const [screen, setScreen] = useState<Screen>(() => {
+    if (presentationMode()!=='beta'&&(inviteCode || sessionStorage.getItem('pp.invite'))) return 'competition'
     if (followCode) return 'follow'
     if (socialStart) return 'social'
     // Straight back to the home screen after the app reloads to update itself.
@@ -117,6 +190,9 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const [mic, setMic] = useState<'off' | 'listening' | 'paused' | 'error'>('off')
   const [micNote, setMicNote] = useState('')
   const [theme, setThemeState] = useState<Theme>(themeOf)
+  const [mode, setModeState] = useState<PresentationMode>(presentationMode)
+  const [calm,setCalm]=useLocal('betaCalm',false)
+  const setMode = (next: PresentationMode) => { if (!webPresentationAvailable()) return; storePresentationMode(next); setModeState(next) }
   const [toast, setToast] = useState('')
   const [pausedFrom, setPausedFrom] = useState<Screen>('home')
   const [themeFrom, setThemeFrom] = useState<Screen>('paused')
@@ -125,7 +201,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const sRef = useRef(settings); sRef.current = settings
   const readLater = useRef(0)
 
-  const setTheme = (t: Theme) => { localStorage.setItem('pp.theme', t); setThemeState(t) }
+  const setTheme = (t: Theme) => { localStorage.setItem(webPresentationAvailable() ? 'pp.webTheme' : 'pp.theme', t); setThemeState(t) }
 
   /** Runs whatever the engine asked for: speak, save, archive, settings. */
   function flush(quiet = false) {
@@ -140,7 +216,15 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (fx.volume) announcer.loudness = Math.min(400, Math.max(25, announcer.loudness + fx.volume * 25))
     if (fx.stopListening) listener.stop()
     if (s.voice !== 'off' && !quiet) for (const segs of fx.speak as Seg[][]) void announcer.say(segs, s.voice, voiceLang(s))
-    setView(JSON.parse(match.view()))
+    const next=JSON.parse(match.view())
+    const linked=compScore.get()
+    if(linked && linked.matchId===next.id) {
+      // Scores in online events are stored red/left first, while engine US is blue.
+      const good=next.winner && linked.patch?.deuceRule===next.deuceRule && next.bestOf===(linked.patch?.setsToWin??0)*2-1 &&
+        next.matchKind===linked.patch?.matchKind
+      compScore.set({...linked,score:good?next.completedSets.map((x:any)=>[x.them,x.us]):undefined})
+    }
+    setView(next)
   }
 
   const now = () => Date.now()
@@ -162,9 +246,21 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     },
     read: () => { announcer.unlock(); match.readScore(now()); flush() },
     /** A new match starts without a word: the board shows who serves. */
-    newMatch: () => { announcer.unlock(); announcer.stop(); match.newMatch(now()); flush(true) },
+    newMatch: () => {
+      announcer.unlock(); announcer.stop(); match.newMatch(now());
+      // Court positions are established at kickoff, not by a later presentation preference.
+      if (webPresentationAvailable()) local.set("scorePresentation", { id: JSON.parse(match.view()).id, redFirst: worldEnabled() || !!pendingCompetition })
+      flush(true)
+    },
     quit: () => { match.quitMatch(now()); flush() },
     server: (t: Team) => { match.setServer(t, now()); flush() },
+    serverPlayer: (t: Team, side: PlayerSide) => {
+      const patch = servingPlayerPatch(sRef.current, JSON.parse(match.view()), t, side)
+      if (patch) {
+        act.settings(patch)
+        if(mode==='beta'&&JSON.parse(match.view()).server!==t)act.server(t)
+      }
+    },
     oneMoreSet: () => { match.oneMoreSet(now()); flush() },
     settings: (patch: S) => {
       const n = { ...sRef.current, ...patch }
@@ -258,6 +354,9 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
         actRef.current.firstServer(team(x))
         break
       }
+      case 'serverplayer':
+        if ((x === 'us' || x === 'them') && (y === 'LEFT' || y === 'RIGHT')) a.serverPlayer(team(x), y)
+        break
       case 'skipserve': a.skipServe(); break
       case 'edit': {
         const kind = x as 'points' | 'games' | 'sets', delta = z === '-1' ? -1 : 1
@@ -302,16 +401,21 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const go = (to: Screen, from: Screen = screen) => {
     // Leaving a followed match: the address goes back to the app's own.
     if (from === 'follow' && to !== 'follow' && codeFromPath()) window.history.replaceState(null, '', import.meta.env.BASE_URL)
+    if (from === 'competition' && to === 'home' && inviteFromPath()) window.history.replaceState(null,'',import.meta.env.BASE_URL)
     if (to === 'paused' && (from === 'score' || from === 'home')) { setPausedFrom(from); if (from === 'score') setPausedAt(Date.now()) }
+    if(to==='add'&&!live)local.set('competitionPlayers',{})
     if (to === 'theme' && from !== 'theme') setThemeFrom(from)
+    if (to !== 'social') setAvatarLogin(false)
+    if(to!=='competition')editPlayer(null)
     if (to === 'home' || to === 'paused') setHub(to)
+    if(from==='vs'&&to!=='score'){if(pendingCompetition)local.set('competitionPlayers',{});setPendingCompetition(null)}
     setScreen(to)
   }
   const back = (): Screen | null => {
     switch (screen) {
       case 'intro': case 'home': return null
-      case 'add': return 'home'
-      case 'vs': return 'add'
+      case 'setup': case 'add': return 'home'
+      case 'vs': return pendingCompetition ? 'competition' : 'add'
       case 'score': return 'paused'
       case 'paused': return pausedFrom === 'score' ? 'score' : 'home'
       case 'theme': return themeFrom
@@ -321,7 +425,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'shorts': return 'report'
       case 'courtcam': return 'paused'
       case 'train': return trainingNav.back() ? null : 'home'
-      case 'social': return 'home'
+      case 'competition': return 'home'
+      case 'social': case 'card': return competitionOrigin ? 'competition' : 'home'
       default: return hub
     }
   }
@@ -343,24 +448,56 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (listener.on) { listener.stop(); act.settings({ voiceEnabled: false }) } else { listener.start(); act.settings({ voiceEnabled: true }) }
   }
   goRef.current = to => go(to)
-  const startMatch = () => { act.newMatch(); go('score') }
+  const startMatch = () => {
+    if(pendingCompetition) {
+      act.newMatch()
+      act.settings(pendingCompetition.patch)
+      compScore.set({...pendingCompetition,matchId:JSON.parse(match.view()).id})
+      setPendingCompetition(null)
+    } else { local.set('competitionPlayers',{});act.newMatch() }
+    go('score')
+  }
+  const startCompetition=(e:Competition,g:Game,users:Record<string,User>)=>{
+    const existing=compScore.get()
+    if(existing?.code===e.code&&existing.game===g.id&&existing.matchId===view.id&&live){go('score');return}
+    if(live){say('Finish or quit the current match first.');return}
+    const left=e.teams[g.a],right=e.teams[g.b]
+    const ids=[...left,...right]
+    const baseName=(id:string|null)=>id?(users[id]?.name||users[id]?.handle||'Player').toUpperCase():'PLAYER'
+    const name=(id:string|null)=>ids.filter(x=>baseName(x)===baseName(id)).length>1 ? baseName(id)+' @'+(id?users[id]?.handle||id:'PLAYER') : baseName(id)
+    const online:Record<string,User>={}
+    for(const id of ids)if(id&&users[id]){
+      const u=users[id];online[name(id).toUpperCase()]=u
+      if(u.avatar)saveAppearance('account:'+id,{hairstyle:HAIRSTYLES.find(h=>h===u.avatar!.style)||'Short',skin:SKIN_COLORS[u.avatar.skin]||SKIN_COLORS[1],hair:HAIR_COLORS[u.avatar.hair]||HAIR_COLORS[1],kit:KIT_COLORS[u.avatar.kit]||KIT_COLORS[0]})
+    }
+    local.set('competitionPlayers',e.code.startsWith('local-')?{}:online)
+    const patch={usName:e.names[g.b],themName:e.names[g.a],lineup:{usLeft:name(right[0]),usRight:name(right[1]),themLeft:name(left[0]),themRight:name(left[1]),firstServerUs:'RIGHT',firstServerThem:'RIGHT'},setsToWin:(e.bestOf+1)/2,deuceRule:e.deuce,matchKind:e.competitive?'COMPETITIVE':'FRIENDLY',finalSetMatchTiebreak:false}
+    setPendingCompetition({code:e.code,game:g.id,patch})
+    if(!e.code.startsWith('local-'))local.set('teams',{us:e.names[g.b],them:e.names[g.a]})
+    go('vs')
+  }
 
   const common = { s: settings, go }
+  const [version,redraw]=useState(0)
+  const clubPlayer=(playerId?roster.list().find(x=>x.id===playerId):undefined)
+  const closePlayer=()=>{editPlayer(null);redraw(n=>n+1)}
+  const beta=mode==='beta'
   let body: ComponentChildren = null
   switch (screen) {
     case 'intro': body = <Intro done={() => { announcer.unlock(); go('home') }} />; break
-    case 'home': body = <Home {...common} live={live} mic={mic} update={props.onUpdate} follow={c => {
+    case 'home': { const Landing = mode==='beta' ? BetaHome : mode==='arcade' ? WorldHome : Home; body = <Landing {...common} setMode={setMode} signIn={()=>{setAvatarLogin(true);go('social')}} live={live} mic={mic} update={props.onUpdate} follow={c => {
       setFollowCode(c)
       if (!inApp) window.history.replaceState(null, '', `${import.meta.env.BASE_URL}live/${c}`)
       go('follow')
     }} quick={() => {
       if (live) go('score')
-      else { act.settings({ usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
-    }} />; break
+      else { act.settings({ matchKind:'FRIENDLY',usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
+    }} />; break }
+    case 'setup': body=<MatchSetup s={settings} back={()=>go('home')} apply={patch=>{act.settings(patch);go('add')}}/>;break
     case 'add': body = <AddPlayers {...common} act={act} back={goBack} />; break
-    case 'vs': body = <Vs s={settings} play={startMatch} />; break
+    case 'vs': body = <Vs cup={!!pendingCompetition} s={pendingCompetition?{...settings,...pendingCompetition.patch}:settings} play={startMatch} />; break
     case 'score': body = <Score s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
-    case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} />; break
+    case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} mode={mode} setMode={setMode} calm={calm} setCalm={setCalm} />; break
     case 'share': body = <ShareScreen s={settings} share={share} setShare={setShare} watchers={watchers} back={goBack} say={say} />; break
     case 'follow': body = followCode && <LiveView s={settings} code={followCode} back={() => go('home')} />; break
     case 'announcer': body = <Announcer s={settings} act={act} back={goBack} go={go} />; break
@@ -368,21 +505,27 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'controls': body = <Controls {...common} act={act} theme={theme} mic={mic} toggleMic={toggleMic} back={goBack} />; break
     case 'theme': body = <ThemePicker s={settings} theme={theme} setTheme={setTheme} back={goBack} />; break
     case 'rules': body = <Rules {...common} v={view} act={act} back={goBack} say={say} />; break
-    case 'history': body = <History s={settings} open={id => { setReportId(id); go('report') }} back={goBack} />; break
+    case 'history': body = <History s={settings} resume={mode==='beta' && live ? ()=>go('score') : undefined} open={id => { setReportId(id); go('report') }} back={goBack} />; break
     case 'report': body = reportId && <Report s={settings} id={reportId} back={goBack} say={say} shorts={() => go('shorts')} />; break
     case 'shorts': body = reportId && store.history()[reportId] && <div class="pop"><Bg still /><div class="pop-scroll"><Studio lg={settings.language ?? 'EN'} record={store.history()[reportId]} back={goBack} say={say} /></div></div>; break
     case 'courtcam': body = <CourtCamScreen lg={settings.language ?? 'EN'} voiceOn={listener.on} back={goBack} started={() => go(live || pausedFrom === 'score' ? 'score' : 'paused')} />; break
     case 'help': body = <Help s={settings} back={goBack} />; break
-    case 'card': body = <PlayerCard s={settings} back={goBack} />; break
+    case 'card': body = <PlayerCard s={settings} back={()=>{goBack();setCompetitionOrigin(false)}} />; break
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
     case 'train': body = <Training lg={settings.language ?? 'EN'} back={() => go('home')} say={say} />; break
-    case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
+    case 'competition': body=beta?<><LocalClub me={profileRosterName()} back={()=>go('home')} start={(c,g)=>{
+      const users:Record<string,User>={}
+      for(const player of c.teams.flat())if(player)users[player]={id:player,handle:player,name:player,country:playerCountry(player),level:'',side:'',bio:'',club:'',look:null,at:0}
+      startCompetition(c,g,users)
+    }} play={()=>go(live?'score':'setup')} edit={editPlayer} live={live} version={version}/>
+      {playerId!==null&&<PlayerSheet s={settings} entry={clubPlayer?{name:clubPlayer.name,player:clubPlayer}:undefined} saved={closePlayer} close={closePlayer}/>}</>:<CompetitionHub initialCode={inviteFromPath()} back={()=>{setPendingCompetition(null);go('home')}} signIn={()=>{setCompetitionOrigin(true);go('social')}} profile={()=>{setCompetitionOrigin(true);go('card')}} start={startCompetition}/>;break
+    case 'social': body = beta&&!avatarLogin?<Journal back={()=>go('home')} matches={()=>go('history')} train={()=>go('train')}/>:<Social avatarLogin={avatarLogin} onAvatarReady={()=>{setAvatarLogin(false);go('card')}} lg={settings.language ?? 'EN'} back={() => {setAvatarLogin(false);go(competitionOrigin?'competition':'home');setCompetitionOrigin(false)}} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
-    <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''}`}>
+    <div class={`app ${beta&&calm?'beta-still':''} ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${mode==='beta' ? 'presentation-arcade presentation-beta' : mode==='arcade' ? 'presentation-arcade' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
-      <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
+      {beta?<PrivateComposer/>:<ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />}
       {toast && <div class="toast">{toast}</div>}
     </div>
   )
@@ -398,7 +541,20 @@ function myCard(): MyCard {
 
 /** The card avatar shrinks on short landscape phones. */
 
-function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } }) {
+type HomeProps = { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } } & { setMode: (m: PresentationMode) => void; signIn: () => void }
+
+
+
+function HomeMode({s,setMode}: HomeProps) {
+  if (!webPresentationAvailable()) return null
+  const active = presentationMode()
+  return <div class="home-mode" role="group" aria-label={tr(s,'Play mode','Modo de juego')}>
+    {(['classic','arcade','beta'] as const).map(m => <button key={m} class={m==='beta'?'it beta-entry':'it'} aria-pressed={active===m}
+      onClick={()=>setMode(m)}>{m==='beta'?'Beta':m==='arcade'?'Arcade':tr(s,'Classic','Clásico')}</button>)}
+  </div>
+}
+
+function Home(p: HomeProps) {
   const { s, go } = p
   const v = useViewport()
   const micLine = (p.mic !== 'off' ? tr(s, 'LISTENING', 'ESCUCHANDO') : !s.voiceEnabled ? tr(s, 'VOICE OFF', 'VOZ APAGADA') : tr(s, 'MIC READY', 'MICRO LISTO'))
@@ -410,6 +566,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
       <div class={`pop-scroll center-col ${v.portrait ? 'tall' : 'wide'}`}>
         <div class="mid-col">
           <div class="logo-row center"><button class="logo-btn" onClick={() => go('home')} aria-label="PadelPop"><Logo width={v.portrait ? Math.min(300, v.w - 140) : Math.min(260, v.h * 0.6)} /></button><SoundToggle s={s} /></div>
+          <HomeMode {...p}/>
           {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s, 'A NEW VERSION IS READY · TAP TO UPDATE', 'HAY UNA VERSIÓN NUEVA · TOCA PARA ACTUALIZAR')}</button>}
           <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={v.portrait ? 74 : 56} onClick={() => go('add')} />
           <button class="slant it" onClick={p.quick}>
@@ -418,10 +575,12 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
           </button>
           <Tile class="tile-train" height={v.portrait ? 64 : 48} title={tf(s.language, TW.tile)} sub={tf(s.language, TW.tileSub)} subColor="#7BE33D" onClick={() => go('train')} />
           <div class="tiles2">
+            <Tile height={v.portrait ? 64 : 48} title={tr(s,"MATCH CLUB","CLUB DE PARTIDOS")} sub={tr(s,"INVITES · TOURNAMENTS · ELO","INVITACIONES · TORNEOS · ELO")} onClick={()=>go("competition")} class="span2" />
             <Tile height={v.portrait ? 64 : 48} title={sf(s.language, SO.feed)} sub={sf(s.language, SO.tile)} onClick={() => go('social')} class="span2" />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
           </div>
+          <button class="status it country-profile-link" onClick={() => go('card')}>{tr(s, 'MY AVATAR', 'MI AVATAR')}{profileOf().name ? <> · <NameFlag name={profileOf().name} country={profileOf().country} lg={s.language}/></> : ''}</button>
           <div class="chips center">
             <button class="status it" onClick={() => go('controls')}><i class={p.mic !== 'off' ? 'ok' : ''} />{micLine}</button>
             {!v.portrait && <FollowButton s={s} open={p.follow} />}
@@ -438,6 +597,165 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
       </div>
     </div>
   )
+}
+
+/** The browser homepage is a personal world. The native and installed PWA home remains untouched. */
+function MatchSetup({s,back,apply}:{s:S;back:()=>void;apply:(v:S)=>void}){
+ const [kind,pick]=useState(s.matchKind||'FRIENDLY'),[sets,format]=useState(s.setsToWin||2),[rule,change]=useState(s.deuceRule||'ADVANTAGE')
+ return <div class="pop"><Bg still/><div class="pop-scroll"><div class="cards pp-local">
+ <Header title={tr(s,'CREATE MATCH','CREAR PARTIDO')} back={back}/>
+ <div class="pp-banner match"><b class="it">{tr(s,'LOCAL MATCH','PARTIDO LOCAL')}</b><small>{tr(s,'Play with simulated profiles','Juega con perfiles simulados')}</small></div>
+ <section><h3 class="it">{tr(s,'MATCH TYPE','TIPO')}</h3><div class="pp-list">{['FRIENDLY','COMPETITIVE'].map(k=><button aria-pressed={kind===k} onClick={()=>pick(k)}>{kindLabel(s,k)}</button>)}</div>
+ <h3 class="it">{tr(s,'FORMAT','FORMATO')}</h3><div class="pp-list">{[1,2,3].map(n=><button aria-pressed={sets===n} onClick={()=>format(n)}>{setsLabel(s,n)}</button>)}</div>
+ <h3 class="it">{tr(s,'AT 40–40','EN 40–40')}</h3><div class="pp-list">{DEUCE_RULES.map(r=><button aria-pressed={rule===r} onClick={()=>change(r)}>{ruleLabel(s,r)}</button>)}</div>
+ </section><button class="run it" onClick={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}>{tr(s,'CHOOSE PLAYERS','ELIGE JUGADORES')} ▶</button>
+ </div></div></div>
+}
+function BetaHome(p: HomeProps) {
+  const {s,go}=p
+  const account=useMe()
+  const profile=profileOf()
+  const named=!!(account || local.get<Record<string,unknown>>('worldRigAppearance.v1',{})?.profile || profile.name || profile.country || local.get('arcadeProfileUsed',false))
+  const tools=useRef<HTMLDialogElement>(null)
+  const play=useRef<HTMLDialogElement>(null)
+  const start=()=>p.live ? p.quick() : play.current?.showModal()
+  const title=p.live ? tr(s,'RESUME MATCH','SEGUIR PARTIDO') : tr(s,'PLAY MATCH','JUGAR PARTIDO')
+  const select=(title:string,subtitle:string,action:()=>void)=>(
+    <button class="world-nav-action" onClick={action}><span><b class="it">{title}</b><small>{subtitle}</small></span><i class="play-arrow" aria-hidden="true"/></button>
+  )
+  const close=(ref:typeof tools)=><button aria-label={tr(s,'Close','Cerrar')} onClick={()=>ref.current?.close()}>×</button>
+  return <div class="pop beta-home">
+    <Bg/>
+    <div class="beta-shell">
+      <header class="world-top">
+        <button class="world-brand" aria-label="PadelPop" onClick={()=>go('home')}><WorldLogo/></button>
+        <HomeMode {...p}/>
+        <div class="world-top-tools"><SoundToggle s={s}/><button class="beta-tools" aria-label={tr(s,'Menu','Menú')} onClick={()=>tools.current?.showModal()}>☰</button></div>
+      </header>
+      {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
+      <main class="beta-hub">
+        <div class="beta-stage">
+          <div class="pp-earth"><WorldGlobe/></div>
+          <Athlete value={readAppearance('profile',profileLook(profile))} interactive es={s.language==='ES'}/>
+          <button class="beta-player it" onClick={()=>account || named ? go('card') : p.signIn()}>
+            {profile.name && <NameFlag name={profile.name} country={profile.country} lg={s.language}/>}
+            <span>{account || named ? tr(s,'EDIT AVATAR','EDITAR AVATAR') : tr(s,'SIGN IN · CREATE AVATAR','ENTRAR · CREAR AVATAR')}</span>
+          </button>
+        </div>
+        <section class="beta-actions">
+          <h1 class="it">{tr(s,'Find your','Encuentra tu')} <em>{tr(s,'game.','juego.')}</em></h1>
+          <button class="world-play it beta-start" onClick={start}>{title}<i class="play-arrow"/></button>
+          <div class="beta-pair">
+            <button onClick={()=>p.live?go('paused'):p.quick()}>{p.live?tr(s,'Match settings','Ajustes'):tr(s,'Quick score','Marcador rápido')}</button>
+            <button onClick={()=>go('competition')}>{tr(s,'Match Club','Club de partidos')}</button>
+          </div>
+          <nav aria-label={tr(s,'Main navigation','Navegación principal')}>
+            <button onClick={()=>go('train')}><svg viewBox="0 0 24 24"><path d="M3 9v6m4-9v12m10-12v12m4-9v6M7 12h10"/></svg>{tf(s.language,TW.tile)}</button>
+            <button onClick={()=>go('social')}><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg>{tr(s,'Activity','Actividad')}</button>
+            <button onClick={()=>go('history')}><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4m8-4v4"/></svg>{tr(s,'Matches','Partidos')}</button>
+            <button onClick={()=>go('paused')}><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18M8 5v6M16 13v6"/></svg>{tr(s,'Settings','Ajustes')}</button>
+          </nav>
+        </section>
+      </main>
+      <dialog class="play-sheet beta-sheet" ref={play} aria-labelledby="beta-play-title" onClick={e=>{if(e.target===play.current)play.current?.close()}}>
+        <div><header><h2 id="beta-play-title" class="it">{tr(s,'PLAY','JUGAR')}</h2>{close(play)}</header>
+          {select(tr(s,'CREATE MATCH','CREAR PARTIDO'),tr(s,'Choose players and match rules','Elige jugadores y reglas'),()=>go('setup'))}
+          {select(tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'Start without signing in','Juega sin registrarte'),p.quick)}
+          {select(tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Local players, cups and standings','Jugadores y torneos locales'),()=>go('competition'))}
+        </div>
+      </dialog>
+      <dialog class="play-sheet beta-sheet" ref={tools} aria-label={tr(s,'Menu','Menú')} onClick={e=>{if(e.target===tools.current)tools.current?.close()}}>
+        <div><header><h2 class="it">PadelPop</h2>{close(tools)}</header>
+          {select(tr(s,'SETTINGS','AJUSTES'),tr(s,'Mode, rules and controls','Modo, reglas y controles'),()=>go('paused'))}
+          {select(tr(s,'MY AVATAR','MI AVATAR'),tr(s,'Customize on this device','Personaliza en este dispositivo'),()=>go('card'))}
+          {account?select(tr(s,'SIGN OUT','SALIR'),'@'+account.handle,()=>{tools.current?.close();void signOut()}):select(tr(s,'SIGN IN','ENTRAR'),'PadelPop',p.signIn)}
+          <InstallButton s={s}/><AndroidAppButton s={s}/><WatchAppButton s={s}/>
+          <a class="pp-privacy" href="/privacy.html">{sf(s.language,SO.privacy)}</a>
+        </div>
+      </dialog>
+    </div>
+  </div>
+}
+
+function WorldHome(p: HomeProps) {
+  const {s,go}=p
+  const v=useViewport()
+  const profile=profileOf()
+  const [menu,setMenu]=useState(false)
+  const micLine = p.mic !== 'off' ? tr(s,'LISTENING','ESCUCHANDO') : !s.voiceEnabled ? tr(s,'VOICE OFF','VOZ APAGADA') : tr(s,'MIC READY','MICRO LISTO')
+  const action=(icon:string,title:string,sub:string,onClick:()=>void)=>(
+    <button class="world-nav-action" onClick={onClick}><span class="world-nav-icon" aria-hidden="true">{icon}</span><span><b class="it">{title}</b><small>{sub}</small></span><i aria-hidden="true">›</i></button>
+  )
+  const dialog=useRef<HTMLDialogElement>(null)
+  const play=()=>{if(p.live) p.quick(); else dialog.current?.showModal()}
+  const account=useMe()
+  const label=p.live?tr(s,'RESUME MATCH','SEGUIR PARTIDO'):tr(s,'PLAY','JUGAR')
+  const routes = [
+    ['train',tf(s.language,TW.tile),'M3 9v6m4-9v12m10-12v12m4-9v6M7 12h10'],
+    ['social',sf(s.language,SO.feed),'M4 4h16v13H9l-5 4zM8 9h8M8 13h5'],
+    ['history',tr(s,'Matches','Partidos'),'M4 5h16v15H4zM4 10h16M8 3v4m8-4v4']
+  ] as const
+  return <div class="pop world-home">
+    <Bg/>
+    <div class="world-home-shell">
+      <header class="world-top">
+        <button class="world-brand" onClick={()=>go('home')} aria-label="PadelPop"><WorldLogo/></button>
+        <HomeMode {...p}/><div class="world-top-tools"><SoundToggle s={s}/><button class="world-menu-toggle it" onClick={()=>setMenu(!menu)} aria-expanded={menu} aria-label={tr(s,'Menu','Menú')}>☰</button></div>
+      </header>
+      <aside class={'world-nav '+(menu?'open':'')} aria-label={tr(s,'Main navigation','Navegación principal')}>
+        {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
+        <button class="world-play world-action it" onClick={play}>{label} <i class="play-arrow" aria-hidden="true"/></button>
+        {!p.live && action('⚡',tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'Team A vs Team B','Equipo A vs Equipo B'),p.quick)}
+        {action('✦',tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Invites · tournaments · ELO','Invitaciones · torneos · ELO'),()=>go('competition'))}
+        {action('◎',tf(s.language,TW.tile),tf(s.language,TW.tileSub),()=>go('train'))}
+        {action('♧',sf(s.language,SO.feed),sf(s.language,SO.tile),()=>go('social'))}
+        {action('▤',tr(s,'MATCHES','PARTIDOS'),tr(s,'History & results','Historial y resultados'),()=>go('history'))}
+        {action('⚙',tr(s,'SETTINGS','AJUSTES'),tr(s,'Controls & voice','Controles y voz'),()=>go('paused'))}
+        <div class="world-nav-utilities">
+          <button class="status it" onClick={()=>go('controls')}><i class={p.mic!=='off'?'ok':''}/>{micLine}</button>
+          <FollowButton s={s} open={p.follow}/>
+          <InstallButton s={s}/>
+          <AndroidAppButton s={s}/>
+          <WatchAppButton s={s}/>
+          <a class="pp-privacy" href="/privacy.html">{sf(s.language,SO.privacy)}</a>
+        </div>
+      </aside>
+      <main class="world-hero">
+        <div class="world-orbit" aria-hidden="true"/>
+        <div class="world-planet-wrap">
+          <WorldGlobe/>
+          <div class="world-player">
+            <div class="world-avatar-idle"><WorldAvatar avatarKey="profile" personalKit look={profileLook(profile)} size={Math.round(Math.max(110,Math.min(v.w*.30,v.h*.33,320)))} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/></div>
+            <div class="world-player-shadow" aria-hidden="true"/>
+            {(profile.name || profile.country) && <span class="world-player-name it"><NameFlag name={profile.name || tr(s,'YOUR PLAYER','TU JUGADOR')} country={profile.country} lg={s.language}/></span>}
+            <button class="world-edit it" onClick={()=>account || profile.name || local.get('arcadeProfileUsed',false) ? go('card') : p.signIn()}>
+              {account || profile.name || local.get('arcadeProfileUsed',false) ? tr(s,'EDIT AVATAR','EDITAR AVATAR') : tr(s,'SIGN IN · CREATE AVATAR','ENTRAR · CREAR AVATAR')}
+            </button>
+          </div>
+        </div>
+        <button class="world-mobile-play world-play world-action it" onClick={play}>{label} <i class="play-arrow" aria-hidden="true"/></button>
+        <nav class="play-dock" aria-label={tr(s,'Shortcuts','Accesos rápidos')}>
+          <button onClick={()=>p.live ? go('paused') : p.quick()} aria-label={p.live?tr(s,'Settings','Ajustes'):tr(s,'Quick score','Marcador rápido')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.live?'M3 8h18M3 16h18M8 5v6M16 13v6':'M14 2 4 14h7l-1 8 10-12h-7z'}/></svg>
+            {p.live?tr(s,'Settings','Ajustes'):tr(s,'Score','Marcar')}
+          </button>
+          {routes.map(([to,title,path],i)=><button key={to} onClick={()=>go(to)} style={{gridColumn:i===0?2:i+3}}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>{title}
+          </button>)}
+          <button class="world-play it" onClick={play}>{p.live?tr(s,'Resume','Seguir'):label} <i class="play-arrow" aria-hidden="true"/></button>
+        </nav>
+      </main>
+      <dialog ref={dialog} class="play-sheet" aria-labelledby="play-heading" onClick={e=>{if(e.target===dialog.current)dialog.current?.close()}}>
+        <div>
+          <header><h2 class="it" id="play-heading">{tr(s,'PLAY','JUGAR')}</h2>
+            <button aria-label={tr(s,'Close','Cerrar')} onClick={()=>dialog.current?.close()}>×</button></header>
+          <button class="world-play it" onClick={()=>go('add')}>{tr(s,'CREATE MATCH','CREAR PARTIDO')} <i class="play-arrow" aria-hidden="true"/></button>
+          {action('⚡',tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'No players or sign-in needed','Sin jugadores ni registro'),p.quick)}
+          {action('✦',tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Invite players · join · tournaments','Invitar · unirse · torneos'),()=>go('competition'))}
+        </div>
+      </dialog>
+    </div>
+  </div>
 }
 
 /** "Install on phone / iPad": the browser's own install where it has one, else the steps for this device. Hidden once installed. */
@@ -576,11 +894,12 @@ function SoundToggle(p: { s: S }) {
 
 // ---------- Character select (replaces Add players) ----------
 
-type Entry = { name: string; player?: Player }
+type Entry = { name: string; player?: Player; isMe?: boolean }
 
 function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
   const { s, act } = p
   const v = useViewport()
+  const world = worldEnabled()
   // Every new match starts with four empty slots; the saved players wait in the roster below.
   const [names, setNames] = useState<string[]>(['', '', '', ''])
   const [at, setAt] = useState(0)
@@ -596,18 +915,22 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       if (!n || seen.has(n)) return
       seen.add(n); out.push({ name: n, player: player ?? roster.byName(n) })
     }
+    if(world || me.name.trim()){
+      const name=world?profileRosterName(me.name):me.name.trim().toUpperCase()
+      seen.add(name);out.push({name,isMe:true})
+    }
     for (const pl of roster.list()) add(pl.name, pl)
-    add(me.name)
-    for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
+    if(presentationMode()!=='beta')for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
       const l = r.lineup ?? {}
       for (const n of [l.usLeft, l.usRight, l.themLeft, l.themRight]) add(n)
     }
     for (const n of names) add(n)
     return out
-  }, [ver, names])
+  }, [ver, names, me.name, world])
   const look = (n: string, kit: string, fb: string) =>
-    rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
-  const kitOf = (i: number) => i < 2 ? [C.blue, C.blueDeep] : [C.red, C.redDeep]
+    world&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
+  // Display red (THEM) first in the world preview, while preserving the engine's US=blue / THEM=red identity.
+  const kitOf = (i: number) => (world ? i < 2 : i >= 2) ? [C.red, C.redDeep] : [C.blue, C.blueDeep]
   const pick = (name: string) => {
     const a = names.slice()
     const prev = a.indexOf(name)
@@ -620,29 +943,29 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     if (i === at && names[i]) { const a = names.slice(); a[i] = ''; setNames(a) }
     setAt(i)
   }
-  // The close-up stage: four fighters across the width, Team Blue on the left and Team Red on the right, facing the middle.
-  const colW = Math.max(70, Math.floor((Math.min(v.w, 1400) - 32) * 0.23))
-  const fsz = Math.round(v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
-  const overlap = Math.round(fsz * 0.26)
+  // The world preview presents Red on the left and Blue on the right, matching the cinematic intro.
+  const colW = Math.max(70, Math.floor((Math.min(v.w, world ? 1650 : 1400) - 32) * 0.23))
+  const fsz = Math.round(world ? (v.portrait ? Math.min(colW * 1.35, v.h * .23) : Math.min(colW * 1.03, v.h * .30)) : v.portrait ? Math.min(colW * 1.7, v.h * 0.3) : Math.min(colW * 1.22, v.h * 0.42))
+  const overlap = world ? 0 : Math.round(fsz * 0.26)
   const fighter = (i: number) => {
     const [kit] = kitOf(i)
-    const n = names[i], red = i >= 2
+    const n = names[i], onRight = i >= 2
     return (
-      <button class={`cs-f ${red ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'}`} style={{ '--c': kit, left: `${[0, 23, 54, 77][i]}%`, '--ov': `${overlap}px` } as any}
+      <button class={`cs-f ${onRight ? 'r' : 'l'} ${at === i ? 'on' : ''} ${n ? '' : 'empty'} ${world && (i === 1 || i === 2) ? 'world-back-fighter' : ''}`} style={{ '--c': kit, left: `${(world ? [7, 26, 51, 70] : [0, 23, 54, 77])[i]}%`, '--ov': `${overlap}px` } as any}
         onClick={() => tapSlot(i)} aria-pressed={at === i}
         aria-label={`P${i + 1}, ${i % 2 === 0 ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}: ${n || tr(s, 'empty', 'vacío')}`}>
         <span class="cs-glow" aria-hidden="true" />
-        <div key={n || `empty${i}`} class={`cs-fig ${red ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
+        <div key={n || `empty${i}`} class={`cs-fig ${onRight ? 'inR' : 'inL'}`} style={{ animationDelay: `${(i % 2) * 0.08}s` }}>
           <div class="cs-breathe" style={{ animationDelay: `${-i * 0.7}s` }}>
-            <div style={{ transform: red && n ? 'scaleX(-1)' : undefined }}>
-              {n ? <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n} />
+            <div style={{ transform: onRight && n ? 'scaleX(-1)' : undefined }}>
+              {n ? (world ? <WorldAvatar look={look(n, kit, `P${i}`)} size={fsz} pose="ready" label={n} avatarKey={avatarKey(n)}/> : <Avatar look={look(n, kit, `P${i}`)} size={fsz} bg={null} turn={1} label={n}/>)
                 : <span class="cs-ghost it" style={{ width: fsz * 0.62, height: fsz * 0.62, fontSize: fsz * 0.3 }}>?</span>}
             </div>
           </div>
         </div>
         <span class="cs-cap">
           <span class="cs-pos it">P{i + 1} · {i % 2 === 0 ? tr(s, 'LEFT', 'IZQ') : tr(s, 'RIGHT', 'DER')}</span>
-          <span class="cs-name it">{n || '?'}</span>
+          <span class="cs-name it"><NameFlag name={n || '?'} country={playerCountry(n)} lg={s.language}/></span>
         </span>
       </button>
     )
@@ -654,20 +977,22 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     const [kit, deep] = i >= 0 ? kitOf(i) : [C.violet, '#1A1440']
     const edit = () => { held.current.fired = true; setSheet({ entry: e }) }
     return (
-      <button class={`cs-tile ${i >= 0 ? 'in' : ''}`} style={{ '--c': kit } as any} role="listitem"
+      <button class={`cs-tile ${i >= 0 ? 'in' : ''} ${world&&e.isMe?'cs-own':''}`} style={{ '--c': kit } as any} role="listitem"
         onPointerDown={() => { held.current.fired = false; clearTimeout(held.current.t); held.current.t = window.setTimeout(edit, 550) }}
         onPointerUp={() => clearTimeout(held.current.t)} onPointerLeave={() => clearTimeout(held.current.t)}
         onContextMenu={ev => { ev.preventDefault(); clearTimeout(held.current.t); edit() }}
         onClick={() => { if (!held.current.fired) pick(e.name) }}
-        aria-label={`${e.name}${i >= 0 ? `, P${i + 1}` : ''}`}>
-        <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />
+        aria-label={`${e.name}${world&&e.isMe?' · '+tr(s,'YOUR AVATAR','TU AVATAR'):''}${i >= 0 ? `, P${i + 1}` : ''}`}>
+        {world ? <WorldAvatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} pose="idle" portrait label={e.name} avatarKey={e.isMe?'profile':avatarKey(e.name)} personalKit={i<0}/> : <Avatar look={look(e.name, kit, e.name)} size={v.portrait ? 58 : 72} bg={deep} label={e.name} />}
         {i >= 0 && <span class="cs-badge it">P{i + 1}</span>}
-        <span class="cs-tn it">{e.name}</span>
+        <span class="cs-tn it"><NameFlag name={e.name} country={playerCountry(e.name)} lg={s.language}/></span>{world&&e.isMe&&<span class="cs-own-label">{tr(s,'YOUR AVATAR','TU AVATAR')}</span>}
       </button>
     )
   }
   const start = () => {
-    const [usLeft, usRight, themLeft, themRight] = names.map(n => n.trim())
+    if (world && names.includes(profileRosterName(me.name))) local.set('arcadeProfileUsed', true)
+    const ordered = world ? [names[2], names[3], names[0], names[1]] : names
+    const [usLeft, usRight, themLeft, themRight] = ordered.map(n => n.trim())
     const nm = (a: string, b: string, d: string) => [a, b].filter(Boolean).join(' · ') || d
     act.settings({
       usName: nm(usLeft, usRight, 'Team A'), themName: nm(themLeft, themRight, 'Team B'),
@@ -676,7 +1001,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     p.go('vs')
   }
   const sets = s.setsToWin ?? 2
-  const golden = s.deuceRule === 'GOLDEN_POINT'
+  const deuceIndex = Math.max(0,DEUCE_RULES.indexOf(s.deuceRule))
   /** One setting as a row: its name, then ‹ value › with a dash for each choice and the picked one lit. */
   const stepper = (label: string, choices: string[], at: number, pick: (i: number) => void) => {
     const go = (d: number) => pick((at + d + choices.length) % choices.length)
@@ -700,22 +1025,24 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     <div class="rules-box">
       <span class="rules-t it">{tr(s, 'MATCH RULES', 'REGLAS DEL PARTIDO')}</span>
       {stepper(tr(s, 'MATCH', 'PARTIDO'), [1, 2, 3].map(n => setsLabel(s, n)), sets - 1, k => act.settings({ setsToWin: k + 1 }))}
-      {stepper(tr(s, 'AT 40–40', 'EN 40–40'), [ruleLabel(s, 'ADVANTAGE'), ruleLabel(s, 'GOLDEN_POINT')], golden ? 1 : 0,
-        k => act.settings({ deuceRule: k ? 'GOLDEN_POINT' : 'ADVANTAGE' }))}
+      {stepper(tr(s,'MATCH TYPE','TIPO DE PARTIDO'),[kindLabel(s,'FRIENDLY'),kindLabel(s,'COMPETITIVE')],s.matchKind==='COMPETITIVE'?1:0,k=>act.settings({matchKind:k?'COMPETITIVE':'FRIENDLY'}))}
+      {stepper(tr(s, 'AT 40–40', 'EN 40–40'), DEUCE_RULES.map(r=>ruleLabel(s,r)), deuceIndex,k=>act.settings({deuceRule:DEUCE_RULES[k]}))}
+      {s.matchKind==='COMPETITIVE'&&<p class="hint">{presentationMode()==='beta'?'Practice only · No public rating changes':'Only confirmed online matches in Match Club affect ELO.'}</p>}
     </div>
   )
   return (
-    <div class="pop">
+    <div class={`pop ${world ? 'world-select' : ''}`}>
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
-        <div class={`cs-arena ${v.portrait ? 'tall' : ''}`}>
+        <div class={`cs-arena ${v.portrait ? 'tall' : ''} ${world ? 'world-arena' : ''}`}>
           <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
-          <div class="cs-floor" style={{ height: Math.round(fsz * 1.12) }}>
-            {(['US', 'THEM'] as Team[]).map(t => {
+          <div class="cs-floor" style={{ height: Math.round(fsz * (world ? 1.74 : 1.12)) }}>
+            {world && <WorldCourt />}
+            {displayTeams(world).map(t => {
               const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
               const label = own ? own.toUpperCase() : t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')
-              return <button key={t} class={`cs-team ${t === 'US' ? 'l' : 'r'} it`} style={{ '--c': t === 'US' ? C.blue : C.red, pointerEvents: 'auto', cursor: 'pointer', border: 0 } as any}
+              return <button key={t} class={`cs-team ${(world ? t === 'THEM' : t === 'US') ? 'l' : 'r'} it`} style={{ '--c': t === 'US' ? C.blue : C.red, pointerEvents: 'auto', cursor: 'pointer', border: 0 } as any}
                 aria-label={tr(s, 'Rename team', 'Cambiar nombre del equipo') + ': ' + label}
                 onClick={() => {
                   const n = window.prompt(tr(s, 'Team name (empty = Blue or Red)', 'Nombre del equipo (vacío = Azules o Rojos)'), own ?? '')
@@ -726,7 +1053,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
                 }}>{label} ✎</button>
             })}
             {fighter(0)}{fighter(1)}{fighter(2)}{fighter(3)}
-            <span class="cs-plaque it" style={v.portrait ? { top: 4 } : { bottom: overlap + 4 }}>{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
+            <span class="cs-plaque it" style={world ? {top: 6} : v.portrait ? { top: 4 } : { bottom: overlap + 4 }}>{tr(s, `CHOOSE P${at + 1}`, `ELIGE P${at + 1}`)}</span>
           </div>
           <div class="cs-roster" style={{ marginTop: -overlap, paddingTop: v.portrait ? 6 : 10 }}>
             <div class="cs-grid" role="list">
@@ -736,7 +1063,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
                 <span class="cs-tn it">{tr(s, 'ADD PLAYER', 'AÑADIR')}</span>
               </button>
             </div>
-            <p class="cs-hint">{tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
+            <p class="cs-hint">{world?tr(s,'Tap a fighter, then a player. Hold a player to customize their avatar.','Toca un luchador y luego un jugador. Mantén pulsado un jugador para personalizarlo.'):tr(s, 'Tap a fighter, then a player. Hold a player to edit or add a photo.', 'Toca un luchador y luego un jugador. Mantén pulsado un jugador para editarlo o añadir una foto.')}</p>
+            {world&&names[at]&&<button class="rig-edit-selected it" onClick={()=>{const e=entries.find(x=>x.name===names[at]);if(e)setSheet({entry:e})}}>{tr(s,'EDIT PLAYER','EDITAR JUGADOR')} · {names[at]}</button>}
           </div>
         </div>
         {rules}
@@ -747,6 +1075,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       {sheet && <PlayerSheet s={s} entry={sheet.entry} close={() => setSheet(null)}
         saved={(n, old) => {
           setSheet(null)
+          setVer(x=>x+1)
           if (old && old !== n) setNames(names.map(x => x === old ? n : x))
           else if (!sheet.entry) pick(n)
         }} />}
@@ -757,12 +1086,16 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
 /** Add or edit one roster player: a name, and a photo from the camera or gallery turned into a cartoon on the phone. */
 function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: string, old?: string) => void }) {
   const { s } = p
-  const pl = p.entry?.player
-  const [name, setName] = useState(p.entry?.name ?? '')
-  const [photo, setPhoto] = useState<string | undefined>(pl?.photo)
+  const pl = p.entry?.player,world=worldEnabled(),es=s.language==='ES'
+  const own=!!p.entry?.isMe
+  const [name, setName] = useState(own?profileOf().name:(p.entry?.name ?? ''))
+  const [photo, setPhoto] = useState<string | undefined>(own?undefined:pl?.photo)
   const [sex, setSex] = useState<Sex | undefined>(pl?.sex)
+  const [country, setCountry] = useState(() => countryCode(own ? profileOf().country : pl?.country))
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
+  const identity=own?'profile':pl?'roster:'+pl.id:avatarKey(p.entry?.name)
+  const [appearance,setAppearance]=useState(()=>readAppearance(identity,own?profileLook(profileOf()):{...withSex(lookForName(p.entry?.name||'NEW',C.violet),sex),photo:undefined}))
   const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
   const onFile = async (e: Event) => {
     const f = (e.target as HTMLInputElement).files?.[0]
@@ -774,29 +1107,40 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   }
   const save = () => {
     const n = name.trim().toUpperCase().slice(0, 16)
+    if (own && world) {
+      try {saveAppearance('profile',appearance);local.set('profile',{...profileOf(),name:n,country:countryCode(country)});p.saved(profileRosterName(n),p.entry?.name)}
+      catch {setErr(tr(s,'Unable to save your avatar.','No se pudo guardar tu avatar.'))}
+      return
+    }
     if (!n) { setErr(tr(s, 'Give the player a name.', 'Ponle un nombre.')); return }
+    if (own) { local.set('profile', { ...profileOf(), name: n, country: countryCode(country) }); p.saved(n, p.entry?.name); return }
+    if(world&&(isProfileName(n)||(roster.byName(n)&&roster.byName(n)?.id!==pl?.id))){setErr(tr(s,'That name is already in your roster. Choose a different name.','Ese nombre ya está en tu lista. Elige otro.'));return}
     try {
-      roster.save({ id: pl?.id ?? newId(), name: n, photo, sex, added: pl?.added ?? Date.now() })
+      const id=pl?.id??newId()
+      if(world&&!photo)saveAppearance('roster:'+id,appearance)
+      roster.save({ id, name: n, photo, sex, country: countryCode(country), added: pl?.added ?? Date.now() })
       p.saved(n, p.entry?.name)
     } catch { setErr(tr(s, 'No room left on this phone for more photos. Remove a photo first.', 'No queda espacio en el móvil para más fotos. Quita una foto antes.')) }
   }
-  const look: Look = { ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
+  const look: Look = own?profileLook(profileOf()):{ ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
   return (
     <div class="cs-sheet-bg" onClick={p.close}>
-      <div class="cs-sheet" role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
+      <div class={world ? "cs-sheet rig-sheet" : "cs-sheet"} role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
         onClick={e => e.stopPropagation()}>
-        <span class="cs-sh-t it">{p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
+        <span class="cs-sh-t it">{own?tr(s,'YOUR AVATAR','TU AVATAR'):p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
         <div class="cs-sh-av">
-          <Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />
+          {world&&!photo?<WorldAvatar es={es} look={look} appearance={appearance} personalKit size={200} pose="idle" avatarKey={identity} label={name||'Player'}/>:<Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />}
           {busy && <span class="cs-busy it">{tr(s, 'DRAWING…', 'DIBUJANDO…')}</span>}
         </div>
         <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
           onInput={e => setName((e.target as HTMLInputElement).value.toUpperCase())} />
-        {!photo && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
+        <CountryPicker value={country} change={setCountry} lg={s.language}/>
+        {world&&!photo&&<div class="rig-sheet-controls"><AvatarControls value={appearance} change={setAppearance} es={es} compact/></div>}
+        {!own && !photo && !world && <div class="cs-sh-row" role="group" aria-label={tr(s, 'Character', 'Personaje')}>
           <Chip label={tr(s, 'MAN', 'HOMBRE')} on={sex === 'm'} onClick={() => setSex(sex === 'm' ? undefined : 'm')} />
           <Chip label={tr(s, 'WOMAN', 'MUJER')} on={sex === 'f'} onClick={() => setSex(sex === 'f' ? undefined : 'f')} />
         </div>}
-        <div class="cs-sh-row">
+        {!own&&<><div class="cs-sh-row">
           <button class="cs-sh-b it" onClick={() => cam.current?.click()}>{tr(s, 'TAKE PHOTO', 'HACER FOTO')}</button>
           <button class="cs-sh-b it" onClick={() => gal.current?.click()}>{tr(s, 'FROM GALLERY', 'DE LA GALERÍA')}</button>
           {photo && <button class="cs-sh-b ghost it" onClick={() => setPhoto(undefined)}>{tr(s, 'NO PHOTO', 'SIN FOTO')}</button>}
@@ -804,10 +1148,10 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
         <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={onFile} />
         <input ref={gal} type="file" accept="image/*" hidden onChange={onFile} />
         <p class="cs-hint">{tr(s, 'The photo becomes a cartoon right here and stays on this phone. Ask before adding someone else’s photo.',
-          'La foto se convierte en dibujo aquí mismo y se queda en este móvil. Pide permiso antes de añadir la foto de otra persona.')}</p>
+          'La foto se convierte en dibujo aquí mismo y se queda en este móvil. Pide permiso antes de añadir la foto de otra persona.')}</p></>}
         {err && <p class="cs-err" role="alert">{err}</p>}
         <div class="cs-sh-row">
-          {pl && <button class="cs-sh-b ghost it" onClick={() => { roster.remove(pl.id); p.close() }}>{tr(s, 'DELETE', 'BORRAR')}</button>}
+          {pl && !own && <button class="cs-sh-b ghost it" onClick={() => { roster.remove(pl.id); p.close() }}>{tr(s, 'DELETE', 'BORRAR')}</button>}
           <button class="cs-sh-b ghost it" onClick={p.close}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
           <button class="start-btn it" disabled={busy} onClick={save}>{tr(s, 'SAVE', 'GUARDAR')}</button>
         </div>
@@ -818,7 +1162,7 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
 
 // ---------- VS ----------
 
-function Vs(p: { s: S; play: () => void }) {
+function Vs(p: { cup?:boolean;s: S; play: () => void }) {
   const { s } = p
   const L = s.lineup ?? {}
   const me = profileOf()
@@ -827,19 +1171,28 @@ function Vs(p: { s: S; play: () => void }) {
     const firstSide = (t === 'US' ? L.firstServerUs : L.firstServerThem) ?? 'RIGHT'
     const name = (side: string): string => (t === 'US' ? (side === 'LEFT' ? L.usLeft : L.usRight) : (side === 'LEFT' ? L.themLeft : L.themRight)) ?? ''
     const a = name(firstSide), b = name(firstSide === 'LEFT' ? 'RIGHT' : 'LEFT')
-    const look = (n: string, fb: string) => rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
-    return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`) }
+    const look = (n: string, fb: string) => {
+      const account=local.get<Record<string,User>>('competitionPlayers',{})[n.toUpperCase()]
+      if(account?.look)return {skin:SKINS[account.look.skin]||SKINS[1],hair:HAIRS[account.look.hair]||HAIRS[1],shirt:kit,style:STYLES[account.look.style]||STYLES[0]}
+      return worldEnabled()&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
+    }
+    return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`), leadCountry: playerCountry(a), partnerCountry: playerCountry(b) }
   }
   const names = (t: Team) => {
+    if(p.cup)return t==='US'?s.usName:s.themName
+    // Respect the actual team name entered on Choose Players in the web preview.
+    const own = local.get<Record<string,string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
+    if (own) return own.toUpperCase()
     const a = (t === 'US' ? [L.usLeft, L.usRight] : [L.themLeft, L.themRight]).filter(Boolean)
     return a.length ? a.join(' · ').toUpperCase() : t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO')
   }
   const blue = duo('US'), red = duo('THEM')
   const format = setsLabel(s, s.setsToWin ?? 2), rule = ruleLabel(s, s.deuceRule)
+  const Stage = worldEnabled() ? WorldVersus : Versus
   return (
-    <Versus blue={blue} red={red} nameL={names('US')} nameR={names('THEM')} format={format} rule={rule}
-      serves={rule} friendly={tr(s, 'FRIENDLY MATCH', 'PARTIDO AMISTOSO')}
-      formatWord={tr(s, 'MATCH FORMAT', 'FORMATO')} tapLabel={tr(s, 'TAP TO PLAY', 'TOCA PARA JUGAR')} play={() => { announcer.unlock(); p.play() }} />
+    <Stage blue={blue} red={red} nameL={names('US')} nameR={names('THEM')} format={format} rule={rule}
+      serves={rule} friendly={kindLabel(s,s.matchKind)}
+      formatWord={tr(s, 'MATCH FORMAT', 'FORMATO')} tapLabel={presentationMode()==='beta'?tr(s,'CHOOSE SERVER','ELEGIR SAQUE'):tr(s, 'TAP TO PLAY', 'TOCA PARA JUGAR')} play={() => { announcer.unlock(); p.play() }} />
   )
 }
 
@@ -869,8 +1222,25 @@ type BoardProps = {
   handlers?: Record<string, (e: any) => void>
   /** The Aerial test theme: the court seen from above. */
   aerial?: boolean
+  redFirst?: boolean
   /** Tapping the serve ball gives the serve to the other team. */
   switchServer?: () => void
+  /** Correct the current individual serving, without adding points or switching teams. */
+  editServer?: (team: Team) => void
+}
+
+function hasServingPlayer(p: BoardProps, t: Team) {
+  return !p.v.winner && p.v.server === t && !!(p.embed || p.editServer)
+    && (!!String(p.v.serverName ?? '').trim() || serverPlayers(p.s, t).length > 0)
+}
+function ServerNameBubble(p: { board: BoardProps; team: Team; className: string }) {
+  const { s, v, embed, editServer } = p.board
+  const name = String(v.serverName ?? '').trim() || tr(s, 'CHOOSE PLAYER', 'ELEGIR JUGADOR')
+  if (embed) return <span class={p.className}>{name}</span>
+  return <button class={p.className} data-test="server-name" title={name}
+    aria-label={tr(s, `${name}, edit serving player`, `${name}, cambiar jugador que saca`)}
+    onPointerDown={stop} onPointerUp={stop} onWheel={stop} onKeyDown={stop} onKeyUp={stop}
+    onClick={e => { e.stopPropagation(); editServer?.(p.team) }}><NameFlag name={name} country={playerCountry(String(v.serverName ?? ''))} lg={s.language}/></button>
 }
 
 /** The score as the PadelPop watch app shows it (the watch's WatchScore): Blue is "us", Red is "them". */
@@ -880,13 +1250,16 @@ function watchScore(s: S, v: View, avatars: string[] = []) {
   const title = (t: Team) => (t === 'US' ? [L.usLeft, L.usRight] : [L.themLeft, L.themRight]).map(n => (n ?? '').trim()).filter(Boolean).join(' · ').toUpperCase() || word(t)
   const team = (t: string | null | undefined) => t === 'US' ? 'us' : t === 'THEM' ? 'them' : null
   const server: Team = v.server === 'THEM' ? 'THEM' : 'US'
-  const short = (n: string) => { const u = n.trim().toUpperCase(); return u.length > 8 ? u.slice(0, 8).trimEnd() : u }
+  const display = (n: string) => n.trim().toUpperCase()
+  const currentName = String(v.serverName ?? '').trim()
+  const currentSide = serverPlayers(s, server).find(p => p.name === currentName)?.side ?? null
   return {
     matchId: v.id, nameA: title('US'), nameB: title('THEM'),
     pointsA: v.pointsUs, pointsB: v.pointsThem, gamesA: v.gamesUs, gamesB: v.gamesThem,
     setsA: v.setsUs, setsB: v.setsThem, setNumber: v.setNumber,
     server: v.winner ? null : team(server),
-    serverName: v.winner ? '' : short(v.serverName || word(server)),
+    serverName: v.winner ? '' : display(currentName),
+    serverPlayerSide: v.winner ? null : currentSide,
     box: v.box === 'LEFT' ? 'L' : v.box === 'RIGHT' ? 'R' : null,
     badge: v.winner ? '' : badgeOf(s, v),
     winner: team(v.winner),
@@ -894,30 +1267,35 @@ function watchScore(s: S, v: View, avatars: string[] = []) {
     rallies: v.rallies,
     lang: String(s.language ?? 'EN').toLowerCase(),
     askServe: !!v.askServe,
-    playersA: [L.usLeft ?? '', L.usRight ?? ''].map((n: string) => short(n)),
-    playersB: [L.themLeft ?? '', L.themRight ?? ''].map((n: string) => short(n)),
+    playersA: [L.usLeft ?? '', L.usRight ?? ''].map(display),
+    playersB: [L.themLeft ?? '', L.themRight ?? ''].map(display),
+    countriesA: [L.usLeft, L.usRight].map(playerCountry),
+    countriesB: [L.themLeft, L.themRight].map(playerCountry),
+    serverCountry: v.winner ? '' : playerCountry(String(v.serverName ?? '')),
+    nearTeam: holderTeam(s) === 'THEM' ? 'them' : 'us',
     voiceOn: s.voice !== 'off',
     voiceLang: voiceLang(s),
     voiceName: s.voice === 'off' ? '' : announcerName(s),
     teamA: teamName(s, 'US'), teamB: teamName(s, 'THEM'),
     avatars: v.askServe ? avatars : [],
-    theme: localStorage.getItem('pp.theme') || 'court',
+    theme: themeOf(),
   }
 }
 
 /** A team's own name: BLUE and RED unless renamed (kept on this phone). */
 function teamName(s: S, t: Team) {
   const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
-  return (own || (t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS'))).toUpperCase()
+  return (own || (t === 'US' ? tr(s, 'TEAM BLUE', 'EQUIPO AZUL') : tr(s, 'TEAM RED', 'EQUIPO ROJO'))).toUpperCase()
 }
 
-function badgeOf(s: S, v: View, court?: boolean) {
+function badgeOf(s: S, v: View, court?: boolean, redFirst = false) {
   return v.winner ? tr(s, 'MATCH OVER', 'FIN DEL PARTIDO')
     : v.inMatchTiebreak ? tr(s, 'SUPER TIEBREAK', 'SÚPER TIE-BREAK')
     : v.inTiebreak ? 'TIEBREAK'
+    : v.isStarPoint ? tr(s,'STAR POINT','PUNTO ESTRELLA')
     : v.isGoldenPoint ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO')
     : v.isDeuce ? tr(s, 'DEUCE', 'IGUALES')
-    : v.advantage ? 'AD ' + (court ? (v.advantage === 'US' ? 'A' : 'B') : v.advantage === 'US' ? tr(s, 'BLUE', 'AZUL') : tr(s, 'RED', 'ROJO'))
+    : v.advantage ? 'AD ' + (court ? ((v.advantage === 'US') !== redFirst ? 'A' : 'B') : v.advantage === 'US' ? tr(s, 'BLUE', 'AZUL') : tr(s, 'RED', 'ROJO'))
     : v.breakPoint ? tr(s, 'BREAK POINT', 'BOLA DE BREAK') : ''
 }
 
@@ -926,6 +1304,10 @@ function Board(p: BoardProps) {
   if (p.aerial) return <AerialBoard {...p} />
   if (p.court) return <CourtBoard {...p} />
   const { s, v } = p
+  const [first, second] = displayTeams(!!p.redFirst)
+  const near = p.embed ? 'US' : holderTeam(s)
+  const upper: Team = p.portrait ? otherTeam(near) : first
+  const lower: Team = otherTeam(upper)
   const team = (t: Team) => v.defaultNames ? defaultName(s, t) : String(t === 'US' ? v.nameUs : v.nameThem).toUpperCase()
   const box: 'RIGHT' | 'LEFT' | null = v.box ?? null
   const badge = badgeOf(s, v)
@@ -933,34 +1315,39 @@ function Board(p: BoardProps) {
     const serving = !v.winner && v.server === t
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     return (
-      <div class={`half ${t === 'US' ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+      <div class={`half ${t === first ? 'a' : 'b'} ${serving ? 'serving' : ''}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
         aria-label={`${namesOf(s, v, t)}, ${pts}${serving ? ', serving' : ''}. Tap to score, double tap or swipe down to take one off.`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
-        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
+        {serving && v.box && <i class={`szone ${(v.box === 'RIGHT') !== (p.portrait && t === upper) ? 'r' : 'l'}`} data-test="serveZone" aria-hidden="true" />}
         <i class="stripe" />
         <span class="name">{namesOf(s, v, t)}</span>
         <span class="pts"><Roll value={pts} /></span>
         <span class="foot">
-          {serving && <span class="pill" role="button" data-test="serve" onPointerDown={stop} onPointerUp={stop} onWheel={stop} onClick={() => p.switchServer?.()}><Ball />{(v.serverName ? String(v.serverName).toUpperCase().slice(0, 8) : team(t))} {tr(s, 'SERVES', 'SACA')}</span>}
+          {serving && <span class={`serve-foot-group ${hasServingPlayer(p, t) ? 'named' : ''}`}>
+            <span class="pill" role="button" data-test="serve" onPointerDown={stop} onPointerUp={stop} onWheel={stop} onClick={() => p.switchServer?.()}>
+              <Ball />{hasServingPlayer(p, t) ? tr(s, 'SERVE', 'SAQUE') : `${team(t)} ${tr(s, 'SERVES', 'SACA')}`}
+            </span>
+            {hasServingPlayer(p, t) && <ServerNameBubble board={p} team={t} className="foot-server-name" />}
+          </span>}
           {serving && box && <span class="from"><small>{tr(s, 'FROM', 'DESDE')}</small><b>{box === 'RIGHT' ? tr(s, 'RIGHT', 'DERECHA') : tr(s, 'LEFT', 'IZQUIERDA')}</b><Court side={box} /></span>}
         </span>
       </div>
     )
   }
   return (
-    <div class={`board ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''} ${p.actions && p.portrait ? 'acts' : ''}`} {...p.handlers}>
-      {half('US')}
+    <div class={`board ${p.redFirst ? 'red-first' : ''} ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''} ${p.actions && p.portrait ? 'acts' : ''}`} {...p.handlers}>
+      {half(upper)}
       <div class="strip">
         <span class="set">{tr(s, 'SET', 'SET')} {v.setNumber}</span>
         <span class="label">{tr(s, 'GAMES', 'JUEGOS')}</span>
-        <span class="games"><b class="ua" data-num="games-US"><Roll value={v.gamesUs} /></b><b class="ub" data-num="games-THEM"><Roll value={v.gamesThem} /></b></span>
+        <span class="games">{[first,second].map(t=><b class={t==='US'?'ua':'ub'} data-num={`games-${t}`}><Roll value={t==='US'?v.gamesUs:v.gamesThem} /></b>)}</span>
         <span class="label">{tr(s, 'SETS', 'SETS')}</span>
-        <span class="sets"><b data-num="sets-US"><Roll value={v.setsUs} /></b><b data-num="sets-THEM"><Roll value={v.setsThem} /></b></span>
+        <span class="sets">{[first,second].map(t=><b data-num={`sets-${t}`}><Roll value={t==='US'?v.setsUs:v.setsThem} /></b>)}</span>
         {badge && <span class="badge">{badge}</span>}
         {p.tools}
         {!p.portrait && p.actions}
       </div>
-      {half('THEM')}
+      {half(lower)}
       {p.portrait && p.actions}
       {p.overlay}
     </div>
@@ -974,32 +1361,39 @@ function Board(p: BoardProps) {
  */
 function CourtBoard(p: BoardProps) {
   const { s, v } = p
-  const badge = badgeOf(s, v, true)
+  const [first, second] = displayTeams(!!p.redFirst)
+  const near = p.embed ? 'US' : holderTeam(s)
+  const upper: Team = p.portrait ? otherTeam(near) : first
+  const lower: Team = otherTeam(upper)
+  const badge = badgeOf(s, v, true, !!p.redFirst)
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     return (
-      <div class={`chalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
-        aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? ', serving' : ''}`}>
+      <div class={`chalf ${t === first ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+        aria-label={`${namesOf(s, v, t, !p.redFirst)}, ${pts}${serving ? ', serving' : ''}`}>
         {!v.winner && v.box && <i class="sdiv" aria-hidden="true" />}
-        {serving && v.box && <i class={`szone ${v.box === 'RIGHT' ? 'r' : 'l'}`} data-test="serveZone" data-box={v.box} aria-hidden="true" />}
-        <span class="cname"><span>{defaultName(s, t, true)}</span></span>
+        {serving && v.box && <i class={`szone ${(v.box === 'RIGHT') !== (p.portrait && t === upper) ? 'r' : 'l'}`} data-test="serveZone" data-box={v.box} aria-hidden="true" />}
+        <span class="cname"><span>{defaultName(s, t, !p.redFirst)}</span></span>
         <span class="cpts"><Roll value={pts} /></span>
-        {serving && v.box && <button class="cserve" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
-          onClick={() => p.switchServer?.()} aria-label={`${tr(s, 'Serving from the', 'Saca desde la')} ${v.box === 'RIGHT' ? tr(s, 'right', 'derecha') : tr(s, 'left', 'izquierda')}. ${tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}`}>
-          <Ball /><b>{v.box === 'RIGHT' ? tr(s, 'R', 'D') : tr(s, 'L', 'I')}</b></button>}
+        {serving && v.box && (() => {
+          const serve = <button class="cserve" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
+            onClick={() => p.switchServer?.()} aria-label={`${tr(s, 'Serving from the', 'Saca desde la')} ${v.box === 'RIGHT' ? tr(s, 'right', 'derecha') : tr(s, 'left', 'izquierda')}. ${tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}`}>
+            <Ball /><b>{v.box === 'RIGHT' ? tr(s, 'R', 'D') : tr(s, 'L', 'I')}</b></button>
+          return hasServingPlayer(p, t) ? <span class="cserver-cluster">{serve}<ServerNameBubble board={p} team={t} className="court-server-name" /></span> : serve
+        })()}
       </div>
     )
   }
   const pair = (kind: 'games' | 'sets', a: number, b: number) => (
     <span class={`cpair p-${kind}`}>
-      <b class="ca" data-num={`${kind}-US`}><Roll value={a} /></b><i>–</i><b class="cb" data-num={`${kind}-THEM`}><Roll value={b} /></b>
+      <b class="ca" data-num={`${kind}-${first}`}><Roll value={first==='US'?a:b} /></b><i>–</i><b class="cb" data-num={`${kind}-${second}`}><Roll value={second==='US'?a:b} /></b>
     </span>
   )
-  const hist = (v.completedSets ?? []).map((x: any) => x.label).join('  ')
+  const hist = (v.completedSets ?? []).map((x: any) => displaySet(x.label, !!p.redFirst)).join('  ')
   return (
     <div class={`cboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
-      {half('US')}
+      {half(upper)}
       <div class="cmid">
         <span class="cset">{tr(s, 'Set', 'Set')} {v.setNumber}</span>
         {badge && <span class="cbadge">{badge}</span>}
@@ -1009,7 +1403,7 @@ function CourtBoard(p: BoardProps) {
         {pair('sets', v.setsUs, v.setsThem)}
         {hist && <span class="chist">{hist}</span>}
       </div>
-      {half('THEM')}
+      {half(lower)}
       {p.tools}
       {p.actions}
       {p.overlay}
@@ -1022,43 +1416,51 @@ function CourtBoard(p: BoardProps) {
  * games and sets on a card over it; each half has its back wall, service line and centre line. The box the server
  * serves from (behind the service line, on their left or right) is lit and pulses, with a SERVE LEFT or RIGHT pill.
  * In landscape Team A faces right, so its left is the top; Team B faces left, so its left is the bottom. In portrait
- * Team A is on top facing down (its left is screen right) and Team B faces up (its left is screen left).
+ * the holder’s team is below facing up; the opponent faces down, so their left is screen right.
  */
 function AerialBoard(p: BoardProps) {
   const { s, v } = p
-  const badge = badgeOf(s, v, true)
+  const [first, second] = displayTeams(!!p.redFirst)
+  const near = p.embed ? 'US' : holderTeam(s)
+  const upper: Team = p.portrait ? otherTeam(near) : first
+  const lower: Team = otherTeam(upper)
+  const badge = badgeOf(s, v, true, !!p.redFirst)
   const half = (t: Team) => {
     const serving = !v.winner && v.server === t && !!v.box
     const pts = t === 'US' ? v.pointsUs : v.pointsThem
     const left = v.box === 'LEFT'
     // Which way the lit box sits across the half: top or bottom in landscape, right or left in portrait.
-    const first = t === 'US' ? left : !left
+    const firstBox = t === upper ? left : !left
+    const hasName = hasServingPlayer(p, t)
+    const serveButton = (
+      <button class="apill" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
+        onClick={() => p.switchServer?.()} aria-label={tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}>
+        <Ball /><span>{left ? tr(s, 'SERVE LEFT', 'SAQUE IZQ.') : tr(s, 'SERVE RIGHT', 'SAQUE DER.')}</span>
+      </button>
+    )
     return (
-      <div class={`ahalf ${t === 'US' ? 'a' : 'b'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
-        aria-label={`${namesOf(s, v, t, true)}, ${pts}${serving ? `, ${tr(s, 'serving from the', 'saca desde la')} ${left ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}` : ''}`}>
+      <div class={`ahalf ${t === first ? 'a' : 'b'} ${t === upper ? 'is-top' : 'is-bottom'}`} data-team={t} data-num={`points-${t}`} role="button" tabIndex={p.embed ? -1 : 0}
+        aria-label={`${namesOf(s, v, t, !p.redFirst)}, ${pts}${serving ? `, ${tr(s, 'serving from the', 'saca desde la')} ${left ? tr(s, 'left', 'izquierda') : tr(s, 'right', 'derecha')}` : ''}`}>
         <i class="asvc" aria-hidden="true" /><i class="actr" aria-hidden="true" />
-        {serving && <div class={`abox ${first ? 'k1' : 'k2'}`} data-test="serveZone" data-box={v.box}>
-          <button class="apill" data-test="serve" tabIndex={p.embed ? -1 : 0} onPointerDown={stop} onPointerUp={stop} onWheel={stop}
-            onClick={() => p.switchServer?.()} aria-label={tr(s, 'Tap to give the serve to the other team.', 'Toca para dar el saque al otro equipo.')}>
-            <Ball /><span>{left ? tr(s, 'SERVE LEFT', 'SAQUE IZQ.') : tr(s, 'SERVE RIGHT', 'SAQUE DER.')}</span>
-          </button>
+        {serving && <div class={`abox ${firstBox ? 'k1' : 'k2'} ${hasName ? 'has-server-name' : ''}`} data-test="serveZone" data-box={v.box}>
+          {hasName ? <div class="aserver-cluster">{serveButton}<ServerNameBubble board={p} team={t} className="aserver-name" /></div> : serveButton}
         </div>}
-        <span class="aname"><span>{defaultName(s, t, true)}</span></span>
+        <span class="aname"><span>{defaultName(s, t, !p.redFirst)}</span>{presentationMode()==='beta'&&!p.embed&&namesOf(s,v,t)!==defaultName(s,t,!p.redFirst)&&<small>{serverPlayers(s,t).map(n=>n.name).join(' · ')}</small>}</span>
         <span class="apts"><Roll value={pts} /></span>
       </div>
     )
   }
   const pair = (kind: 'games' | 'sets', a: number, b: number) => (
     <span class={`apair p-${kind}`}>
-      <b class="ca" data-num={`${kind}-US`}><Roll value={a} /></b><i>–</i><b class="cb" data-num={`${kind}-THEM`}><Roll value={b} /></b>
+      <b class="ca" data-num={`${kind}-${first}`}><Roll value={first==='US'?a:b} /></b><i>–</i><b class="cb" data-num={`${kind}-${second}`}><Roll value={second==='US'?a:b} /></b>
     </span>
   )
-  const hist = (v.completedSets ?? []).map((x: any) => x.label).join('  ')
+  const hist = (v.completedSets ?? []).map((x: any) => displaySet(x.label, !!p.redFirst)).join('  ')
   return (
     <div class={`aboard ${p.portrait ? 'tall' : 'wide'} ${p.embed ? 'embed' : ''}`} {...p.handlers}>
       <div class="acourt">
-        {half('US')}
-        {half('THEM')}
+        {half(upper)}
+        {half(lower)}
         <i class="anet" aria-hidden="true" /><i class="apost p1" aria-hidden="true" /><i class="apost p2" aria-hidden="true" />
         <div class="acard">
           <div class="ac-set"><span class="aset">SET {v.setNumber}</span>{badge && <span class="abadge">{badge}</span>}</div>
@@ -1078,15 +1480,33 @@ const stop = (e: Event) => e.stopPropagation()
 /** How far a finger moves for one step of the slot machine. */
 const STEP_PX = 44
 
+function FirstPick({s,choose,skip}:{s:S;choose:(team:Team,side?:PlayerSide)=>void;skip:()=>void}){
+ const [pick,set]=useState<{team:Team;side?:PlayerSide}>()
+ return <div class="dim pp-pick" role="dialog" aria-modal="true" data-test="serveFirst"><div class="pp-local">
+ <div class="sf-top"><h2 class="it">{tr(s,'WHO SERVES FIRST?','¿QUIÉN SACA PRIMERO?')}</h2><button class="sf-skip it" onClick={skip}>{tr(s,'SKIP','SALTAR')}</button></div>
+ <div class="pp-court" aria-hidden="true">{displayTeams(true).map(t=><div>{serverPlayers(s,t).map(n=><WorldAvatar size={96} label={n.name} pose="ready" look={rosterLook(n.name,t==='THEM'?C.red:C.blue,n.name)}/>)}</div>)}</div>
+ {displayTeams(true).map(t=>{const names=serverPlayers(s,t);return <section><b class="it" style={{color:t==='THEM'?'#ff8b9d':'#80cfff'}}>{defaultName(s,t)}</b><div class="pp-list">
+ {names.length?names.map(n=><button aria-pressed={pick?.team===t&&pick.side===n.side} onClick={()=>set({team:t,side:n.side})}><NameFlag name={n.name} country={playerCountry(n.name)} lg={s.language}/></button>):<button aria-pressed={pick?.team===t} onClick={()=>set({team:t})}>{tr(s,'Serves','Saca')}</button>}</div></section>})}
+ <button class="run it" disabled={!pick} onClick={()=>pick&&choose(pick.team,pick.side)}>{tr(s,'START MATCH','EMPEZAR')} ▶</button></div></div>
+}
 function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
   const vp = useViewport()
   const court = isCourt(p.theme)
+  const scorePresentation = local.get<{ id: string; redFirst: boolean } | null>("scorePresentation", null)
+  const redFirst = webPresentationAvailable() && !!scorePresentation && scorePresentation.id === v.id && scorePresentation.redFirst
   const [panel, setPanel] = useState(false)
   const [askQuit, setAskQuit] = useState(false)
   const [editing, setEditing] = useState<Start | null>(null)
+  const [editingServer, setEditingServer] = useState<Team | null>(null)
   const vRef = useRef(v); vRef.current = v
-  const blocked = useRef(false); blocked.current = !!editing || !!v.askServe
+  const blocked = useRef(false); blocked.current = !!editing || !!editingServer || !!v.askServe
+  useEffect(() => {
+    if (!editingServer) return
+    const close = (e: KeyboardEvent) => { if (e.key === 'Escape') setEditingServer(null) }
+    window.addEventListener('keydown', close)
+    return () => window.removeEventListener('keydown', close)
+  }, [editingServer])
   const lastTap = useRef({ key: '', at: 0 })
   const drag = useRef<{ id: number; y0: number; x0: number; at: number; num: string | null; edge: boolean; steps: number } | null>(null)
   const wheel = useRef({ acc: 0, at: 0 })
@@ -1178,6 +1598,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
     let count = 0, timer = 0, downAt = 0, held = false, holdTimer = 0
     let lastN = 0, lastAt = 0, lastWasServe = false, joined = 0
     const fire = () => {
+      if (blocked.current && !vRef.current.askServe) { count = 0; joined = 0; return }
       const n = count + joined
       const late = joined > 0
       count = 0; joined = 0
@@ -1253,11 +1674,12 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       clearTimeout(holdTimer)
       holdTimer = window.setTimeout(() => {
         held = true; lastShort = 0
+        if (blocked.current && !vRef.current.askServe) return
         if (vRef.current.askServe) act.firstServer('THEM'); else if (!vRef.current.winner) act.tap('THEM')
       }, LONG)
     }
     const up = (e: KeyboardEvent) => {
-      if (!mine(e)) return
+      if (!mine(e)) { if (downAt) { clearTimeout(holdTimer); downAt = 0; held = false } return }
       e.preventDefault()
       clearTimeout(holdTimer)
       const wasHeld = held
@@ -1296,8 +1718,8 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       <button class="b-edit it" data-test="edit" onClick={openEdit} aria-label={tr(s, 'Edit score', 'Corregir marcador')}>✎{vp.portrait ? ' ' + tr(s, 'EDIT', 'EDITAR') : ''}</button>
     </div>
   )
-  const nameA = namesOf(s, v, 'US', court), nameB = namesOf(s, v, 'THEM', court)
-  const colA = court ? '#E4F44A' : C.blue, colB = court ? '#8FD8FF' : C.red
+  const nameA = namesOf(s, v, 'US', court && !redFirst), nameB = namesOf(s, v, 'THEM', court && !redFirst)
+  const colA = court ? (redFirst?'#8FD8FF':'#E4F44A') : C.blue, colB = court ? (redFirst?'#E4F44A':'#8FD8FF') : C.red
   const overlay = (
     <>
       {(v.lastHeard || p.micNote) && <div class={`heard ${v.lastHeardWasCommand ? 'cmd' : ''}`}>{p.micNote || `“${v.lastHeard}”`}</div>}
@@ -1318,11 +1740,26 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
   )
   return (
     <>
-      <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
-        switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }} />
-      {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} portrait={vp.portrait} clicker
-        choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
-      {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB}
+      <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} redFirst={redFirst} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
+        switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }}
+        editServer={!v.askServe ? team => { setPanel(false); setEditingServer(team) } : undefined} />
+      {presentationMode()==='beta'&&v.winner&&!editing&&<button class="pp-victory it" onClick={()=>p.go(compScore.get()?.matchId===v.id&&compScore.get()?.code.startsWith('local-')?'competition':'history')}>{v.winner==='US'?nameA:nameB} · {tr(s,'MATCH WON','VICTORIA')} ›</button>}
+      {editingServer && <div class="server-picker" onClick={e => e.target === e.currentTarget && setEditingServer(null)}>
+        <div class="server-picker-card" role="dialog" aria-modal="true" aria-label={tr(s, 'Who is serving?', '¿Quién saca?')} style={{ '--server-color': editingServer === 'US' ? colA : colB } as any}>
+          <h2>{tr(s, 'WHO IS SERVING?', '¿QUIÉN SACA?')}</h2>
+          {serverPlayers(s, editingServer).map(player => {
+            const active = player.name === String(v.serverName ?? '').trim()
+            return <button key={player.side} class={`server-picker-player ${active ? 'selected' : ''}`} aria-pressed={active}
+              onClick={() => { act.serverPlayer(editingServer, player.side); setEditingServer(null) }}>
+              <span><NameFlag name={player.name} country={playerCountry(player.name)} lg={s.language}/></span>{active && <span aria-hidden="true">✓</span>}
+            </button>
+          })}
+          <button class="server-picker-cancel" onClick={() => setEditingServer(null)}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
+        </div>
+      </div>}
+      {v.askServe && !editing && (presentationMode()==='beta'?<FirstPick s={s} choose={(t,side)=>{if(side)act.settings({lineup:{...s.lineup,[t==='US'?'firstServerUs':'firstServerThem']:side}});act.firstServer(t)}} skip={()=>act.skipServe()}/>:<ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={redFirst?C.blue:colA} colorB={redFirst?C.red:colB} portrait={vp.portrait} nearTeam={holderTeam(s)} redFirst={redFirst} clicker
+        choose={t => act.firstServer(t)} skip={() => act.skipServe()} />)}
+      {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} redFirst={redFirst}
         save={json => act.setScore(json)} close={() => setEditing(null)} />}
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { act.quit(); setAskQuit(false); setPanel(false); p.go('home') }} />}
     </>
@@ -1363,6 +1800,8 @@ function namesOf(s: S, v: View, t: Team, court = false) {
 
 /** Blue and Red, or Team A and Team B on the Court theme (the first app's names). */
 const defaultName = (s: S, t: Team, court = false) => {
+  const cup=compScore.get()
+  if(cup?.code.startsWith('local-')&&cup.patch?.usName===s.usName&&cup.patch?.themName===s.themName)return t==='US'?s.usName:s.themName
   const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
   if (own) return own.toUpperCase()
   return court ? (t === 'US' ? tr(s, 'TEAM A', 'EQUIPO A') : tr(s, 'TEAM B', 'EQUIPO B')) : t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')
@@ -1370,7 +1809,7 @@ const defaultName = (s: S, t: Team, court = false) => {
 
 // ---------- Paused settings (SettingsPop.dc.html) ----------
 
-function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number; sharing: string | null }) {
+function Paused(p: { calm:boolean;setCalm:(v:boolean)=>void;s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number; sharing: string | null; mode: PresentationMode; setMode: (m: PresentationMode) => void }) {
   const { s, v, go, live } = p
   const vp = useViewport()
   const [askQuit, setAskQuit] = useState(false)
@@ -1379,14 +1818,14 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
   const resume = () => go(fromScore || live ? 'score' : 'home')
   // Everything in one column in the middle; the tiles go two or three across with the screen.
   return (
-    <div class="pop">
-      <Bg />
+    <div class={`pop ${worldEnabled() ? 'world-settings-menu' : ''}`}>
+      <Bg still={worldEnabled()} />
       <div class={`pop-scroll center-col ${vp.portrait ? 'tall' : 'wide'}`}>
         <div class="mid-col">
           <div class="logo-row center">
             <button class="pback" onClick={resume} aria-label="Back">{backIcon}</button>
             <button class="logo-btn" onClick={() => go('home')} aria-label={tr(s, 'PadelPop home', 'Inicio de PadelPop')}><Logo width={vp.portrait ? Math.min(190, vp.w - 200) : 190} /></button>
-            <span class="ptag it">{tr(s, 'PAUSED', 'EN PAUSA')}</span>
+            <span class="ptag it">{webPresentationAvailable() && !live && !fromScore ? tr(s, 'SETTINGS', 'AJUSTES') : tr(s, 'PAUSED', 'EN PAUSA')}</span>
             <SoundToggle s={s} />
           </div>
           {live || fromScore ? (
@@ -1397,19 +1836,28 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
           ) : (
             <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={vp.portrait ? 70 : 62} onClick={() => go('add')} />
           )}
+          {webPresentationAvailable() && <section class="presentation-setting" aria-label={tr(s,'Presentation mode','Modo de presentación')}>
+            <span class="it presentation-heading">{tr(s,'PRESENTATION MODE','MODO DE PRESENTACIÓN')}</span>
+            <div class="presentation-options" role="group" aria-label={tr(s,'Choose mode','Elige modo')}>
+              <button type="button" class={p.mode==='classic'?'selected':''} aria-pressed={p.mode==='classic'} onClick={()=>p.setMode('classic')}><b class="it">{tr(s,'CLASSIC','CLÁSICO')}</b><small>{tr(s,'Simple and fast','Simple y rápido')}</small></button>
+              <button type="button" class={p.mode==='arcade'?'selected':''} aria-pressed={p.mode==='arcade'} onClick={()=>p.setMode('arcade')}><b class="it">ARCADE</b><small>{tr(s,'Cosmic world & avatars','Mundo cósmico y avatares')}</small></button>
+              <button type="button" class={p.mode==='beta'?'beta-entry selected':'beta-entry'} aria-pressed={p.mode==='beta'} onClick={()=>p.setMode('beta')}><b class="it">BETA</b><small>{tr(s,'Player hub','Zona de juego')}</small></button>
+            </div>
+            {p.mode==='beta'&&<button class="pp-motion it" aria-pressed={p.calm} onClick={()=>p.setCalm(!p.calm)}>{tr(s,'REDUCE MOTION','REDUCIR MOVIMIENTO')} · {p.calm?'ON':'OFF'}</button>}
+          </section>}
           <div class={vp.portrait ? 'tiles2' : 'tiles3'}>
             <Tile height={58} title={tr(s, 'CONTROLS', 'CONTROLES')} sub={tr(s, 'TAP · SWIPE · VOICE', 'TOQUE · DESLIZAR · VOZ')} onClick={() => go('controls')} />
             <Tile height={58} title={tr(s, 'ANNOUNCER', 'LOCUTOR')} sub={announcerName(s)} subColor={C.yellow} onClick={() => go('announcer')} />
             <Tile height={58} title={tr(s, 'MATCH RULES', 'REGLAS')} sub={`${setsLabel(s, s.setsToWin)} · ${ruleLabel(s, s.deuceRule)}`} onClick={() => go('rules')} />
             <Tile height={58} title={tr(s, 'NEW MATCH', 'NUEVO PARTIDO')} sub={live ? tr(s, 'ENDS THIS ONE', 'TERMINA ESTE') : tr(s, 'ADD PLAYERS', 'AÑADE JUGADORES')} onClick={() => live ? setAskNew(true) : go('add')} />
             <Tile height={58} title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
-            <Tile height={58} title={tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
+            <Tile height={58} title={webPresentationAvailable()?tr(s,'SCORE THEME','MARCADOR'):tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
           </div>
           <CamButton s={s} go={go} />
-          <button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
+          {(p.mode!=='beta'||p.sharing)&&<button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></svg>
             {p.sharing ? tr(s, `LIVE SCORE · ON · ${p.sharing}`, `EN DIRECTO · ACTIVO · ${p.sharing}`) : tr(s, 'SHARE THE LIVE SCORE', 'COMPARTIR EL MARCADOR')}
-          </button>
+          </button>}
         </div>
       </div>
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { p.act.quit(); setAskQuit(false); go('home') }} />}
@@ -1620,7 +2068,7 @@ function Mini(p: { s: S; theme: Theme; v: View }) {
   }, [])
   return (
     <div ref={ref} class={`mini ${themeClass(p.theme)}`}>
-      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={isCourt(p.theme)} aerial={p.theme === 'aerial'} /></div>
+      <div style={{ transform: `scale(${k})` }}><Board s={{ ...p.s, lineup: SAMPLE_LINEUP }} v={p.v} portrait={false} embed court={isCourt(p.theme)} aerial={p.theme === 'aerial'} redFirst={worldEnabled()} /></div>
     </div>
   )
 }
@@ -1634,8 +2082,8 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
     sunlight: tr(s, 'Black on white. Dark screens wash out in direct sun, so this is the one for outdoor courts at midday.', 'Negro sobre blanco. Las pantallas oscuras no se ven al sol, así que este es para pistas exteriores a mediodía.'),
     clash: tr(s, 'Solid blue and orange halves, so you know whose side is whose at a glance.', 'Mitades azul y naranja sólidas, para saber de un vistazo de quién es cada lado.'),
     arcade: tr(s, 'Neon digits on black: cyan for Blue, amber for Red. For fun nights.', 'Cifras neón sobre negro: cian para azules, ámbar para rojos. Para noches divertidas.'),
-    aerial: tr(s, 'Test: the court seen from above, in the Court colours. The score card sits on the net, and the box the server serves from lights up with SERVE LEFT or SERVE RIGHT. Team A faces right, so its left is the top; Team B faces left, so its left is the bottom.', 'Prueba: la pista vista desde arriba, con los colores de Court. El marcador está sobre la red y se ilumina la zona desde donde se saca, con SAQUE IZQ. o SAQUE DER. El Equipo A mira a la derecha, así que su izquierda es arriba; el Equipo B mira a la izquierda, así que su izquierda es abajo.'),
-    court: tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle. The default.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro. El predeterminado.'),
+    aerial: webPresentationAvailable() ? tr(s, 'The default: a court seen from above. Your team is nearest you in portrait and the active service box lights up.', 'La pista vista desde arriba. Tu equipo queda abajo en vertical y se ilumina la zona de saque.') : tr(s, 'Test: the court seen from above, in the Court colours. The score card sits on the net, and the box the server serves from lights up with SERVE LEFT or SERVE RIGHT. Team A faces right, so its left is the top; Team B faces left, so its left is the bottom.', 'Prueba: la pista vista desde arriba, con los colores de Court. El marcador está sobre la red y se ilumina la zona desde donde se saca, con SAQUE IZQ. o SAQUE DER. El Equipo A mira a la derecha, así que su izquierda es arriba; el Equipo B mira a la izquierda, así que su izquierda es abajo.'),
+    court: webPresentationAvailable() ? tr(s, 'The original scoreboard: court green, yellow and sky blue numbers, and finished sets in the middle.', 'El marcador original: verde pista, números amarillo y azul cielo y sets terminados en el centro.') : tr(s, 'The first app’s scoreboard: court green, Team A in ball yellow, Team B in sky blue, and the finished sets in the middle. The default.', 'El marcador de la primera app: verde pista, Equipo A en amarillo pelota, Equipo B en azul cielo y los sets terminados en el centro. El predeterminado.'),
   }
   const t = p.theme
   return (
@@ -1646,7 +2094,7 @@ function ThemePicker(p: { s: S; theme: Theme; setTheme: (t: Theme) => void; back
           {!vp.portrait && <span class="it" style={{ fontSize: 13, color: '#E9E3FF' }}>{tr(s, 'You can also switch mid-match from Settings', 'También puedes cambiarlo a mitad de partido')}</span>}
         </Header>
         <div class={`themes-row ${vp.portrait ? 'tall' : ''}`}>
-          {THEMES.map(x => (
+          {(webPresentationAvailable()?WEB_THEMES:THEMES).map(x => (
             <button class={`th-card ${t === x ? 'on' : ''}`} onClick={() => p.setTheme(x)} aria-pressed={t === x}>
               <Mini s={s} theme={x} v={SAMPLE_VIEW} />
               <span class="lab it"><span>{x.toUpperCase()}</span>{t === x && <b>{tr(s, 'ON', 'ACTIVO')}</b>}</span>
@@ -1705,8 +2153,9 @@ function Rules(p: { s: S; go: (s: Screen) => void; v: View; act: any; back: () =
         ])}
         <div class="section it">{tr(s, 'NEXT MATCH', 'PRÓXIMO PARTIDO')}</div>
         {grid([
+          [tr(s,'MATCH TYPE','TIPO DE PARTIDO'),kindLabel(s,s.matchKind),()=>act.settings({matchKind:s.matchKind==='COMPETITIVE'?'FRIENDLY':'COMPETITIVE'})],
           [tr(s, 'NUMBER OF SETS', 'NÚMERO DE SETS'), setsLabel(s, s.setsToWin), () => act.settings({ setsToWin: (s.setsToWin ?? 2) % 3 + 1 })],
-          [tr(s, 'SCORING', 'PUNTUACIÓN'), ruleLabel(s, s.deuceRule), () => act.settings({ deuceRule: s.deuceRule === 'GOLDEN_POINT' ? 'ADVANTAGE' : 'GOLDEN_POINT' })],
+          [tr(s, 'SCORING', 'PUNTUACIÓN'), ruleLabel(s, s.deuceRule), () => act.settings({ deuceRule: DEUCE_RULES[(DEUCE_RULES.indexOf(s.deuceRule)+1)%3] })],
           [tr(s, 'FINAL SET', 'ÚLTIMO SET'), s.finalSetMatchTiebreak ? tr(s, 'SUPER TIEBREAK', 'SÚPER TIE-BREAK') : tr(s, 'FULL SET', 'SET COMPLETO'), () => act.settings({ finalSetMatchTiebreak: !s.finalSetMatchTiebreak })],
           [tr(s, 'PLAYERS', 'JUGADORES'), tr(s, 'NAMES & FORMAT', 'NOMBRES Y FORMATO'), () => go('add')],
         ])}
@@ -1732,7 +2181,65 @@ function Rules(p: { s: S; go: (s: Screen) => void; v: View; act: any; back: () =
 
 // ---------- Player card ----------
 
+function ProfileSync(p:{pr:Profile;appearance:RigAppearance;apply:(pr:Profile,a:RigAppearance)=>void}) {
+  const account=useMe(),[status,setStatus]=useState(''),[busy,setBusy]=useState(false)
+  const run=async(upload:boolean)=>{
+    if(!account||busy)return
+    setBusy(true);setStatus('')
+    try{
+      if(upload) {
+        const a=p.appearance
+        const r=await call<{me:User}>('profile',{name:p.pr.name||account.name,level:p.pr.level,country:p.pr.country||'',look:{skin:p.pr.skin,hair:p.pr.hair,kit:p.pr.kit,style:p.pr.style},avatar:{style:a.hairstyle,skin:SKIN_COLORS.indexOf(a.skin),hair:HAIR_COLORS.indexOf(a.hair),kit:KIT_COLORS.indexOf(a.kit)}})
+        setSession(undefined,r.me);setStatus('Saved to your PadelPop account.')
+      }else{
+        await refreshMe();const u=currentUser();if(!u)throw Error('auth')
+        const pr={...p.pr,...(u.look||{}),name:u.name,level:u.level,country:u.country||''}
+        const a=u.avatar?{hairstyle:HAIRSTYLES.find(h=>h===u.avatar!.style)||'Short',skin:SKIN_COLORS[u.avatar.skin]||SKIN_COLORS[1],hair:HAIR_COLORS[u.avatar.hair]||HAIR_COLORS[1],kit:KIT_COLORS[u.avatar.kit]||KIT_COLORS[0]}:p.appearance
+        p.apply(pr,a);setStatus('Account profile loaded on this device.')
+      }
+    }catch{setStatus('Unable to sync. Sign in and check your connection.')}finally{setBusy(false)}
+  }
+  return <section class="pcard"><h2 class="it">ACCOUNT PROFILE</h2>{account?<><p>Signed in as @{account.handle}. Sync your avatar across devices.</p><div class="chips"><button class="status it" disabled={busy} onClick={()=>void run(true)}>SAVE TO ACCOUNT</button><button class="status it" disabled={busy} onClick={()=>{if(confirm('Replace the local profile with the account profile?'))void run(false)}}>LOAD FROM ACCOUNT</button></div></>:<p>Sign in from Match Club or Feed to sync this profile.</p>}{status&&<p role="status">{status}</p>}</section>
+}
+
 function PlayerCard(p: { s: S; back: () => void }) {
+  return worldEnabled() ? <WorldPlayerCard {...p}/> : <LegacyPlayerCard {...p}/>
+}
+
+function WorldPlayerCard(p: { s: S; back: () => void }) {
+  const {s}=p,es=s.language==='ES'
+  const [pr,setPr]=useState<Profile>(profileOf)
+  const [appearance,setAppearance]=useState(()=>readAppearance('profile',profileLook(pr)))
+  const change=(v:RigAppearance)=>{saveAppearance('profile',v);setAppearance(v)}
+  const set=(patch:Partial<Profile>)=>{const n={...pr,...patch};local.set('profile',n);setPr(n)}
+  return <div class="pop rig-editor">
+    <Bg still/>
+    <div class="pop-scroll"><div class="rig-editor-wrap">
+      <Header title={tr(s,'EDIT AVATAR','EDITAR AVATAR')} back={p.back} glow/>
+      <div class="rig-editor-grid">
+        <section class="rig-stage">
+          <div class="rig-stage-glow" aria-hidden="true"/>
+          <WorldAvatar es={es} look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose="idle" label={pr.name||'Player'}/>
+           {presentationMode()==='beta'&&<small class="pp-tip">{es?'Toca para celebrar':'Tap to celebrate'}</small>}
+          <div class="rig-stage-name it"><NameFlag name={pr.name||tr(s,'YOUR PLAYER','TU JUGADOR')} country={pr.country} lg={s.language}/></div>
+          
+        </section>
+        <div class="rig-panel">
+          <div class="rig-name-fields">
+            <label><span class="it">{tr(s,'NAME','NOMBRE')}</span><input class="name-in it" value={pr.name} maxLength={16} placeholder={tr(s,'YOUR NAME','TU NOMBRE')} onInput={e=>set({name:(e.target as HTMLInputElement).value.toUpperCase()})}/></label>
+            <label><span class="it">{tr(s,'LEVEL','NIVEL')}</span><input class="name-in it" value={pr.level} maxLength={5} placeholder="3.5" onInput={e=>set({level:(e.target as HTMLInputElement).value})}/></label>
+          </div>
+          <CountryPicker value={pr.country} change={country => set({country})} lg={s.language}/>
+          <AvatarControls value={appearance} change={change} es={es}/>
+           {presentationMode()==='beta'?<p class="hint">Saved on this device · Changes stay local</p>:<ProfileSync pr={pr} appearance={appearance} apply={(n,a)=>{local.set('profile',n);setPr(n);change(a)}}/>}
+          <button class="world-play world-action it rig-done" onClick={p.back}>{tr(s,'DONE','LISTO')} ✓</button>
+        </div>
+      </div>
+    </div></div>
+  </div>
+}
+
+function LegacyPlayerCard(p: { s: S; back: () => void }) {
   const { s } = p
   const [pr, setPr] = useState<Profile>(profileOf)
   const set = (patch: Partial<Profile>) => { const n = { ...pr, ...patch }; local.set('profile', n); setPr(n) }
@@ -1751,7 +2258,7 @@ function PlayerCard(p: { s: S; back: () => void }) {
           <Header title={tr(s, 'PLAYER CARD', 'TU TARJETA')} back={p.back} />
           <div class="card-you it" style={{ alignSelf: 'center', width: 'min(318px, 100%)', borderColor: KITS[pr.kit] }}>
             <Avatar look={profileLook(pr)} size={150} bg="#1A1440" ring={KITS[pr.kit]} label={pr.name || 'Player'} />
-            <span class="name" style={{ textShadow: `0 0 14px ${KITS[pr.kit]}` }}>{(pr.name || tr(s, 'PLAYER', 'JUGADOR')).toUpperCase()}</span>
+            <span class="name" style={{ textShadow: `0 0 14px ${KITS[pr.kit]}` }}><NameFlag name={(pr.name || tr(s, 'PLAYER', 'JUGADOR')).toUpperCase()} country={pr.country} lg={s.language}/></span>
             {pr.level && <span class="lvl">LVL {pr.level}</span>}
           </div>
           <div class="pcard">
@@ -1759,6 +2266,7 @@ function PlayerCard(p: { s: S; back: () => void }) {
             <input class="name-in it" value={pr.name} maxLength={16} placeholder={tr(s, 'YOUR NAME', 'TU NOMBRE')} onInput={e => set({ name: (e.target as HTMLInputElement).value.toUpperCase() })} />
             <h2 class="it" style={{ fontSize: 16 }}>{tr(s, 'LEVEL', 'NIVEL')}</h2>
             <input class="name-in it" value={pr.level} maxLength={5} placeholder="3.5" onInput={e => set({ level: (e.target as HTMLInputElement).value })} />
+            <CountryPicker value={pr.country} change={country => set({ country })} lg={s.language}/>
           </div>
           {pick(tr(s, 'SKIN', 'PIEL'), SKINS, 'skin')}
           {pick(tr(s, 'HAIR', 'PELO'), HAIRS, 'hair')}
@@ -1767,6 +2275,7 @@ function PlayerCard(p: { s: S; back: () => void }) {
             <h2 class="it" style={{ fontSize: 16 }}>{tr(s, 'STYLE', 'ESTILO')}</h2>
             <div class="chips">{STYLES.map((st, i) => <Chip label={st.toUpperCase()} on={pr.style === i} onClick={() => set({ style: i })} />)}</div>
           </div>
+          <ProfileSync pr={pr} appearance={readAppearance('profile',profileLook(pr))} apply={(n,a)=>{local.set('profile',n);setPr(n);saveAppearance('profile',a)}}/>
           <p class="hint">{tr(s, 'Your card stays on this phone. A player named like you on Add players gets your look.', 'Tu tarjeta se queda en este móvil. Si un jugador se llama como tú, lleva tu look.')}</p>
         </div>
       </div>
@@ -1776,7 +2285,7 @@ function PlayerCard(p: { s: S; back: () => void }) {
 
 // ---------- History & report ----------
 
-function History(p: { s: S; open: (id: string) => void; back: () => void }) {
+function History(p: { s: S; resume?: () => void; open: (id: string) => void; back: () => void }) {
   const { s } = p
   const [rev, setRev] = useState(0)
   const items = useMemo(() => Object.values(store.history())
@@ -1788,7 +2297,9 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
       <div class="pop-scroll">
         <div class="cards">
           <Header title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} back={p.back} />
-          {!items.length && <p class="hint">{tr(s, 'Finished and quit matches show up here.', 'Aquí aparecen los partidos terminados o abandonados.')}</p>}
+          {p.resume && <VoltButton title={tr(s,'RESUME MATCH','SEGUIR PARTIDO')} onClick={p.resume} />}
+          {presentationMode()==='beta'&&<div class="pp-banner friends"><b class="it">{items.length} {tr(s,'matches','partidos')}</b></div>}
+          {!items.length && <p class="hint matches-empty">{tr(s, 'Finished and quit matches show up here.', 'Aquí aparecen los partidos terminados o abandonados.')}</p>}
           {items.map((m: any) => (
             <div class="match-row" key={m.id}>
               <button class="plain" onClick={() => p.open(m.id)}>
@@ -1814,6 +2325,7 @@ function Report(p: { s: S; id: string; back: () => void; say: (m: string) => voi
       <div class="pop-scroll">
         {r ? <Insights lg={p.s.language ?? 'EN'} record={r} level={pr.level} me={pr.name} say={p.say} textReport={text}
           header={<><Header title={f(p.s.language, W.title as Row)} back={p.back} />
+            {presentationMode()==='beta'&&<div class="pp-banner celebration"><b class="it">{r.quit?'Practice':tr(p.s,'MATCH REPORT','INFORME')}</b></div>}
             <VoltButton title={f(p.s.language, SV.open)} sub={f(p.s.language, SV.openSub)} height={64} size={22} onClick={p.shorts} /></>} /> : <div class="cards"><Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} /></div>}
       </div>
     </div>
@@ -2034,3 +2546,4 @@ function MyVoice(p: { s: S; act: any; back: () => void; say: (m: string) => void
     </div>
   )
 }
+

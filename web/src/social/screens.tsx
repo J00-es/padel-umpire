@@ -1,3 +1,4 @@
+import {presentationMode} from '../world'
 // PadelPop online: the feed, profiles, comments, alerts, joining, and the "post to feed" sheet.
 import type { ComponentChildren } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -56,13 +57,16 @@ type Route =
 
 export type MyCard = { name: string; level: string; look: Look }
 
-export function Social(p: { lg: Lg; back: () => void; start?: { user?: string; post?: string; app?: string } | null; say: Say; card: MyCard }) {
+export function Social(p: { avatarLogin?: boolean; onAvatarReady?: () => void; lg: Lg; back: () => void; start?: { user?: string; post?: string; app?: string } | null; say: Say; card: MyCard }) {
   const { lg } = p
   const me = useMe()
-  const [tab, setTab] = useState<Tab>(me ? 'following' : 'everyone')
-  const [stack, setStack] = useState<Route[]>(() => [{ v: 'tabs' }, ...(p.start?.user ? [{ v: 'user', handle: p.start.user } as Route] : p.start?.post ? [{ v: 'post', id: p.start.post } as Route] : [])])
+  const [tab, setTab] = useState<Tab>(me || p.avatarLogin ? 'following' : 'everyone')
+  const [stack, setStack] = useState<Route[]>(() => [{ v: 'tabs' }, ...(p.avatarLogin ? [] : p.start?.user ? [{ v: 'user', handle: p.start.user } as Route] : p.start?.post ? [{ v: 'post', id: p.start.post } as Route] : [])])
   const [unread, setUnread] = useState(0)
   const route = stack[stack.length - 1]
+  useEffect(()=>{
+    if (p.avatarLogin && me && route.v==='tabs') p.onAvatarReady?.()
+  },[p.avatarLogin,me?.id,route.v])
   const push = (r: Route) => setStack([...stack, r])
   const pop = () => { if (stack.length > 1) setStack(stack.slice(0, -1)); else p.back() }
   const nav = { user: (h: string) => push({ v: 'user', handle: h }), post: (id: string) => push({ v: 'post', id }), report: (post: Post) => push({ v: 'report', post }) }
@@ -88,21 +92,22 @@ export function Social(p: { lg: Lg; back: () => void; start?: { user?: string; p
     case 'key': body = <RecoveryKey lg={lg} k={route.key} done={pop} say={p.say} />; break
     default: body = (
       <div class="cards">
-        <Header title={t(lg, O.feed)} back={p.back}>
-          <button class="pchip it" onClick={() => push({ v: 'search' })} aria-label={t(lg, O.findPlayers)}>⌕</button>
+        <Header title={p.avatarLogin ? (lg==='ES'?'CREAR AVATAR':'CREATE AVATAR') : t(lg, O.feed)} back={p.back}>
+          {!p.avatarLogin && <button class="pchip it" onClick={() => push({ v: 'search' })} aria-label={t(lg, O.findPlayers)}>⌕</button>}
         </Header>
-        <div class="sc-tabs" role="tablist">
+        {p.avatarLogin&&!me&&presentationMode()==='beta'&&<button class="slant it" onClick={()=>p.onAvatarReady?.()}><span>{lg==='ES'?'CREAR COMO INVITADO':'CREATE AS GUEST'}</span><small>{lg==='ES'?'Solo en este navegador':'Saved in this browser'}</small></button>}
+        {!p.avatarLogin && <div class="sc-tabs" role="tablist">
           {(['following', 'everyone', 'you', 'alerts'] as Tab[]).map(x =>
             <button role="tab" aria-selected={tab === x} class={`it ${tab === x ? 'on' : ''}`} onClick={() => { setTab(x); if (x === 'alerts') setUnread(0) }}>
               {t(lg, O.tabs[x])}{x === 'alerts' && unread > 0 && <i class="sc-dot">{unread}</i>}
             </button>)}
-        </div>
-        {p.start?.app && <ToApp lg={lg} state={p.start.app} say={p.say} />}
+        </div>}
+        {!p.avatarLogin && p.start?.app && <ToApp lg={lg} state={p.start.app} say={p.say} />}
         {tab === 'everyone' ? <>
           {!me && <Join lg={lg} card={p.card} say={p.say} compact onKey={k => push({ v: 'key', key: k })} />}
           <FeedList lg={lg} op="explore" nav={nav} say={p.say} />
         </> : !me ? <Join lg={lg} card={p.card} say={p.say} onKey={k => push({ v: 'key', key: k })} />
-          : tab === 'following' ? <FeedList lg={lg} op="feed" nav={nav} say={p.say} empty={<VoltButton title={t(lg, O.findPlayers)} onClick={() => push({ v: 'search' })} height={60} size={22} />} />
+          : p.avatarLogin ? null : tab === 'following' ? <FeedList lg={lg} op="feed" nav={nav} say={p.say} empty={<VoltButton title={t(lg, O.findPlayers)} onClick={() => push({ v: 'search' })} height={60} size={22} />} />
           : tab === 'you' ? <UserPage lg={lg} handle={me.handle} nav={nav} embedded say={p.say} edit={() => push({ v: 'edit' })} people={(which) => push({ v: 'people', handle: me.handle, which })} />
           : <Alerts lg={lg} nav={nav} />}
       </div>
@@ -163,7 +168,7 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
   if (inApp && mode !== 'recover') return (
     <div class="pcard sc-join">
       <h2 class="it">{t(lg, O.join)}</h2>
-      <p>{t(lg, O.joinIntro)}</p>
+      <p>{presentationMode()==='beta'?(lg==='ES'?'Solo tú necesitas una cuenta. Los jugadores de prueba y los torneos se guardan en este navegador.':'Only you need an account. Test players and cups are saved in this browser.'):t(lg, O.joinIntro)}</p>
       <p>{t(lg, waiting ? O.waitWeb : O.inApp)}</p>
       <VoltButton title={t(lg, O.openWeb)} sub={t(lg, O.openWebSub)} height={64} size={22} onClick={() => { signInWithBrowser(); setWaiting(true) }} />
       <button class="plain sc-link" onClick={() => setMode('recover')}>{t(lg, O.lost)}</button>
@@ -174,7 +179,7 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
     <div class="pcard sc-join">
       <h2 class="it">{t(lg, O.join)}</h2>
       {mode === 'start' && <>
-        <p>{t(lg, O.joinIntro)}</p>
+        <p>{presentationMode()==='beta'?(lg==='ES'?'Solo tú necesitas una cuenta. Los jugadores de prueba y los torneos se guardan en este navegador.':'Only you need an account. Test players and cups are saved in this browser.'):t(lg, O.joinIntro)}</p>
         <div ref={gBox} class="sc-google" />
         {hasGoogle && <p class="hint sc-or">{t(lg, O.orPasskey)}</p>}
         <VoltButton title={t(lg, O.create)} sub={t(lg, O.createSub)} height={64} size={22} onClick={() => setMode('new')} />

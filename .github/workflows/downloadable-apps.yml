@@ -1,0 +1,71 @@
+name: PadelPop downloadable phone and watch APKs
+
+# Test the shared web scoreboard and Wear OS UI, then make the directly installable APKs
+# available through the existing website download links. No store signing credentials are used.
+on:
+  push:
+    branches: [main, server-controls-release, country-profile-release]
+    paths:
+      # Only the release workflow itself triggers a release. Later web-only changes
+      # must not silently update the phone/watch downloads; run this workflow explicitly.
+      - '.github/workflows/downloadable-apps.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: downloadable-apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Web app
+        working-directory: web
+        run: npm ci && npm run build
+      - name: Watch protocol, UI, perspective and scoring tests
+        run: ./gradlew --no-daemon :engine:jvmTest :watchshared:test :wear:testDebugUnitTest
+      - name: Build signed debug phone and watch APKs
+        run: |
+          ./gradlew --no-daemon :pop:assembleDebug :wear:assembleDebug
+          mkdir -p release-apks
+          cp pop/build/outputs/apk/debug/pop-debug.apk release-apks/PadelPop4-debug.apk
+          cp wear/build/outputs/apk/debug/wear-debug.apk release-apks/PadelPopWatch-debug.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: downloadable-apks
+          path: release-apks/*.apk
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: downloadable-apks
+          path: dist
+      - name: Publish APKs to the existing download paths
+        run: |
+          git add dist/PadelPop4-debug.apk dist/PadelPopWatch-debug.apk
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update PadelPop downloadable phone and watch APKs"
+          # A concurrent main update must not be overwritten. Normal push rejects stale parents.
+          git push origin HEAD:main
+

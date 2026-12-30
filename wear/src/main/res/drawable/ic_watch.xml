@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The PadelPop ball: volt with two seams, on the app's deep violet. -->
+<!-- PadelPop logo A: the compact padel P, nine holes and volt ball. Vector for crisp scaling on round watches. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
-    <path android:fillColor="#17142A" android:pathData="M24,0a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
-    <path android:fillColor="#7BE33D" android:pathData="M24,8a16,16 0,1 1,0 32a16,16 0,1 1,0 -32z" />
-    <path android:strokeColor="#17142A" android:strokeWidth="2.2" android:fillColor="#00000000"
-        android:pathData="M12.5,13.5C18,18 18,30 12.5,34.5M35.5,13.5C30,18 30,30 35.5,34.5" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="96dp" android:height="96dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:pathData="M25,1 H75 C88,1 99,12 99,25 V75 C99,88 88,99 75,99 H25 C12,99 1,88 1,75 V25 C1,12 12,1 25,1 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="4" android:startY="1" android:endX="96" android:endY="99"
+                android:startColor="#671EFF" android:endColor="#4011ED" />
+        </aapt:attr>
+    </path>
+    <!-- Short, rounded racket face and slanted handle from the approved A mark. -->
+    <path android:fillColor="#FFFFFF" android:strokeColor="#0E0924" android:strokeWidth="4.6" android:strokeLineJoin="round"
+        android:pathData="M40,15.5 C31,15.5 26.5,20.8 23.8,29.3 L13.8,81.2 C12.8,85.8 15.9,89.3 20.6,89.3 H27.6 C32.3,89.3 34.9,86.9 36.2,82.6 L42.4,65 H59 C76.9,65 86,55.1 86,37.5 C86,23.4 78.9,15.5 63.8,15.5 Z" />
+    <!-- Nine padel perforations in a subtly slanted 3 by 3 arrangement. -->
+    <path android:fillColor="#0E0924" android:pathData="M46,30 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M54.5,30 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M63,30 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M43.7,38 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M52.2,38 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M60.7,38 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M41.3,46 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M49.8,46 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6 M58.3,46 a2.8,2.8 0,1 0,0 5.6 a2.8,2.8 0,1 0,0 -5.6" />
+    <path android:fillColor="#D8FF00" android:strokeColor="#0E0924" android:strokeWidth="3.5"
+        android:pathData="M75,11.8 A13.5,13.5 0,1 1,75 38.8 A13.5,13.5 0,1 1,75 11.8 Z" />
+    <path android:fillColor="#00000000" android:strokeColor="#0E0924" android:strokeWidth="1.8" android:strokeLineCap="round"
+        android:pathData="M68.3,36.5 C74.5,32.8 75.6,27.8 77.2,23.4 C78.5,19.5 81.1,17.1 85.5,15.1" />
 </vector>

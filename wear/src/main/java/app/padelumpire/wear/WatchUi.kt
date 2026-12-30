@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -138,7 +139,7 @@ fun T(text: String, size: TextUnit, color: Color = Color.White, modifier: Modifi
     Text(text, modifier, color = color, fontSize = size, fontFamily = Barlow, fontWeight = FontWeight.ExtraBold, textAlign = align,
         maxLines = 1, overflow = TextOverflow.Ellipsis)
 
-private enum class Page { MAIN, SERVER, EDIT, VOICE, LANG, MATCH, STATS, TEACH, THIS_MATCH, THEME }
+private enum class Page { MAIN, SERVER, SERVER_PLAYER, EDIT, VOICE, LANG, MATCH, STATS, TEACH, THIS_MATCH, THEME }
 
 /** How the score looks on the watch. Chosen on the watch and kept there. */
 enum class Look { SIDE, CLASSIC, PIZZA, BIG }
@@ -179,6 +180,8 @@ fun WatchApp(
             val s = score
             when (page) {
                 Page.SERVER -> if (s != null) ServerScreen(s, tr) { onCommand(it); home() } else home()
+                Page.SERVER_PLAYER -> if (s != null && s.server != null && !s.askServe && s.winner == null)
+                    ServerPlayerScreen(s, tr, onCommand, home) else home()
                 Page.EDIT -> if (s != null) EditScreen(s, tr, onCommand, home) else home()
                 Page.VOICE -> VoiceScreen(s, tr, onCommand, onLanguage = { page = Page.LANG }, onBack = home)
                 Page.LANG -> LanguageScreen(s, tr) { code -> onCommand(WatchProtocol.lang(code)); page = Page.VOICE }
@@ -197,7 +200,7 @@ fun WatchApp(
                     VerticalPager(pager, Modifier.fillMaxSize()) { p ->
                         if (p == 0) {
                             if (s != null && s.askServe) ServeFirstScreen(s, tr, onCommand, side = look == Look.SIDE)
-                            else ScoreScreen(s, status, motion, tr, onCommand, look)
+                            else ScoreScreen(s, status, motion, tr, onCommand, look, onServerPlayer = { page = Page.SERVER_PLAYER })
                         } else ControlsScreen(tr) { item ->
                             when (item) {
                                 Ctl.UNDO -> { onCommand(WatchProtocol.UNDO); scope.launch { pager.animateScrollToPage(0) } }
@@ -231,11 +234,22 @@ fun Icon(d: String, color: Color, size: Int = 20) {
     Image(rememberVectorPainter(v), contentDescription = null, modifier = Modifier.size(size.dp))
 }
 
+/** Render the explicitly chosen country next to a player; team titles and commands stay unchanged. */
+private fun countryFlag(code: String): String {
+    val cc = code.uppercase(java.util.Locale.ROOT)
+    if (!cc.matches(Regex("[A-Z]{2}"))) return ""
+    return cc.map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("")
+}
+private fun flaggedName(name: String, country: String): String {
+    val flag = countryFlag(country)
+    return if (name.isBlank() || flag.isBlank()) name else "$flag $name"
+}
+
 /** Who serves and from where: "KIM SERVES · RIGHT" on the ball colour. */
 @Composable
 fun ServePill(s: WatchScore, tr: Tr, prefix: String = "") {
     val side = when (s.side) { "LEFT" -> tr("LEFT", "IZQUIERDA"); "RIGHT" -> tr("RIGHT", "DERECHA"); else -> null }
-    val who = s.serverName.ifBlank { if (s.server == "us") s.teamA else s.teamB }
+    val who = flaggedName(s.serverName, s.serverCountry).ifBlank { if (s.server == "us") s.teamA else s.teamB }
     val text = prefix + who + " " + tr("SERVES", "SACA") + (side?.let { " · $it" } ?: "")
     Row(
         Modifier.clip(RoundedCornerShape(50)).background(W.Ball).padding(start = 3.dp, end = 7.dp, top = 1.dp, bottom = 1.dp),
@@ -285,7 +299,7 @@ private fun ListScreen(title: String, content: androidx.wear.compose.foundation.
 
 /** The score: Blue on top, Red below. Tap a half to score, hold anywhere to undo. The ball pill says who serves and from where. */
 @Composable
-fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE) {
+fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView, tr: Tr, onCommand: (String) -> Unit, look: Look = Look.SIDE, onServerPlayer: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     if (score == null) {
         // Before a match, the website's drifting stars sit behind the message (never behind the score).
@@ -319,17 +333,23 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
     LaunchedEffect(undone) { if (undone) { delay(1200); undone = false } }
 
     val over = score.winner != null
+    val currentPlayers = if (score.server == "us") score.playersA else score.playersB
+    val editPlayer = onServerPlayer?.takeIf { !over && currentPlayers.any(String::isNotBlank) }
+    val switchTeam: () -> Unit = {
+        if (!over && score.server != null)
+            onCommand(if (score.server == "us") WatchProtocol.SERVE_THEM else WatchProtocol.SERVE_US)
+    }
     Box(
         Modifier.fillMaxSize().testTag("score").semantics {
             contentDescription = "${score.teamA} ${score.nameA} ${score.pointsA}, ${score.teamB} ${score.nameB} ${score.pointsB}"
             onClick(tr("Point ${score.teamA}", "Punto ${score.teamA}")) { onCommand(WatchProtocol.POINT_US); true }
             onLongClick(tr("Undo", "Deshacer")) { onCommand(WatchProtocol.UNDO); true }
-        }.pointerInput(over) {
+        }.pointerInput(over, look, score.nearTeam) {
             detectTapGestures(
                 onTap = { o ->
                     if (!over) {
                         Buzz.tick(ctx)
-                        val blue = if (look == Look.SIDE) o.x < size.width / 2 else o.y < size.height / 2
+                        val blue = if (look == Look.SIDE) o.x < size.width / 2 else score.uprightTeamAt(o.y >= size.height / 2) == "us"
                         onCommand(if (blue) WatchProtocol.POINT_US else WatchProtocol.POINT_THEM)
                     }
                 },
@@ -340,13 +360,13 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
         if (over) WinnerScreen(score, tr, onCommand)
         else {
             when (look) {
-                Look.SIDE -> SideFace(score, tr)
-                Look.PIZZA -> PizzaFace(score, tr)
-                Look.BIG -> BigFace(score, tr)
+                Look.SIDE -> SideFace(score, tr, editPlayer, switchTeam)
+                Look.PIZZA -> PizzaFace(score, tr, editPlayer, switchTeam)
+                Look.BIG -> BigFace(score, tr, editPlayer, switchTeam)
                 Look.CLASSIC -> Column(Modifier.fillMaxSize()) {
-                    Half(score, us = true, tr, Modifier.weight(1f))
+                    Half(score, us = !score.nearIsUs, tr, Modifier.weight(1f), editPlayer, switchTeam, top = true)
                     Strip(score, tr)
-                    Half(score, us = false, tr, Modifier.weight(1f))
+                    Half(score, us = score.nearIsUs, tr, Modifier.weight(1f), editPlayer, switchTeam, top = false)
                 }
             }
             if (score.rallies == 0) {
@@ -401,20 +421,25 @@ fun ScoreScreen(score: WatchScore?, status: PhoneLink.Status, motion: MotionView
 }
 
 @Composable
-private fun Half(s: WatchScore, us: Boolean, tr: Tr, modifier: Modifier) {
+private fun Half(s: WatchScore, us: Boolean, tr: Tr, modifier: Modifier, editPlayer: (() -> Unit)?, switchTeam: () -> Unit, top: Boolean) {
     val serving = s.server == (if (us) "us" else "them")
     val names = teamLine(s, us)
-    Box(modifier.fillMaxWidth().background(if (us) P.a else P.b), contentAlignment = if (us) Alignment.BottomCenter else Alignment.TopCenter) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = if (us) 0.dp else 2.dp, bottom = if (us) 2.dp else 0.dp)) {
-            if (us && serving) ServePill(s, tr)
-            if (!us) T(names, 10.sp, P.nameB, Modifier.width(120.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (serving) Spacer(Modifier.width(18.dp))
-                T(if (us) s.pointsA else s.pointsB, 40.sp, if (us) P.ptsA else P.ptsB)
-                if (serving) { Spacer(Modifier.width(6.dp)); MiniCourt(s.box) }
+    Box(modifier.fillMaxWidth().background(if (us) P.a else P.b), contentAlignment = if (top) Alignment.BottomCenter else Alignment.TopCenter) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = if (top) 0.dp else 2.dp, bottom = if (top) 2.dp else 0.dp)) {
+            val tint = if (us) P.nameA else P.nameB
+            if (top && serving) WatchServeControls(s, tr, editPlayer, switchTeam, compact = true)
+            if (!top) {
+                T(names, 10.sp, tint, Modifier.width(120.dp))
+                if (playerLine(s, us).isNotBlank()) T(playerLine(s, us), 8.sp, tint, Modifier.width(120.dp))
             }
-            if (us) T(names, 10.sp, P.nameA, Modifier.width(120.dp))
-            if (!us && serving) ServePill(s, tr)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                T(if (us) s.pointsA else s.pointsB, 37.sp, if (us) P.ptsA else P.ptsB)
+            }
+            if (top) {
+                T(names, 10.sp, tint, Modifier.width(120.dp))
+                if (playerLine(s, us).isNotBlank()) T(playerLine(s, us), 8.sp, tint, Modifier.width(120.dp))
+            }
+            if (!top && serving) WatchServeControls(s, tr, editPlayer, switchTeam, compact = true)
         }
     }
 }
@@ -464,20 +489,68 @@ private fun PillButton(text: String, bg: Color, ink: Color, modifier: Modifier =
 private fun AmbientScore(s: WatchScore?) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         if (s == null) { T("PADELPOP", 18.sp, Color.Gray); return }
-        T(s.nameA, 10.sp, Color.Gray, Modifier.width(140.dp))
-        T(s.pointsA + (if (s.server == "us") " • ${s.box ?: ""}" else ""), 36.sp, Color.White)
+        val topUs = !s.nearIsUs
+        T(teamLine(s, topUs), 10.sp, Color.Gray, Modifier.width(140.dp))
+        if (playerLine(s, topUs).isNotBlank()) T(playerLine(s, topUs), 8.sp, Color.Gray, Modifier.width(140.dp))
+        T((if (topUs) s.pointsA else s.pointsB) + (if (s.server == (if (topUs) "us" else "them")) " • ${s.box ?: ""}" else ""), 36.sp, Color.White)
         T("${s.gamesA}-${s.gamesB}   ${s.setsA}-${s.setsB}", 13.sp, Color.Gray)
-        T(s.pointsB + (if (s.server == "them") " • ${s.box ?: ""}" else ""), 36.sp, Color.White)
-        T(s.nameB, 10.sp, Color.Gray, Modifier.width(140.dp))
+        val bottomUs = s.nearIsUs
+        T((if (bottomUs) s.pointsA else s.pointsB) + (if (s.server == (if (bottomUs) "us" else "them")) " • ${s.box ?: ""}" else ""), 36.sp, Color.White)
+        T(teamLine(s, bottomUs), 10.sp, Color.Gray, Modifier.width(140.dp))
+        if (playerLine(s, bottomUs).isNotBlank()) T(playerLine(s, bottomUs), 8.sp, Color.Gray, Modifier.width(140.dp))
     }
 }
 
 
-/** A renamed team shows its own name; otherwise the players' names. */
+/** Team names and player names are always separate. Older phones sent BLUE/RED without TEAM. */
 fun teamLine(s: WatchScore, us: Boolean): String {
-    val team = if (us) s.teamA else s.teamB
-    val plain = team in setOf("BLUE", "RED", "AZULES", "ROJOS")
-    return if (plain) (if (us) s.nameA else s.nameB) else team
+    val raw = (if (us) s.teamA else s.teamB).trim().uppercase()
+    val legacy = raw.isBlank() || raw in setOf("BLUE", "RED", "AZULES", "ROJOS", "TEAM A", "TEAM B")
+    if (!legacy) return raw
+    return when (s.lang.lowercase()) {
+        "es" -> if (us) "EQUIPO AZUL" else "EQUIPO ROJO"
+        "ca" -> if (us) "EQUIP BLAU" else "EQUIP VERMELL"
+        else -> if (us) "TEAM BLUE" else "TEAM RED"
+    }
+}
+
+private fun playerNames(s: WatchScore, us: Boolean): List<String> {
+    val roster = (if (us) s.playersA else s.playersB).mapIndexed { i, name -> flaggedName(name, s.playerCountry(us, i)) }.filter(String::isNotBlank)
+    if (roster.isNotEmpty()) return roster
+    // Older phones already provided the joined names. Do not repeat a placeholder team name.
+    val label = (if (us) s.nameA else s.nameB).trim()
+    if (label.isBlank() || label.uppercase() in setOf(teamLine(s, us), "TEAM A", "TEAM B", "TEAM BLUE", "TEAM RED", "BLUE", "RED", "AZULES", "ROJOS", "EQUIPO A", "EQUIPO B", s.teamA.uppercase(), s.teamB.uppercase())) return emptyList()
+    return label.split(" · ").filter(String::isNotBlank)
+}
+private fun playerLine(s: WatchScore, us: Boolean): String = playerNames(s, us).joinToString(" · ")
+
+/** Separate name and service-box controls: child taps are consumed, never counted by the score's tap region. */
+@Composable
+private fun WatchServeControls(s: WatchScore, tr: Tr, editPlayer: (() -> Unit)?, switchTeam: () -> Unit, compact: Boolean = false) {
+    val side = when (s.side) {
+        "LEFT" -> if (Lang.cur == "ca") "ESQ." else tr("LEFT", "IZQ.")
+        "RIGHT" -> tr("RIGHT", "DER.")
+        else -> ""
+    }
+    val label = side.ifBlank { tr("SERVE", "SAQUE") }
+    val name = s.serverName.trim().takeIf { it.isNotBlank() && it !in setOf(s.teamA, s.teamB, "BLUE", "RED", "TEAM BLUE", "TEAM RED") }
+    val nameInk = Modifier.clip(RoundedCornerShape(50)).background(P.ball)
+        .then(if (editPlayer != null) Modifier.clickable(onClick = editPlayer).testTag("server-name") else Modifier)
+        .padding(horizontal = 5.dp, vertical = 2.dp)
+    val direction = Modifier.clip(RoundedCornerShape(50)).border(1.dp, P.ball, RoundedCornerShape(50))
+        .clickable(onClick = switchTeam).testTag("serve-direction").padding(horizontal = 5.dp, vertical = 2.dp)
+    @Composable fun Direction() {
+        Row(direction, verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(6.dp).clip(CircleShape).background(P.ball))
+            Spacer(Modifier.width(3.dp))
+            T(label, 9.sp, P.ball)
+        }
+    }
+    @Composable fun Name() {
+        if (name != null || editPlayer != null) T(name?.let { flaggedName(it, s.serverCountry) } ?: tr("SELECT", "ELEGIR"), 10.sp, P.ballInk, nameInk.widthIn(max = if (compact) 78.dp else 66.dp))
+    }
+    if (compact) Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) { Direction(); Name() }
+    else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) { Direction(); Name() }
 }
 
 // ---------- Themes ----------
@@ -485,7 +558,7 @@ fun teamLine(s: WatchScore, us: Boolean): String {
 /** Side by side: Blue on the left, Red on the right, as the court looks from the side. Tap a side to score.
  *  The server's side shows a ball, their name and the box they serve from. */
 @Composable
-private fun SideFace(s: WatchScore, tr: Tr) {
+private fun SideFace(s: WatchScore, tr: Tr, editPlayer: (() -> Unit)?, switchTeam: () -> Unit) {
     Box(Modifier.fillMaxSize().testTag("side")) {
         Row(Modifier.fillMaxSize()) {
             for (us in listOf(true, false)) {
@@ -495,24 +568,13 @@ private fun SideFace(s: WatchScore, tr: Tr) {
                         .padding(start = if (us) 14.dp else 2.dp, end = if (us) 2.dp else 14.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    T(teamLine(s, us).replace(" · ", "\n").lines().first(), 10.sp, if (us) P.nameA else P.nameB)
-                    T(teamLine(s, us).replace(" · ", "\n").lines().getOrNull(1) ?: "", 10.sp, if (us) P.nameA else P.nameB)
+                    val tint = if (us) P.nameA else P.nameB
+                    T(teamLine(s, us), 11.sp, tint, Modifier.widthIn(max = 80.dp))
+                    val players = playerNames(s, us)
+                    for (player in players.take(2)) T(player, 9.sp, tint, Modifier.widthIn(max = 80.dp))
                     T(if (us) s.pointsA else s.pointsB, 46.sp, if (us) P.ptsA else P.ptsB)
                     if (serving) {
-                        Row(
-                            Modifier.clip(RoundedCornerShape(50)).background(P.ball).padding(start = 3.dp, end = 6.dp, top = 1.dp, bottom = 1.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Box(Modifier.size(7.dp).clip(CircleShape).background(P.ballInk))
-                            Spacer(Modifier.width(3.dp))
-                            T(s.serverName.ifBlank { if (us) s.teamA else s.teamB }, 10.sp, P.ballInk, Modifier.width(48.dp))
-                        }
-                        Spacer(Modifier.height(3.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            MiniCourt(s.box)
-                            Spacer(Modifier.width(3.dp))
-                            T(when (s.side) { "LEFT" -> if (Lang.cur == "ca") "ESQ." else tr("LEFT", "IZQ."); "RIGHT" -> tr("RIGHT", "DER."); else -> "" }, 10.sp, P.ball)
-                        }
+                        WatchServeControls(s, tr, editPlayer, switchTeam)
                     } else Spacer(Modifier.height(34.dp))
                 }
             }
@@ -530,14 +592,19 @@ private fun SideFace(s: WatchScore, tr: Tr) {
 /** Pizza: the round screen in four slices. Blue on top, Red below; left and right are the two service boxes.
  *  The slice the serve comes from is lit in ball yellow. */
 @Composable
-private fun PizzaFace(s: WatchScore, tr: Tr) {
-    val lit = when (s.server) { "us" -> if (s.box == "L") 0 else 1; "them" -> if (s.box == "L") 2 else 3; else -> -1 }
+private fun PizzaFace(s: WatchScore, tr: Tr, editPlayer: (() -> Unit)?, switchTeam: () -> Unit) {
+    val lit = if (s.server == null || s.box == null) -1 else {
+        val servingNear = (s.server == "us") == s.nearIsUs
+        if (servingNear) 2 + (if (s.box == "L") 0 else 1) else (if (s.box == "L") 1 else 0)
+    }
     val pulse by rememberInfiniteTransition(label = "lit").animateFloat(0.82f, 1f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "a")
     Box(Modifier.fillMaxSize().testTag("pizza")) {
         Canvas(Modifier.fillMaxSize()) {
             val w = size.width / 2
             val h = size.height / 2
-            val base = listOf(P.a, P.a, P.b, P.b)
+            val topColor = if (s.nearIsUs) P.b else P.a
+            val bottomColor = if (s.nearIsUs) P.a else P.b
+            val base = listOf(topColor, topColor, bottomColor, bottomColor)
             for (i in 0..3) {
                 val o = Offset(if (i % 2 == 0) 0f else w, if (i < 2) 0f else h)
                 drawRect(if (i == lit) P.ball.copy(alpha = pulse) else base[i], o, Size(w, h))
@@ -549,10 +616,10 @@ private fun PizzaFace(s: WatchScore, tr: Tr) {
         // Points in the middle of each team's half, the side letters in the slices.
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PizzaPoints(s.pointsA, teamLine(s, true), s.serverName, lit, 0, us = true)
+                PizzaPoints(s, tr, lit, 0, us = !s.nearIsUs, editPlayer, switchTeam)
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                PizzaPoints(s.pointsB, teamLine(s, false), s.serverName, lit, 2, us = false)
+                PizzaPoints(s, tr, lit, 2, us = s.nearIsUs, editPlayer, switchTeam)
             }
         }
         Box(Modifier.align(Alignment.Center).clip(RoundedCornerShape(50)).background(P.strip).padding(horizontal = 7.dp)) {
@@ -562,46 +629,40 @@ private fun PizzaFace(s: WatchScore, tr: Tr) {
 }
 
 @Composable
-private fun PizzaPoints(points: String, names: String, server: String, lit: Int, first: Int, us: Boolean) {
-    // The points sit over the middle line on a dark disc so they read on any slice; the server's name sits in the lit slice.
+private fun PizzaPoints(s: WatchScore, tr: Tr, lit: Int, first: Int, us: Boolean, editPlayer: (() -> Unit)?, switchTeam: () -> Unit) {
     val mine = lit == first || lit == first + 1
+    val tint = if (us) P.nameA else P.nameB
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
-        if (!us && mine) PizzaName(server, lit == first)
+        if (first == 2 && mine) WatchServeControls(s, tr, editPlayer, switchTeam, compact = true)
         Box(Modifier.clip(RoundedCornerShape(18.dp)).background(if (mine) Color.Black.copy(alpha = 0.55f) else Color.Transparent).padding(horizontal = 8.dp)) {
-            T(points, 40.sp, if (mine) Color.White else if (us) P.ptsA else P.ptsB)
+            T(if (us) s.pointsA else s.pointsB, 33.sp, if (mine) Color.White else if (us) P.ptsA else P.ptsB)
         }
-        T(names, 9.sp, if (us) P.nameA else P.nameB,
-            Modifier.width(90.dp).clip(RoundedCornerShape(50)).background(if (mine) Color.Black.copy(alpha = 0.55f) else Color.Transparent))
-        if (us && mine) PizzaName(server, lit == first)
-    }
-}
-
-@Composable
-private fun PizzaName(server: String, left: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp), horizontalArrangement = if (left) Arrangement.Start else Arrangement.End) {
-        T(if (left) "◀ $server" else "$server ▶", 11.sp, P.ballInk)
+        T(teamLine(s, us), 10.sp, tint, Modifier.width(115.dp).clip(RoundedCornerShape(50)).background(if (mine) Color.Black.copy(alpha = 0.55f) else Color.Transparent))
+        if (playerLine(s, us).isNotBlank()) T(playerLine(s, us), 8.sp, tint, Modifier.width(110.dp))
+        if (first == 0 && mine) WatchServeControls(s, tr, editPlayer, switchTeam, compact = true)
     }
 }
 
 /** Big numbers: the points as large as the screen allows, a ball dot and the side on the server's half. */
 @Composable
-private fun BigFace(s: WatchScore, tr: Tr) {
+private fun BigFace(s: WatchScore, tr: Tr, editPlayer: (() -> Unit)?, switchTeam: () -> Unit) {
     Column(Modifier.fillMaxSize().testTag("big")) {
-        for (us in listOf(true, false)) {
+        for ((index, us) in listOf(!s.nearIsUs, s.nearIsUs).withIndex()) {
             val serving = s.server == (if (us) "us" else "them")
             Box(Modifier.weight(1f).fillMaxWidth().background(if (us) P.a else P.b), contentAlignment = Alignment.Center) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    T(if (us) s.pointsA else s.pointsB, 66.sp, if (us) P.ptsA else P.ptsB)
-                    if (serving) {
-                        Spacer(Modifier.width(4.dp))
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(12.dp).clip(CircleShape).background(P.ball))
-                            T(s.box ?: "", 16.sp, P.ball)
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    T(teamLine(s, us), 10.sp, if (us) P.nameA else P.nameB, Modifier.width(115.dp))
+                    if (playerLine(s, us).isNotBlank()) T(playerLine(s, us), 8.sp, if (us) P.nameA else P.nameB, Modifier.width(115.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        T(if (us) s.pointsA else s.pointsB, 48.sp, if (us) P.ptsA else P.ptsB)
+                        if (serving) {
+                            Spacer(Modifier.width(4.dp))
+                            WatchServeControls(s, tr, editPlayer, switchTeam)
                         }
                     }
                 }
             }
-            if (us) Box(Modifier.fillMaxWidth().background(P.strip), contentAlignment = Alignment.Center) {
+            if (index == 0) Box(Modifier.fillMaxWidth().background(P.strip), contentAlignment = Alignment.Center) {
                 T("${s.gamesA}–${s.gamesB}   " + s.badge.ifBlank { "${s.setsA}–${s.setsB}" }, 12.sp, if (s.badge.isBlank()) P.muted else P.ball)
             }
         }
@@ -693,7 +754,7 @@ fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit, side: B
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Face(avatars.getOrNull(off + idx), players.getOrElse(idx) { "" }, 54, if (first) P.ball else Color.White.copy(alpha = 0.4f))
-                        T(players.getOrElse(idx) { "" }, 15.sp, P.ink, modifier = Modifier.width(66.dp))
+                        T(flaggedName(players.getOrElse(idx) { "" }, s.playerCountry(t == "us", idx)), 15.sp, P.ink, modifier = Modifier.width(66.dp))
                         T(if (side == "RIGHT") tr("RIGHT", "DERECHA") else tr("LEFT", "IZQUIERDA"), 8.sp, if (first) P.ball else P.muted)
                     }
                 }
@@ -712,32 +773,41 @@ fun ServeFirstScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit, side: B
         val off = if (us) 0 else 2
         val p = if (us) s.playersA else s.playersB
         if (p.none { it.isNotBlank() }) return
-        Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), modifier = Modifier.graphicsLayer {
-            translationY = (if (us) -30f else 30f) * (1 - enter); alpha = enter
+        Row(horizontalArrangement = Arrangement.spacedBy((-6).dp), modifier = Modifier.graphicsLayer {
+            translationY = (if (us) -20f else 20f) * (1 - enter); alpha = enter
         }) {
-            Face(avatars.getOrNull(off), p.getOrElse(0) { "" }, 30, if (us) W.Blue else P.nameB)
-            Face(avatars.getOrNull(off + 1), p.getOrElse(1) { "" }, 30, if (us) W.Blue else P.nameB)
+            for (index in 0..1) {
+                val name = p.getOrElse(index) { "" }
+                if (name.isNotBlank()) Face(avatars.getOrNull(off + index), name, if (side) 30 else 24, if (us) W.Blue else P.nameB)
+            }
         }
+    }
+    @Composable fun TeamLabels(us: Boolean) {
+        val title = if (us) s.teamA else s.teamB
+        T(title, if (side) 15.sp else 16.sp, P.ink, modifier = Modifier.width(if (side) 80.dp else 148.dp))
+        val names = playerNames(s, us).take(2)
+        if (side) names.forEach { T(it, 10.sp, if (us) P.nameA else P.nameB, Modifier.width(80.dp)) }
+        else if (names.isNotEmpty()) T(names.joinToString(" · "), 10.sp, if (us) P.nameA else P.nameB, Modifier.width(150.dp))
     }
     Box(Modifier.fillMaxSize().testTag("serveFirst")) {
         if (side) Row(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.weight(1f).fillMaxHeight().background(P.a).clickable { pick("us") }.padding(start = 12.dp),
-                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-            ) { Pair(true); T(s.teamA, 20.sp, P.ink, modifier = Modifier.width(80.dp)) }
-            Column(
-                Modifier.weight(1f).fillMaxHeight().background(P.b).clickable { pick("them") }.padding(end = 12.dp),
-                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
-            ) { Pair(false); T(s.teamB, 20.sp, P.ink, modifier = Modifier.width(80.dp)) }
+            for (us in listOf(true, false)) {
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().background(if (us) P.a else P.b)
+                        .clickable { pick(if (us) "us" else "them") }.padding(start = if (us) 12.dp else 2.dp, end = if (us) 2.dp else 12.dp),
+                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
+                ) { Pair(us); TeamLabels(us) }
+            }
         } else Column(Modifier.fillMaxSize()) {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().background(P.a).clickable { pick("us") }.padding(bottom = 14.dp),
-                verticalArrangement = Arrangement.Bottom, horizontalAlignment = Alignment.CenterHorizontally,
-            ) { Pair(true); T(s.teamA, 22.sp, P.ink, modifier = Modifier.width(150.dp)) }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().background(P.b).clickable { pick("them") }.padding(top = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) { T(s.teamB, 22.sp, P.ink, modifier = Modifier.width(150.dp)); Pair(false) }
+            for ((index, us) in listOf(!s.nearIsUs, s.nearIsUs).withIndex()) {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().background(if (us) P.a else P.b)
+                        .clickable { pick(if (us) "us" else "them") }.padding(top = if (index == 0) 0.dp else 13.dp, bottom = if (index == 0) 13.dp else 0.dp),
+                    verticalArrangement = if (index == 0) Arrangement.Bottom else Arrangement.Top, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (index == 0) { Pair(us); TeamLabels(us) } else { TeamLabels(us); Pair(us) }
+                }
+            }
         }
         Row(
             Modifier.align(if (side) Alignment.TopCenter else Alignment.Center).padding(top = if (side) 22.dp else 0.dp)
@@ -796,25 +866,48 @@ fun ControlsScreen(tr: Tr, onPick: (Ctl) -> Unit) {
 /** Who serves now: tap the other team to give it the serve. */
 @Composable
 fun ServerScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit) {
-    @Composable fun Side(us: Boolean, modifier: Modifier) {
+    @Composable fun Side(us: Boolean, top: Boolean, modifier: Modifier) {
         val serving = s.server == (if (us) "us" else "them")
         Column(
             modifier.fillMaxWidth().background(if (us) W.BlueDeep else W.RedDeep)
                 .clickable { onCommand(if (us) WatchProtocol.SERVE_US else WatchProtocol.SERVE_THEM) }
-                .padding(top = if (us) 0.dp else 14.dp, bottom = if (us) 14.dp else 0.dp),
-            verticalArrangement = if (us) Arrangement.Bottom else Arrangement.Top, horizontalAlignment = Alignment.CenterHorizontally,
+                .padding(top = if (top) 0.dp else 14.dp, bottom = if (top) 14.dp else 0.dp),
+            verticalArrangement = if (top) Arrangement.Bottom else Arrangement.Top, horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (serving) T(tr("SERVING NOW", "SACA AHORA"), 9.sp, W.Ball,
                 Modifier.border(1.5.dp, W.Ball, RoundedCornerShape(50)).padding(horizontal = 7.dp))
-            T(if (us) s.teamA else s.teamB, 24.sp, modifier = Modifier.width(140.dp))
+            T(if (us) s.teamA else s.teamB, 18.sp, modifier = Modifier.width(140.dp))
+            if (playerLine(s, us).isNotBlank()) T(playerLine(s, us), 10.sp, if (us) W.BlueLight else W.RedLight, Modifier.width(150.dp))
             if (serving) ServePill(s, tr)
             else T(tr("TAP TO GIVE THE SERVE", "TOCA PARA DAR EL SAQUE"), 9.sp, if (us) W.BlueLight else W.RedLight)
         }
     }
     Box(Modifier.fillMaxSize().testTag("server")) {
-        Column(Modifier.fillMaxSize()) { Side(true, Modifier.weight(1f)); Side(false, Modifier.weight(1f)) }
+        Column(Modifier.fillMaxSize()) { Side(!s.nearIsUs, true, Modifier.weight(1f)); Side(s.nearIsUs, false, Modifier.weight(1f)) }
         T(tr("WHO SERVES?", "¿QUIÉN SACA?"), 11.sp, W.Ball,
             Modifier.align(Alignment.Center).clip(RoundedCornerShape(50)).background(W.Bg).padding(horizontal = 9.dp, vertical = 1.dp))
+    }
+}
+
+/** Pick a teammate by lineup position (not the service box); the phone remains the scoring authority. */
+@Composable
+fun ServerPlayerScreen(s: WatchScore, tr: Tr, onCommand: (String) -> Unit, onDone: () -> Unit) {
+    val us = s.server == "us"
+    val team = if (us) "us" else "them"
+    val players = if (us) s.playersA else s.playersB
+    ListScreen(tr("WHO SERVES?", "¿QUIÉN SACA?")) {
+        item { T(teamLine(s, us), 13.sp, if (us) W.BlueLight else W.RedLight) }
+        players.take(2).forEachIndexed { index, player ->
+            if (player.isNotBlank()) {
+                val side = if (index == 0) "LEFT" else "RIGHT"
+                val selected = s.serverPlayerSide == side || (s.serverPlayerSide == null && s.serverName.equals(player, ignoreCase = true))
+                item { MenuChip(flaggedName(player, s.playerCountry(us, index)), if (selected) tr("SERVING NOW", "SACA AHORA") else null,
+                    color = if (selected) W.Ball else W.Chip, ink = if (selected) W.BallInk else Color.White) {
+                    onCommand(WatchProtocol.serverPlayer(team, side)); onDone()
+                } }
+            }
+        }
+        item { MenuChip(tr("Cancel", "Cancelar"), onClick = onDone) }
     }
 }
 
@@ -1004,4 +1097,5 @@ fun StatsScreen(tr: (String, String) -> String, m: MatchMotion?, lang: String, o
         item { MenuChip(tr("Back", "Volver"), onClick = onBack) }
     }
 }
+
 

@@ -2,7 +2,21 @@ import { defineConfig } from 'vite'
 import preact from '@preact/preset-vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath } from 'node:url'
-import { copyFileSync, existsSync, statSync } from 'node:fs'
+import { copyFileSync, existsSync, statSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+
+// Build the exact approved logo and bundled flag images from checked-in assets.
+const brandDir = fileURLToPath(new URL('./brand-assets/', import.meta.url))
+const publicDir = fileURLToPath(new URL('./public/', import.meta.url))
+mkdirSync(publicDir + 'icons', { recursive: true })
+mkdirSync(publicDir + 'flags', { recursive: true })
+writeFileSync(publicDir + 'icons/brand-a.png', Buffer.from(readFileSync(brandDir + 'logo-a.b64', 'utf8').trim(), 'base64'))
+for (const part of readdirSync(brandDir).filter(x => /^flags-\d+\.json$/.test(x))) {
+  const flags = JSON.parse(readFileSync(brandDir + part, 'utf8')) as Record<string, string>
+  for (const [code, data] of Object.entries(flags)) {
+    if (/^[A-Z]{2}$/.test(code)) writeFileSync(publicDir + 'flags/' + code + '.png', Buffer.from(data, 'base64'))
+  }
+}
+copyFileSync(brandDir + 'FLAG-LICENSE.txt', publicDir + 'flags/LICENSE.txt')
 
 // The Android app (PadelPop 4) is offered on the home page: the latest committed APK is served as /PadelPop.apk.
 const apk = fileURLToPath(new URL('../dist/PadelPop4-debug.apk', import.meta.url))
@@ -56,14 +70,12 @@ export default defineConfig({
         start_url: '.',
         scope: '.',
         icons: [
-          { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icons/brand-a.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
         ],
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ttf,woff2,m4a,png,svg,webmanifest}'],
-        globIgnores: ['voice/**'],
+        globIgnores: ['voice/**', 'beta.html', 'beta/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/\.apk$/, /^\/api\//, /\.html$/],
@@ -79,3 +91,4 @@ export default defineConfig({
     }),
   ],
 })
+

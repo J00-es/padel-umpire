@@ -69,6 +69,7 @@ object PadelScoring {
         val gameWon = when (cfg.deuceRule) {
             DeuceRule.GOLDEN_POINT -> p >= 4 && p > o
             DeuceRule.ADVANTAGE -> p >= 4 && p - o >= 2
+            DeuceRule.STAR_POINT -> (p >= 4 && p - o >= 2) || state.isStarPoint
         }
         if (!gameWon) {
             val after = state.copy(pointsUs = pUs, pointsThem = pThem, ralliesPlayed = rallies)

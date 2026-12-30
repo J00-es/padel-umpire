@@ -5,7 +5,7 @@ name: Web app inputs
 # When the engine or the Android clips change on main, this rebuilds both and commits them; Vercel then redeploys.
 on:
   push:
-    branches: [main]
+    branches: [main, competition-release]
     paths: ['engine/**', 'app/src/*/assets/voice/**', 'web/scripts/voices.mjs', '.github/workflows/web-sync.yml']
   workflow_dispatch:
 
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: web-sync
+  group: web-sync-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:

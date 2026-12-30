@@ -1,8 +1,18 @@
 // VS clash (VsClash.dc.html): the team slabs smash together, VS stamps, the four players pop up; then the camera cuts
 // to a 2 vs 2 head-to-head close-up with the format in the middle. Tap to play starts the match.
 import { Avatar, Frame, type Look, useViewport } from './kit'
+import { NameFlag } from './country'
 
-export type Duo = { lead: string; partner: string; leadLook: Look; partnerLook: Look }
+export type Duo = { lead: string; partner: string; leadLook: Look; partnerLook: Look; leadCountry?: string; partnerCountry?: string }
+
+export function DuoFlags(p: { duo: Duo; title: string }) {
+  if (!p.duo.leadCountry && !p.duo.partnerCountry) return <>{p.title}</>
+  const names = [p.duo.lead,p.duo.partner].filter(Boolean).join(" · ").toUpperCase()
+  const reverse = [p.duo.partner,p.duo.lead].filter(Boolean).join(" · ").toUpperCase()
+  const named = p.title.toUpperCase() !== names && p.title.toUpperCase() !== reverse
+  return <>{named && <span class="country-team-title">{p.title}</span>}<span class="country-pair">{p.duo.lead && <NameFlag name={p.duo.lead} country={p.duo.leadCountry}/>}
+    {p.duo.partner && <NameFlag name={p.duo.partner} country={p.duo.partnerCountry}/>}</span></>
+}
 
 export function Versus(p: { blue: Duo; red: Duo; nameL: string; nameR: string; format: string; rule: string; serves: string; friendly: string; formatWord: string; tapLabel: string; play: () => void }) {
   const v = useViewport()
@@ -34,13 +44,13 @@ export function Versus(p: { blue: Duo; red: Duo; nameL: string; nameR: string; f
             <Head look={blue.leadLook} size={330} x={-70} y={20} red={false} label={blue.lead} />
             <Head look={red.partnerLook} size={250} x={-10} y={600} red dim later label={red.partner} />
             <Head look={red.leadLook} size={330} x={130} y={500} red label={red.lead} />
-            <span class="nameL it nm blue" style={{ left: 22, top: 300, fontSize: 30 }}>{p.nameL}</span>
+            <span class="nameL it nm blue" style={{ left: 22, top: 300, fontSize: 30 }}><DuoFlags duo={blue} title={p.nameL}/></span>
             <div class="mode" style={{ top: 360 }}>
               <span class="it" style={{ fontSize: 16, letterSpacing: 2, color: '#B9B2DA' }}>{p.formatWord}</span>
               <span class="it big" style={{ fontSize: 50 }}>{p.format}</span>
               <span class="it" style={{ marginTop: 6, fontSize: 14, color: '#E6FF1A' }}>{p.serves}</span>
             </div>
-            <span class="nameR it nm red" style={{ right: 22, top: 500, fontSize: 30 }}>{p.nameR}</span>
+            <span class="nameR it nm red" style={{ right: 22, top: 500, fontSize: 30 }}><DuoFlags duo={red} title={p.nameR}/></span>
             <div class="tap-row" style={{ bottom: 36 }}><span class="tap2 it" style={{ fontSize: 16, padding: '10px 22px' }}>{p.tapLabel}</span></div>
           </div>
           <div aria-hidden="true" class="flash" />
@@ -78,8 +88,8 @@ export function Versus(p: { blue: Duo; red: Duo; nameL: string; nameR: string; f
             <span class="it big">{p.format}</span>
             <span class="it" style={{ marginTop: 6, fontSize: 15, color: '#E6FF1A' }}>{p.serves}</span>
           </div>
-          <span class="nameL it nm blue" style={{ left: 22, bottom: 16 }}>{p.nameL}</span>
-          <span class="nameR it nm red" style={{ right: 22, bottom: 16 }}>{p.nameR}</span>
+          <span class="nameL it nm blue" style={{ left: 22, bottom: 16 }}><DuoFlags duo={blue} title={p.nameL}/></span>
+          <span class="nameR it nm red" style={{ right: 22, bottom: 16 }}><DuoFlags duo={red} title={p.nameR}/></span>
           <div class="tap-row" style={{ bottom: 70 }}><span class="tap2 it">{p.tapLabel}</span></div>
         </div>
         <div aria-hidden="true" class="flash" />
@@ -110,3 +120,4 @@ function Head(p: { look: Look; size: number; x: number; y: number; red: boolean;
     </div>
   )
 }
+
