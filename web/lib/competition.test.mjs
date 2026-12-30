@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { competition, winnerOf } from './competition.ts'
 const db = async cmd => {
   const values=cmd.map(String)
-  return JSON.parse(execFileSync('redis-cli',['--json',...values],{encoding:'utf8'}))
+  return JSON.parse(execFileSync('redis-cli',['-2','--json',...values],{encoding:'utf8'}))
 }
 const us=Array.from({length:8},(_,i)=>'p'+String(i).padStart(11,'0'))
 const users=Object.fromEntries(us.map(id=>[id,{id,name:id,handle:id}]))
@@ -16,11 +16,11 @@ test('standard results reject incomplete, extra and impossible sets',()=>{
   for(const s of [[[6,5],[6,0]],[[6,0]],[[6,0],[6,0],[0,6]],[[7,4],[6,0]],[[6,6],[7,6]]]) assert.equal(winnerOf(s,3),null)
 })
 test('real Redis: full tournament, confirmation, bracket advancement and atomic ELO',async()=>{
-  await db(['FLUSHDB'])
   for(const id of us) await db(['SET','pp:u:'+id,JSON.stringify(users[id])])
   const first=(await call(us[0],'create',{kind:'tournament',size:4,title:'CI tournament',bestOf:1,deuce:'STAR_POINT',competitive:true})).event
   const code=first.code
-  await assert.rejects(call(us[1],'start',{code}),/not_ready/)
+  await assert.rejects(call(us[1],'start',{code}),/not_participant/)
+  await assert.rejects(call(us[0],'start',{code}),/not_ready/)
   await assert.rejects(call(us[1],'join',{code,team:0,slot:0}),/slot_taken/)
   for(let i=1;i<8;i++) await call(us[i],'join',{code,team:Math.floor(i/2),slot:i%2})
   assert.equal((await call(us[6],'list')).events.length,1)
