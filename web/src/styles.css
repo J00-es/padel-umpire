@@ -1,8 +1,8 @@
-@font-face { font-family: Barlow; font-weight: 800; src: url('/fonts/barlow_condensed_extrabold.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: Barlow; font-weight: 900; src: url('/fonts/barlow_condensed_black.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: Rubik; font-weight: 700; src: url('/fonts/rubik_bold.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: Rubik; font-weight: 800; font-style: italic; src: url('/fonts/rubik_extrabold_italic.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: 'DM Sans'; src: url('/fonts/dm_sans.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 800; src: url('/fonts/barlow_condensed_extrabold.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Barlow; font-weight: 900; src: url('/fonts/barlow_condensed_black.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Rubik; font-weight: 700; src: url('/fonts/rubik_bold.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: Rubik; font-weight: 800; font-style: italic; src: url('/fonts/rubik_extrabold_italic.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'DM Sans'; src: url('/fonts/dm_sans.woff2') format('woff2'); font-display: swap; }
 
 :root {
   --bg: #0B0A16; --card: #17142B; --edge: #3A2F66; --ink: #F4F1FF; --muted: #9E98C2;

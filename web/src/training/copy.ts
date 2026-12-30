@@ -1,5 +1,6 @@
 // Words for the training part in the app's three languages: [English, Español, Català]. {} is filled in order.
 import type { Lg } from '../i18n'
+import { TRAINING_SHELL } from '../copy-shell'
 
 export type Row = [en: string, es: string, ca: string]
 const IX: Record<Lg, number> = { EN: 0, ES: 1, CA: 2 }
@@ -12,9 +13,8 @@ export function f(lg: Lg | undefined, row: Row, ...args: (string | number)[]): s
 const r = (en: string, es: string, ca: string): Row => [en, es, ca]
 
 export const W = {
+  ...TRAINING_SHELL,
   title: r('TRAINING', 'ENTRENAMIENTO', 'ENTRENAMENT'),
-  tile: r('TRAIN', 'ENTRENA', 'ENTRENA'),
-  tileSub: r('PROGRAMS · WORKOUTS', 'PROGRAMAS · SESIONES', 'PROGRAMES · SESSIONS'),
   heroTitle: r('TRAIN LIKE A PADEL PLAYER', 'ENTRENA COMO UN JUGADOR DE PÁDEL', 'ENTRENA COM UN JUGADOR DE PÀDEL'),
   heroText: r('Short, guided sessions for the moves padel and tennis ask of you: quick feet, strong legs, a solid core and healthy shoulders and elbows. Every exercise is shown moving, with two simple cues.',
     'Sesiones cortas y guiadas para lo que te pide el pádel y el tenis: pies rápidos, piernas fuertes, un core sólido y hombros y codos sanos. Cada ejercicio se ve en movimiento, con dos indicaciones sencillas.',

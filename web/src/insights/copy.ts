@@ -3,20 +3,11 @@
 import type { Lg } from '../i18n'
 import type { Band, SignalKey } from './analyze'
 
-export type Row = [en: string, es: string, ca: string]
-const IX: Record<Lg, number> = { EN: 0, ES: 1, CA: 2 }
-
-export function f(lg: Lg | undefined, row: Row, ...args: (string | number)[]): string {
-  let i = 0
-  return row[IX[lg ?? 'EN'] ?? 0].replace(/\{\}/g, () => String(args[i++] ?? ''))
-}
+export { f, type Row } from '../copy-shell'
+import { INSIGHTS_SHELL, type Row } from '../copy-shell'
 
 export const W = {
-  title: ['MATCH INSIGHTS', 'ANÁLISIS DEL PARTIDO', 'ANÀLISI DEL PARTIT'],
-  sharedBy: ['Shared from PadelPop', 'Compartido desde PadelPop', 'Compartit des de PadelPop'],
-  getApp: ['SCORE YOUR OWN MATCHES', 'APUNTA TUS PARTIDOS', 'APUNTA ELS TEUS PARTITS'],
-  getAppSub: ['Free, no account. Opens PadelPop.', 'Gratis, sin cuenta. Abre PadelPop.', 'Gratis, sense compte. Obre PadelPop.'],
-  badLink: ['This link is incomplete. Ask for it to be shared again.', 'Este enlace está incompleto. Pide que lo compartan otra vez.', "Aquest enllaç està incomplet. Demana que el tornin a compartir."],
+  ...INSIGHTS_SHELL,
   won: ['WON', 'GANÓ', 'GUANYA'],
   unfinished: ['UNFINISHED', 'SIN TERMINAR', 'SENSE ACABAR'],
   minutes: ['{} min', '{} min', '{} min'],

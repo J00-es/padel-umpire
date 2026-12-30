@@ -15,6 +15,8 @@ val copyWeb by tasks.registering(Sync::class) {
     from(webDist) {
         // No service worker in the app: the files are already on the phone.
         exclude("sw.js", "workbox-*.js", "registerSW.js", "manifest.webmanifest", "*.apk")
+        // Arcade is a website-only look (webPresentationAvailable), so its art stays out of the app.
+        exclude("pop/hd-*.webp", "pop/planet-earth.webp", "pop/arena-art.webp", "pop/world-map.webp")
     }
     into(webAssets.map { it.dir("web") })
     doFirst { check(webDist.resolve("index.html").exists()) { "Build the web app first: cd web && npm run build" } }
@@ -32,8 +34,8 @@ android {
         // The phone adds 2,000,000 so it always outnumbers the watch build, which has the same app id: a phone
         // build then installs over a watch file put on a phone by mistake (keeping the saved matches), and the
         // watch file can no longer replace the phone app.
-        versionCode = 2_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 9)
-        versionName = "4.8"
+        versionCode = 2_000_000 + (System.getenv("PP_VERSION_CODE")?.toIntOrNull() ?: 10)
+        versionName = "4.9"
     }
 
     signingConfigs {

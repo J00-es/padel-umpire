@@ -2,6 +2,7 @@ name: PadelPop downloadable phone and watch APKs
 
 # Test the shared web scoreboard and Wear OS UI, then make the directly installable APKs
 # available through the existing website download links. No store signing credentials are used.
+# Last release: phone 4.9 (Dec 30 2026), the lighter website build with Arcade, Star point and tournaments.
 on:
   push:
     branches: [main, server-controls-release, country-profile-release]
