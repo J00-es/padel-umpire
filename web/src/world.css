@@ -740,3 +740,20 @@
 .play-arrow{display:inline-block;width:.58em;height:.72em;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);flex:none}
 .play-dock button:not(.world-play){text-transform:uppercase;font-size:clamp(9px,2.4vw,12px);padding:0}
 @media(max-width:355px){.play-dock .world-play{font-size:12px}}
+
+/* Beta is an isolated demo, never a saved scoring preference. */
+.home-mode .beta-entry,.presentation-options .beta-entry{color:#dac4ff}
+.presentation-setting .presentation-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.presentation-setting .presentation-options button{padding:8px;overflow-wrap:anywhere}
+@media(max-width:520px){
+ .world-top .world-logo img:not(.world-logo-mark){display:none}
+ .world-top .home-mode button{padding:0 6px}
+ .presentation-setting .presentation-options button b{font-size:14px}
+ .presentation-setting .presentation-options button small{font-size:11px}
+}
+@media(max-width:375px){
+ .world-home-shell{padding-inline:6px}
+ .world-top .home-mode button{font-size:10px;padding:0 5px}
+ .world-top .world-top-tools{gap:0}
+ .world-top .home-mode{gap:0}
+}

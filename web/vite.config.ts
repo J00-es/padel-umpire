@@ -75,7 +75,7 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ttf,woff2,m4a,png,svg,webmanifest}'],
-        globIgnores: ['voice/**'],
+        globIgnores: ['voice/**', 'beta.html', 'beta/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/\.apk$/, /^\/api\//, /\.html$/],

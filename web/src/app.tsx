@@ -522,12 +522,15 @@ function myCard(): MyCard {
 
 type HomeProps = { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } } & { setMode: (m: PresentationMode) => void; signIn: () => void }
 
+function openBeta() { window.location.assign(import.meta.env.BASE_URL + 'beta.html') }
+
 function HomeMode({s,setMode}: HomeProps) {
   if (!webPresentationAvailable()) return null
   const active = presentationMode()
   return <div class="home-mode" role="group" aria-label={tr(s,'Play mode','Modo de juego')}>
-    {(['arcade','classic'] as const).map(m => <button key={m} class="it" aria-pressed={active===m}
+    {(['classic','arcade'] as const).map(m => <button key={m} class="it" aria-pressed={active===m}
       onClick={()=>setMode(m)}>{m==='arcade'?'Arcade':tr(s,'Classic','Clásico')}</button>)}
+    <button type="button" class="it beta-entry" onClick={openBeta}>Beta</button>
   </div>
 }
 
@@ -1728,6 +1731,7 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <div class="presentation-options" role="group" aria-label={tr(s,'Choose mode','Elige modo')}>
               <button type="button" class={p.mode==='classic'?'selected':''} aria-pressed={p.mode==='classic'} onClick={()=>p.setMode('classic')}><b class="it">{tr(s,'CLASSIC','CLÁSICO')}</b><small>{tr(s,'Simple and fast','Simple y rápido')}</small></button>
               <button type="button" class={p.mode==='arcade'?'selected':''} aria-pressed={p.mode==='arcade'} onClick={()=>p.setMode('arcade')}><b class="it">ARCADE</b><small>{tr(s,'Cosmic world & avatars','Mundo cósmico y avatares')}</small></button>
+              <button type="button" class="beta-entry" onClick={openBeta}><b class="it">BETA</b><small>{tr(s,'Interactive demo','Demo interactiva')}</small></button>
             </div>
           </section>}
           <div class={vp.portrait ? 'tiles2' : 'tiles3'}>
