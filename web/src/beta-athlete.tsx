@@ -5,7 +5,7 @@ import './beta-athlete.css'
 function mix(hex:string,other:string,f:number){
  return '#'+[1,3,5].map(i=>Math.round(parseInt(hex.slice(i,i+2),16)*(1-f)+parseInt(other.slice(i,i+2),16)*f).toString(16).padStart(2,'0')).join('')
 }
-export function Athlete({value:v,portrait,action,interactive,es,ready}:{value:RigAppearance;portrait?:boolean;action?:boolean;interactive?:boolean;es?:boolean;ready?:()=>void}){
+function FlatFallback({value:v,portrait,action,interactive,es,ready}:{value:RigAppearance;portrait?:boolean;action?:boolean;interactive?:boolean;es?:boolean;ready?:()=>void}){
  const uid='a'+useId().replace(/\W/g,'')
  const [beat,set]=useState(0),last=useRef(0)
  useEffect(()=>{ready?.()},[])
@@ -98,4 +98,22 @@ export function Athlete({value:v,portrait,action,interactive,es,ready}:{value:Ri
  {beat>0&&<g key={'fx'+beat} class="pp-fx" fill={lime}>{[[75,130],[370,130],[335,59],[125,89]].map(([x,y],i)=><path transform={'translate('+x+' '+y+') scale('+(i%2?.75:1)+')'} d="M0 -25Q3 -3 19 0Q3 3 0 25Q-3 3 -19 0Q-3 -3 0 -25"/>)}</g>}
  </svg>
  return interactive?<button type="button" class="pp-perform" onClick={react} aria-label={es?'Toca para celebrar':'Tap to celebrate'}>{graphic}</button>:graphic
+}
+
+export function Athlete(props:Parameters<typeof FlatFallback>[0]){
+ const cv=useRef<HTMLCanvasElement>(null)
+ const [fallback,fail]=useState(false)
+ const {value:v,portrait,action,interactive,es}=props
+ useEffect(()=>{
+  let stopped=false,dispose:(()=>void)|undefined
+  const el=cv.current
+  if(!el)return
+  import('./beta-model').then(({attach})=>{
+   if(!stopped)dispose=attach(el,v,!!portrait,!!action,!!interactive,()=>props.ready?.())
+  }).catch(e=>{if(!stopped){console.warn('3D unavailable',e);fail(true)}})
+  return ()=>{stopped=true;dispose?.()}
+ },[v.skin,v.kit,v.hair,v.hairstyle,action,portrait,interactive])
+ if(fallback)return <FlatFallback {...props}/>
+ const stage=<canvas class={'pp-doll pp-model'+(action?' duel':'')} aria-hidden="true" ref={cv}/>
+ return interactive?<button type="button" class="pp-perform" aria-label={es?'Toca para celebrar':'Tap to celebrate'}>{stage}</button>:stage
 }

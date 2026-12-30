@@ -117,3 +117,9 @@
 .presentation-beta .portrait .pp-doll *,.presentation-beta .cinematic-ghost .pp-doll *{animation:none}
 .presentation-beta.beta-still :is(.pp-doll *,.cinematic-stage *,.pop-bg,.pop-bg *, .pp-banner,.rig-stage,.rig-panel,.pcard,.pp-victory,.match-row),.presentation-beta.beta-still .beta-stage:before,.presentation-beta.beta-still .pop:after,.presentation-beta.beta-still .pop-bg:after,.presentation-beta.beta-still .pop-bg:before{animation:none!important;transition:none!important}
 .presentation-beta.beta-still .pp-doll .pp-fx{animation:pp-fade 1s!important}
+.pp-perform>.pp-model{position:absolute;inset:0}
+.presentation-beta .world-athlete .pp-model{display:block;width:100%;height:100%;object-fit:fill}
+.presentation-beta .cinematic-side .world-athlete canvas.pp-model,.presentation-beta .cs-fig .world-athlete canvas.pp-model{transform:scaleX(-1)!important}
+.presentation-beta .pp-model{pointer-events:auto;opacity:0}
+.presentation-beta .pp-model[data-rendered]{opacity:1}
+.presentation-beta .cinematic-fighter:has(.pp-model){overflow:visible}
