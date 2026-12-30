@@ -133,3 +133,5 @@
 .presentation-beta .cinematic-side .world-athlete canvas.pp-illustration,.presentation-beta .cs-fig .world-athlete canvas.pp-illustration{transform:scaleX(-1)!important}
 .presentation-beta .world-athlete.rig-athlete.portrait canvas.pp-illustration{width:100%;height:100%;transform:none!important;object-fit:contain}
 @media (max-height:490px){.presentation-beta .beta-stage>.pp-original{height:min(80cqh,117cqw);bottom:19%}}
+@media(min-height:491px){.presentation-beta .beta-stage>.pp-original{height:min(88cqh,calc(97cqh - 53px),117cqw);bottom:max(11%,calc(1% + 50px))}}
+@media(max-height:330px){.presentation-beta .beta-stage>.pp-original{height:min(calc(97cqh - 41px),117cqw);bottom:calc(1% + 39px)}}
