@@ -169,6 +169,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   // Opened from a profile or post link (/u/handle, /p/id): straight to it.
   const [socialStart] = useState(() => routeFromPath())
   const [inviteCode] = useState(()=>inviteFromPath())
+  const [avatarLogin,setAvatarLogin]=useState(false)
   const [competitionOrigin,setCompetitionOrigin]=useState(false)
   const [pendingCompetition,setPendingCompetition]=useState<{code:string;game:string;patch:S}|null>(null)
   const [screen, setScreen] = useState<Screen>(() => {
@@ -394,6 +395,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (to === 'paused' && (from === 'score' || from === 'home')) { setPausedFrom(from); if (from === 'score') setPausedAt(Date.now()) }
     if(to==='add'&&!live)local.set('competitionPlayers',{})
     if (to === 'theme' && from !== 'theme') setThemeFrom(from)
+    if (to !== 'social') setAvatarLogin(false)
     if (to === 'home' || to === 'paused') setHub(to)
     if(from==='vs'&&to!=='score'){if(pendingCompetition)local.set('competitionPlayers',{});setPendingCompetition(null)}
     setScreen(to)
@@ -468,7 +470,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   let body: ComponentChildren = null
   switch (screen) {
     case 'intro': body = <Intro done={() => { announcer.unlock(); go('home') }} />; break
-    case 'home': { const Landing = worldEnabled() ? WorldHome : Home; body = <Landing {...common} live={live} mic={mic} update={props.onUpdate} follow={c => {
+    case 'home': { const Landing = worldEnabled() ? WorldHome : Home; body = <Landing {...common} setMode={setMode} signIn={()=>{setAvatarLogin(true);go('social')}} live={live} mic={mic} update={props.onUpdate} follow={c => {
       setFollowCode(c)
       if (!inApp) window.history.replaceState(null, '', `${import.meta.env.BASE_URL}live/${c}`)
       go('follow')
@@ -496,7 +498,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
     case 'train': body = <Training lg={settings.language ?? 'EN'} back={() => go('home')} say={say} />; break
     case 'competition': body=<CompetitionHub initialCode={inviteFromPath()} back={()=>{setPendingCompetition(null);go('home')}} signIn={()=>{setCompetitionOrigin(true);go('social')}} profile={()=>{setCompetitionOrigin(true);go('card')}} start={startCompetition}/>;break
-    case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => {go(competitionOrigin?'competition':'home');setCompetitionOrigin(false)}} start={socialStart} say={say} card={myCard()} />; break
+    case 'social': body = <Social avatarLogin={avatarLogin} onAvatarReady={()=>{setAvatarLogin(false);go('card')}} lg={settings.language ?? 'EN'} back={() => {setAvatarLogin(false);go(competitionOrigin?'competition':'home');setCompetitionOrigin(false)}} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
     <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${worldEnabled() ? 'presentation-arcade' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
@@ -518,7 +520,18 @@ function myCard(): MyCard {
 
 /** The card avatar shrinks on short landscape phones. */
 
-function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } }) {
+type HomeProps = { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } } & { setMode: (m: PresentationMode) => void; signIn: () => void }
+
+function HomeMode({s,setMode}: HomeProps) {
+  if (!webPresentationAvailable()) return null
+  const active = presentationMode()
+  return <div class="home-mode" role="group" aria-label={tr(s,'Play mode','Modo de juego')}>
+    {(['arcade','classic'] as const).map(m => <button key={m} class="it" aria-pressed={active===m}
+      onClick={()=>setMode(m)}>{m==='arcade'?'Arcade':tr(s,'Classic','Clásico')}</button>)}
+  </div>
+}
+
+function Home(p: HomeProps) {
   const { s, go } = p
   const v = useViewport()
   const micLine = (p.mic !== 'off' ? tr(s, 'LISTENING', 'ESCUCHANDO') : !s.voiceEnabled ? tr(s, 'VOICE OFF', 'VOZ APAGADA') : tr(s, 'MIC READY', 'MICRO LISTO'))
@@ -530,6 +543,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
       <div class={`pop-scroll center-col ${v.portrait ? 'tall' : 'wide'}`}>
         <div class="mid-col">
           <div class="logo-row center"><button class="logo-btn" onClick={() => go('home')} aria-label="PadelPop"><Logo width={v.portrait ? Math.min(300, v.w - 140) : Math.min(260, v.h * 0.6)} /></button><SoundToggle s={s} /></div>
+          <HomeMode {...p}/>
           {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s, 'A NEW VERSION IS READY · TAP TO UPDATE', 'HAY UNA VERSIÓN NUEVA · TOCA PARA ACTUALIZAR')}</button>}
           <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={v.portrait ? 74 : 56} onClick={() => go('add')} />
           <button class="slant it" onClick={p.quick}>
@@ -563,7 +577,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
 }
 
 /** The browser homepage is a personal world. The native and installed PWA home remains untouched. */
-function WorldHome(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } }) {
+function WorldHome(p: HomeProps) {
   const {s,go}=p
   const v=useViewport()
   const profile=profileOf()
@@ -572,18 +586,26 @@ function WorldHome(p: { s: S; go: (s: Screen) => void; live: boolean; mic: strin
   const action=(icon:string,title:string,sub:string,onClick:()=>void)=>(
     <button class="world-nav-action" onClick={onClick}><span class="world-nav-icon" aria-hidden="true">{icon}</span><span><b class="it">{title}</b><small>{sub}</small></span><i aria-hidden="true">›</i></button>
   )
-  const play=()=>go('add')
+  const dialog=useRef<HTMLDialogElement>(null)
+  const play=()=>{if(p.live) p.quick(); else dialog.current?.showModal()}
+  const account=useMe()
+  const label=p.live?tr(s,'RESUME MATCH','SEGUIR PARTIDO'):tr(s,'PLAY','JUGAR')
+  const routes = [
+    ['train',tf(s.language,TW.tile),'M3 9v6m4-9v12m10-12v12m4-9v6M7 12h10'],
+    ['social',sf(s.language,SO.feed),'M4 4h16v13H9l-5 4zM8 9h8M8 13h5'],
+    ['history',tr(s,'Matches','Partidos'),'M4 5h16v15H4zM4 10h16M8 3v4m8-4v4']
+  ] as const
   return <div class="pop world-home">
     <Bg/>
     <div class="world-home-shell">
       <header class="world-top">
         <button class="world-brand" onClick={()=>go('home')} aria-label="PadelPop"><WorldLogo/></button>
-        <div class="world-top-tools"><SoundToggle s={s}/><button class="world-menu-toggle it" onClick={()=>setMenu(!menu)} aria-expanded={menu} aria-label={tr(s,'Menu','Menú')}>☰</button></div>
+        <HomeMode {...p}/><div class="world-top-tools"><SoundToggle s={s}/><button class="world-menu-toggle it" onClick={()=>setMenu(!menu)} aria-expanded={menu} aria-label={tr(s,'Menu','Menú')}>☰</button></div>
       </header>
       <aside class={'world-nav '+(menu?'open':'')} aria-label={tr(s,'Main navigation','Navegación principal')}>
         {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
-        <button class="world-play world-action it" onClick={play}>{tr(s,'PLAY MATCH','JUGAR PARTIDO')} <span aria-hidden="true">▶</span></button>
-        {action('⚡',p.live?tr(s,'RESUME MATCH','SEGUIR PARTIDO'):tr(s,'QUICK MATCH','PARTIDO RÁPIDO'),p.live?tr(s,'Back to scoreboard','Al marcador'):tr(s,'Team A vs Team B','Equipo A vs Equipo B'),p.quick)}
+        <button class="world-play world-action it" onClick={play}>{label} <i class="play-arrow" aria-hidden="true"/></button>
+        {!p.live && action('⚡',tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'Team A vs Team B','Equipo A vs Equipo B'),p.quick)}
         {action('✦',tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Invites · tournaments · ELO','Invitaciones · torneos · ELO'),()=>go('competition'))}
         {action('◎',tf(s.language,TW.tile),tf(s.language,TW.tileSub),()=>go('train'))}
         {action('♧',sf(s.language,SO.feed),sf(s.language,SO.tile),()=>go('social'))}
@@ -606,11 +628,32 @@ function WorldHome(p: { s: S; go: (s: Screen) => void; live: boolean; mic: strin
             <div class="world-avatar-idle"><WorldAvatar avatarKey="profile" personalKit look={profileLook(profile)} size={Math.round(Math.max(110,Math.min(v.w*.30,v.h*.33,320)))} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/></div>
             <div class="world-player-shadow" aria-hidden="true"/>
             {(profile.name || profile.country) && <span class="world-player-name it"><NameFlag name={profile.name || tr(s,'YOUR PLAYER','TU JUGADOR')} country={profile.country} lg={s.language}/></span>}
-            <button class="world-edit it" onClick={()=>go('card')}>{tr(s,'EDIT AVATAR','EDITAR AVATAR')}</button>
+            <button class="world-edit it" onClick={()=>account || profile.name || local.get('arcadeProfileUsed',false) ? go('card') : p.signIn()}>
+              {account || profile.name || local.get('arcadeProfileUsed',false) ? tr(s,'EDIT AVATAR','EDITAR AVATAR') : tr(s,'SIGN IN · CREATE AVATAR','ENTRAR · CREAR AVATAR')}
+            </button>
           </div>
         </div>
-        <button class="world-mobile-play world-play world-action it" onClick={play}>{tr(s,'PLAY MATCH','JUGAR PARTIDO')} <span aria-hidden="true">▶</span></button>
+        <button class="world-mobile-play world-play world-action it" onClick={play}>{label} <i class="play-arrow" aria-hidden="true"/></button>
+        <nav class="play-dock" aria-label={tr(s,'Shortcuts','Accesos rápidos')}>
+          <button onClick={()=>p.live ? go('paused') : p.quick()} aria-label={p.live?tr(s,'Settings','Ajustes'):tr(s,'Quick score','Marcador rápido')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.live?'M3 8h18M3 16h18M8 5v6M16 13v6':'M14 2 4 14h7l-1 8 10-12h-7z'}/></svg>
+            {p.live?tr(s,'Settings','Ajustes'):tr(s,'Score','Marcar')}
+          </button>
+          {routes.map(([to,title,path],i)=><button key={to} onClick={()=>go(to)} style={{gridColumn:i===0?2:i+3}}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={path}/></svg>{title}
+          </button>)}
+          <button class="world-play it" onClick={play}>{p.live?tr(s,'Resume','Seguir'):label} <i class="play-arrow" aria-hidden="true"/></button>
+        </nav>
       </main>
+      <dialog ref={dialog} class="play-sheet" aria-labelledby="play-heading" onClick={e=>{if(e.target===dialog.current)dialog.current?.close()}}>
+        <div>
+          <header><h2 class="it" id="play-heading">{tr(s,'PLAY','JUGAR')}</h2>
+            <button aria-label={tr(s,'Close','Cerrar')} onClick={()=>dialog.current?.close()}>×</button></header>
+          <button class="world-play it" onClick={()=>go('add')}>{tr(s,'CREATE MATCH','CREAR PARTIDO')} <i class="play-arrow" aria-hidden="true"/></button>
+          {action('⚡',tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'No players or sign-in needed','Sin jugadores ni registro'),p.quick)}
+          {action('✦',tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Invite players · join · tournaments','Invitar · unirse · torneos'),()=>go('competition'))}
+        </div>
+      </dialog>
     </div>
   </div>
 }
@@ -2138,7 +2181,7 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
       <div class="pop-scroll">
         <div class="cards">
           <Header title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} back={p.back} />
-          {!items.length && <p class="hint">{tr(s, 'Finished and quit matches show up here.', 'Aquí aparecen los partidos terminados o abandonados.')}</p>}
+          {!items.length && <p class="hint matches-empty">{tr(s, 'Finished and quit matches show up here.', 'Aquí aparecen los partidos terminados o abandonados.')}</p>}
           {items.map((m: any) => (
             <div class="match-row" key={m.id}>
               <button class="plain" onClick={() => p.open(m.id)}>

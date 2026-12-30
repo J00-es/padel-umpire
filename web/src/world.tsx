@@ -14,11 +14,16 @@ export const webPresentationAvailable = () => !((window as any).PadelNative)
 // A persisted visual preference only. Match state, controls and saved scores are untouched.
 export type PresentationMode = 'classic' | 'arcade'
 const MODE_KEY = 'pp.presentationMode'
+let sessionMode: PresentationMode | undefined
 export function presentationMode(): PresentationMode {
   if (!webPresentationAvailable()) return 'classic'
-  try { return localStorage.getItem(MODE_KEY) === 'arcade' ? 'arcade' : 'classic' } catch { return 'classic' }
+  if (sessionMode) return sessionMode
+  try { return localStorage.getItem(MODE_KEY) === 'classic' ? 'classic' : 'arcade' } catch { return 'arcade' }
 }
-export function storePresentationMode(mode: PresentationMode) { localStorage.setItem(MODE_KEY, mode) }
+export function storePresentationMode(mode: PresentationMode) {
+  try { localStorage.setItem(MODE_KEY, mode); sessionMode = undefined }
+  catch { sessionMode = mode }
+}
 export const worldEnabled = () => presentationMode() === 'arcade'
 
 // Keep the original PadelPop wordmark, with a tighter web-only P racket mark.

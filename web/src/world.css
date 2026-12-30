@@ -690,3 +690,53 @@
 
 .world-logo .world-logo-mark{width:40px;height:40px;flex:none;object-fit:contain}
 @media (max-width:700px){.world-logo .world-logo-mark{width:32px;height:32px}}
+
+/* Browser Home. The installed shells retain the original landing screen. */
+.home-mode{display:flex;align-items:center;justify-content:center;align-self:center;gap:3px;padding:3px;border-radius:32px;border:1px solid #ffffff36;background:#100d2dde;width:max-content;flex:none}
+.home-mode button{min-height:40px;padding:0 16px;border-radius:28px;color:#d8d1fa;font-size:13px;text-transform:uppercase}
+.home-mode button[aria-pressed=true]{color:#150d2e;background:#e6ff1a}
+.home-mode button:focus-visible,.play-sheet button:focus-visible,.play-dock button:focus-visible{outline:3px solid white;outline-offset:3px}
+.play-sheet{margin:auto;padding:0;border:1px solid #ab8fff66;color:white;border-radius:24px;width:min(410px,94vw);max-height:92dvh;background:linear-gradient(145deg,#322067,#100c2b 75%);box-shadow:0 18px 70px #08051bc9;overflow:auto}
+.play-sheet::backdrop{background:#05031bc9}
+.play-sheet>div{display:grid;gap:12px;padding:18px}
+.play-sheet header{display:flex;align-items:center;justify-content:space-between}
+.play-sheet h2{margin:0;font-size:30px}
+.play-sheet header button{width:44px;height:44px;background:#ffffff14;border-radius:50%;font:26px system-ui;color:white}
+.play-sheet .world-play{font-size:clamp(16px,5vw,22px);min-height:56px}
+.play-sheet .world-nav-action{min-height:68px}
+.play-dock{display:none}
+@media(prefers-reduced-motion:no-preference){.play-sheet[open]{animation:play-in .22s ease-out}@keyframes play-in{from{opacity:0;translate:0 14px}}}
+@media(max-width:700px),(orientation:portrait){
+ .world-top{gap:4px}
+ .world-top-tools{gap:4px}
+ .world-brand{min-width:0}
+ .world-logo img:not(.world-logo-mark){width:clamp(78px,21vw,144px)}
+ .world-top .home-mode button{font-size:11px;padding:0 8px}
+}
+@media(max-width:455px){.world-top .world-logo img:not(.world-logo-mark){display:none}}
+@media(orientation:portrait){
+ .world-home .world-mobile-play{display:none}
+ .play-dock{display:grid;grid-template-columns:1fr 1fr 1.7fr 1fr 1.15fr;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(100%,520px);border:1px solid #ad91ff61;background:#100929f5;box-shadow:0 8px 24px #06022180;z-index:5;align-items:center;border-radius:24px;padding:7px 4px;gap:2px}
+ .play-dock button{grid-row:1;min-width:0;min-height:49px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:clamp(10px,2.7vw,13px);color:#e6e2fc;font-weight:700}
+ .play-dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+ .play-dock .world-play{display:flex;grid-column:3;padding:0 4px;color:#120c29;font-size:clamp(14px,4vw,20px);margin:0 0 3px;box-shadow:0 4px #90a607,0 0 18px #eeff292e}
+ .world-home .world-planet-wrap,.world-home .world-orbit{top:min(71%,calc(100% - 166px - env(safe-area-inset-bottom)))}
+}
+@media(orientation:portrait) and (max-height:630px){.world-home .world-player .world-athlete{width:min(78vw,42dvh)!important}}
+
+/* Section illustrations load only when the corresponding Arcade panel is mounted. */
+.presentation-arcade .tr-hero-figs,
+.presentation-arcade .sc-join::before,
+.presentation-arcade .comp-welcome::before,
+.presentation-arcade .matches-empty::before {
+  content:"";display:block;width:100%;height:clamp(110px,22dvh,210px);border-radius:16px;
+  background-position:center 37%;background-size:cover;margin:0 auto 14px;
+}
+.presentation-arcade .tr-hero-figs{background-image:url('/pop/stories-0.webp')}
+.presentation-arcade .tr-hero-figs>*{display:none}
+.presentation-arcade .sc-join::before{background-image:url('/pop/stories-1.webp')}
+.presentation-arcade .comp-welcome::before{background-image:url('/pop/stories-2.webp')}
+.presentation-arcade .matches-empty::before{background-image:url('/pop/stories-3.webp')}
+.play-arrow{display:inline-block;width:.58em;height:.72em;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);flex:none}
+.play-dock button:not(.world-play){text-transform:uppercase;font-size:clamp(9px,2.4vw,12px);padding:0}
+@media(max-width:355px){.play-dock .world-play{font-size:12px}}
