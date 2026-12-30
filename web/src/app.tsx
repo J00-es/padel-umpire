@@ -470,7 +470,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   let body: ComponentChildren = null
   switch (screen) {
     case 'intro': body = <Intro done={() => { announcer.unlock(); go('home') }} />; break
-    case 'home': { const Landing = worldEnabled() ? WorldHome : Home; body = <Landing {...common} setMode={setMode} signIn={()=>{setAvatarLogin(true);go('social')}} live={live} mic={mic} update={props.onUpdate} follow={c => {
+    case 'home': { const Landing = mode==='beta' ? BetaHome : mode==='arcade' ? WorldHome : Home; body = <Landing {...common} setMode={setMode} signIn={()=>{setAvatarLogin(true);go('social')}} live={live} mic={mic} update={props.onUpdate} follow={c => {
       setFollowCode(c)
       if (!inApp) window.history.replaceState(null, '', `${import.meta.env.BASE_URL}live/${c}`)
       go('follow')
@@ -489,7 +489,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'controls': body = <Controls {...common} act={act} theme={theme} mic={mic} toggleMic={toggleMic} back={goBack} />; break
     case 'theme': body = <ThemePicker s={settings} theme={theme} setTheme={setTheme} back={goBack} />; break
     case 'rules': body = <Rules {...common} v={view} act={act} back={goBack} say={say} />; break
-    case 'history': body = <History s={settings} open={id => { setReportId(id); go('report') }} back={goBack} />; break
+    case 'history': body = <History s={settings} resume={mode==='beta' && live ? ()=>go('score') : undefined} open={id => { setReportId(id); go('report') }} back={goBack} />; break
     case 'report': body = reportId && <Report s={settings} id={reportId} back={goBack} say={say} shorts={() => go('shorts')} />; break
     case 'shorts': body = reportId && store.history()[reportId] && <div class="pop"><Bg still /><div class="pop-scroll"><Studio lg={settings.language ?? 'EN'} record={store.history()[reportId]} back={goBack} say={say} /></div></div>; break
     case 'courtcam': body = <CourtCamScreen lg={settings.language ?? 'EN'} voiceOn={listener.on} back={goBack} started={() => go(live || pausedFrom === 'score' ? 'score' : 'paused')} />; break
@@ -501,7 +501,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'social': body = <Social avatarLogin={avatarLogin} onAvatarReady={()=>{setAvatarLogin(false);go('card')}} lg={settings.language ?? 'EN'} back={() => {setAvatarLogin(false);go(competitionOrigin?'competition':'home');setCompetitionOrigin(false)}} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
-    <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${worldEnabled() ? 'presentation-arcade' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
+    <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${mode==='beta' ? 'presentation-arcade presentation-beta' : mode==='arcade' ? 'presentation-arcade' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
       <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
@@ -522,15 +522,14 @@ function myCard(): MyCard {
 
 type HomeProps = { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } } & { setMode: (m: PresentationMode) => void; signIn: () => void }
 
-function openBeta() { window.location.assign(import.meta.env.BASE_URL + 'beta.html') }
+
 
 function HomeMode({s,setMode}: HomeProps) {
   if (!webPresentationAvailable()) return null
   const active = presentationMode()
   return <div class="home-mode" role="group" aria-label={tr(s,'Play mode','Modo de juego')}>
-    {(['classic','arcade'] as const).map(m => <button key={m} class="it" aria-pressed={active===m}
-      onClick={()=>setMode(m)}>{m==='arcade'?'Arcade':tr(s,'Classic','Clásico')}</button>)}
-    <button type="button" class="it beta-entry" onClick={openBeta}>Beta</button>
+    {(['classic','arcade','beta'] as const).map(m => <button key={m} class={m==='beta'?'it beta-entry':'it'} aria-pressed={active===m}
+      onClick={()=>setMode(m)}>{m==='beta'?'Beta':m==='arcade'?'Arcade':tr(s,'Classic','Clásico')}</button>)}
   </div>
 }
 
@@ -580,6 +579,72 @@ function Home(p: HomeProps) {
 }
 
 /** The browser homepage is a personal world. The native and installed PWA home remains untouched. */
+function BetaHome(p: HomeProps) {
+  const {s,go}=p
+  const account=useMe()
+  const profile=profileOf()
+  const named=!!(account || local.get<Record<string,unknown>>('worldRigAppearance.v1',{})?.profile || profile.name || profile.country || local.get('arcadeProfileUsed',false))
+  const tools=useRef<HTMLDialogElement>(null)
+  const play=useRef<HTMLDialogElement>(null)
+  const start=()=>p.live ? p.quick() : play.current?.showModal()
+  const title=p.live ? tr(s,'RESUME MATCH','SEGUIR PARTIDO') : tr(s,'PLAY MATCH','JUGAR PARTIDO')
+  const select=(title:string,subtitle:string,action:()=>void)=>(
+    <button class="world-nav-action" onClick={action}><span><b class="it">{title}</b><small>{subtitle}</small></span><i class="play-arrow" aria-hidden="true"/></button>
+  )
+  const close=(ref:typeof tools)=><button aria-label={tr(s,'Close','Cerrar')} onClick={()=>ref.current?.close()}>×</button>
+  return <div class="pop beta-home">
+    <Bg/>
+    <div class="beta-shell">
+      <header class="world-top">
+        <button class="world-brand" aria-label="PadelPop" onClick={()=>go('home')}><WorldLogo/></button>
+        <HomeMode {...p}/>
+        <div class="world-top-tools"><SoundToggle s={s}/><button class="beta-tools" aria-label={tr(s,'Menu','Menú')} onClick={()=>tools.current?.showModal()}>☰</button></div>
+      </header>
+      {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
+      <main class="beta-hub">
+        <div class="beta-stage">
+          {named ? <div class="beta-personal">
+            <div class="beta-earth"><WorldGlobe/></div>
+            <WorldAvatar avatarKey="profile" personalKit look={profileLook(profile)} size={460} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/>
+          </div> : <div class="beta-cover" role="img" aria-label={tr(s,'Padel player above Earth','Jugador sobre la Tierra')}/>}
+          <button class="beta-player it" onClick={()=>account || named ? go('card') : p.signIn()}>
+            {profile.name && <NameFlag name={profile.name} country={profile.country} lg={s.language}/>}
+            <span>{account || named ? tr(s,'EDIT AVATAR','EDITAR AVATAR') : tr(s,'SIGN IN · CREATE AVATAR','ENTRAR · CREAR AVATAR')}</span>
+          </button>
+        </div>
+        <section class="beta-actions">
+          <h1 class="it">{tr(s,'Find your','Encuentra tu')} <em>{tr(s,'game.','juego.')}</em></h1>
+          <button class="world-play it beta-start" onClick={start}>{title}<i class="play-arrow"/></button>
+          <div class="beta-pair">
+            <button onClick={()=>p.live?go('paused'):p.quick()}>{p.live?tr(s,'Match settings','Ajustes'):tr(s,'Quick score','Marcador rápido')}</button>
+            <button onClick={()=>go('competition')}>{tr(s,'Match Club','Club de partidos')}</button>
+          </div>
+          <nav aria-label={tr(s,'Main navigation','Navegación principal')}>
+            <button onClick={()=>go('train')}><svg viewBox="0 0 24 24"><path d="M3 9v6m4-9v12m10-12v12m4-9v6M7 12h10"/></svg>{tf(s.language,TW.tile)}</button>
+            <button onClick={()=>go('social')}><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg>{sf(s.language,SO.feed)}</button>
+            <button onClick={()=>go('history')}><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4m8-4v4"/></svg>{tr(s,'Matches','Partidos')}</button>
+            <button onClick={()=>go('paused')}><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18M8 5v6M16 13v6"/></svg>{tr(s,'Settings','Ajustes')}</button>
+          </nav>
+        </section>
+      </main>
+      <dialog class="play-sheet beta-sheet" ref={play} aria-labelledby="beta-play-title" onClick={e=>{if(e.target===play.current)play.current?.close()}}>
+        <div><header><h2 id="beta-play-title" class="it">{tr(s,'PLAY','JUGAR')}</h2>{close(play)}</header>
+          {select(tr(s,'CREATE MATCH','CREAR PARTIDO'),tr(s,'Choose players and match rules','Elige jugadores y reglas'),()=>go('add'))}
+          {select(tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'Start without signing in','Juega sin registrarte'),p.quick)}
+          {select(tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Invitations, tournaments and rankings','Invitaciones, torneos y clasificación'),()=>go('competition'))}
+        </div>
+      </dialog>
+      <dialog class="play-sheet beta-sheet" ref={tools} aria-label={tr(s,'Menu','Menú')} onClick={e=>{if(e.target===tools.current)tools.current?.close()}}>
+        <div><header><h2 class="it">PadelPop</h2>{close(tools)}</header>
+          {select(tr(s,'SETTINGS','AJUSTES'),tr(s,'Mode, rules and controls','Modo, reglas y controles'),()=>go('paused'))}
+          <FollowButton s={s} open={p.follow}/><InstallButton s={s}/><AndroidAppButton s={s}/><WatchAppButton s={s}/>
+          <a class="pp-privacy" href="/privacy.html">{sf(s.language,SO.privacy)}</a>
+        </div>
+      </dialog>
+    </div>
+  </div>
+}
+
 function WorldHome(p: HomeProps) {
   const {s,go}=p
   const v=useViewport()
@@ -1731,7 +1796,7 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <div class="presentation-options" role="group" aria-label={tr(s,'Choose mode','Elige modo')}>
               <button type="button" class={p.mode==='classic'?'selected':''} aria-pressed={p.mode==='classic'} onClick={()=>p.setMode('classic')}><b class="it">{tr(s,'CLASSIC','CLÁSICO')}</b><small>{tr(s,'Simple and fast','Simple y rápido')}</small></button>
               <button type="button" class={p.mode==='arcade'?'selected':''} aria-pressed={p.mode==='arcade'} onClick={()=>p.setMode('arcade')}><b class="it">ARCADE</b><small>{tr(s,'Cosmic world & avatars','Mundo cósmico y avatares')}</small></button>
-              <button type="button" class="beta-entry" onClick={openBeta}><b class="it">BETA</b><small>{tr(s,'Interactive demo','Demo interactiva')}</small></button>
+              <button type="button" class={p.mode==='beta'?'beta-entry selected':'beta-entry'} aria-pressed={p.mode==='beta'} onClick={()=>p.setMode('beta')}><b class="it">BETA</b><small>{tr(s,'Player hub','Zona de juego')}</small></button>
             </div>
           </section>}
           <div class={vp.portrait ? 'tiles2' : 'tiles3'}>
@@ -2173,7 +2238,7 @@ function LegacyPlayerCard(p: { s: S; back: () => void }) {
 
 // ---------- History & report ----------
 
-function History(p: { s: S; open: (id: string) => void; back: () => void }) {
+function History(p: { s: S; resume?: () => void; open: (id: string) => void; back: () => void }) {
   const { s } = p
   const [rev, setRev] = useState(0)
   const items = useMemo(() => Object.values(store.history())
@@ -2185,6 +2250,7 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
       <div class="pop-scroll">
         <div class="cards">
           <Header title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} back={p.back} />
+          {p.resume && <VoltButton title={tr(s,'RESUME MATCH','SEGUIR PARTIDO')} onClick={p.resume} />}
           {!items.length && <p class="hint matches-empty">{tr(s, 'Finished and quit matches show up here.', 'Aquí aparecen los partidos terminados o abandonados.')}</p>}
           {items.map((m: any) => (
             <div class="match-row" key={m.id}>

@@ -12,19 +12,22 @@ export const webPresentationAvailable = () => !((window as any).PadelNative)
   && !(navigator as any).standalone
 
 // A persisted visual preference only. Match state, controls and saved scores are untouched.
-export type PresentationMode = 'classic' | 'arcade'
+export type PresentationMode = 'classic' | 'arcade' | 'beta'
 const MODE_KEY = 'pp.presentationMode'
 let sessionMode: PresentationMode | undefined
 export function presentationMode(): PresentationMode {
   if (!webPresentationAvailable()) return 'classic'
   if (sessionMode) return sessionMode
-  try { return localStorage.getItem(MODE_KEY) === 'classic' ? 'classic' : 'arcade' } catch { return 'arcade' }
+  try {
+    const saved = localStorage.getItem(MODE_KEY)
+    return saved === 'classic' || saved === 'beta' ? saved : 'arcade'
+  } catch { return 'arcade' }
 }
 export function storePresentationMode(mode: PresentationMode) {
   try { localStorage.setItem(MODE_KEY, mode); sessionMode = undefined }
   catch { sessionMode = mode }
 }
-export const worldEnabled = () => presentationMode() === 'arcade'
+export const worldEnabled = () => presentationMode() !== 'classic'
 
 // Keep the original PadelPop wordmark, with a tighter web-only P racket mark.
 export function WorldLogo() {
