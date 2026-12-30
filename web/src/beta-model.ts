@@ -11,7 +11,15 @@ function group(parent:Node,x=0,y=0,z=0){
  const node=new T.Group();node.position.set(x,y,z);parent.add(node);return node
 }
 function paint(color:string,shine=15,spec=0x18131e){
- return new T.MeshPhongMaterial({color,specular:spec,shininess:shine,side:T.DoubleSide})
+ const m=new T.MeshPhongMaterial({color,specular:spec,shininess:shine,side:T.DoubleSide})
+ m.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   float edge=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+   vec3 tint=mix(vec3(1.,.21,.91),vec3(.09,.79,1.),smoothstep(-.35,.68,normal.x));
+   outgoingLight=outgoingLight*vec3(.98,.96,1.)+tint*edge*(.21+.32*max(0.,normal.y));
+   #include <opaque_fragment>`)
+ }
+ return m
 }
 type Mat=T.Material
 function mesh(parent:Node,geometry:T.BufferGeometry,material:Mat,x=0,y=0,z=0){
@@ -84,44 +92,58 @@ function blush(){
  return new T.MeshBasicMaterial({map,transparent:true,depthWrite:false})
 }
 export function player(v:RigAppearance,mirror:boolean,duel:boolean){
- const scene=new T.Scene(),root=group(scene),body=group(root,0,224),face=group(body,0,242,1)
+ const scene=new T.Scene(),root=group(scene),body=group(root,0,224),face=group(body,-16,235,1)
+ face.scale.set(.90,.85,.89)
  const style=v.hairstyle
- const skin=paint(v.skin,14,0x170b0a),hair=paint(v.hair,23,0x503c48),kit=paint(v.kit,19,0x1b1935)
+ const skin=paint(v.skin,17,0x352321),hair=paint(new T.Color(v.hair).multiplyScalar(.50).getStyle(),21,0x6a4956),kit=paint(v.kit.toLowerCase()==='#2f8bff'?'#254dd2':v.kit,20,0x302a55)
  const navy=paint('#201d46'),ink=paint('#100a21',38,0x433745),lime=paint('#dfff07'),white=paint('#f5f4ff'),rubber=paint('#b5b4d2')
- const lip=paint('#71202d'),rose=blush(),shadow=paint(new T.Color(v.skin).multiplyScalar(.64).getStyle())
+ const lip=paint('#a33c46'),rose=blush(),shadow=paint(new T.Color(v.skin).multiplyScalar(.64).getStyle())
  const sheen=paint('#454162',18,0x434563)
- const sky=new T.HemisphereLight(0xffe6f4,0xffc7ea,1.22)
+ const sky=new T.HemisphereLight(0xfff0f8,0xffbbd8,1.13)
  scene.add(sky)
  function light(color:number,power:number,x:number,y:number,z:number){
   const light=new T.DirectionalLight(color,power);light.position.set(x,y,z);scene.add(light)
  }
- light(0xffe6ce,2.25,-3,6,7);light(0x91eaff,6.1,4,3,-5);light(0xf087ff,5.2,-4,2,-6)
+ light(0xffe6ea,2.70,2,2,7);light(0x54ddff,7.6,4,2,-6);light(0xfb8dff,7.1,-4,2,-6)
  // Athletic stance, with bent knees, ribbed socks and layered court shoes.
  for(const d of [-1,1]){
-  const x=d*100
-  sweep(root,skin,[[d*47,206,0,26],[d*63,173,2,30],[d*82,126,7,23],[d*91,98,4,22],[d*94,84,1,16],[x,54,0,14]],1,20)
-  const sock=group(root,d*98,61,1);sock.rotation.z=d*.23
-  form(sock,white,[[-28,20],[0,21],[26,26],[34,27],[38,27],[39,20]],1)
-  for(const height of [16,25])band(sock,kit,0,height,0,height===16?24:26,2)
-  const shoe=group(root,x,0,1);shoe.rotation.y=d*.63
-  ball(shoe,rubber,0,15,12,34,11,53);ball(shoe,white,0,22,12,34,12,53)
+  const x=d<0?-137:86
+  sweep(root,skin,[[d*39-6,282,0,30],[d*47-6,244,1,35],[d*59-9,207,3,36],[d*76-16,159,9,27],[d*80-17,143,10,27],[d*85-18,124,7,28],[d*98-21,91,2,21],[x,50,0,17]],1,24)
+  const sock=group(root,d*105-23,76,1);sock.rotation.z=d<0?-.38:.18
+  form(sock,white,[[-38,23],[0,26],[26,29],[34,30],[38,30],[39,19]],1)
+  for(const height of [16,28])band(sock,kit,0,height,0,height===16?28:29,3)
+  const shoe=group(root,x,0,1);shoe.rotation.y=d<0?-.57:.39;shoe.scale.set(1.22,1.40,1.30)
+  ball(shoe,rubber,0,14,12,35,11,54);ball(shoe,white,0,22,12,34,12,53)
   ball(shoe,white,0,32,6,30,19,46);ball(shoe,white,0,29,39,31,14,28)
   ball(shoe,kit,0,40,9,29,9,27)
+  for(const side of [-1,1]){
+   sweep(shoe,rubber,[[side*22,23,-19,3],[side*31,24,5,3],[side*26,36,24,2],[side*20,42,29,1]])
+   sweep(shoe,white,[[side*23,26,-20,4],[side*30,33,1,4],[side*22,47,22,3]])
+  }
+  ball(shoe,lime,0,11,64,10,2,2)
   ball(shoe,white,0,45,20,20,12,23)
   for(let i=0;i<3;i++)sweep(shoe,white,[[-15,47-3*i,32+i*6,2],[0,56-4*i,31+i*6,3],[15,47-3*i,32+i*6,2]])
-  const leg=group(root,d*46,218);leg.rotation.z=d*.31
-  form(leg,navy,[[-40,27],[-39,41],[-35,44],[5,40],[26,29]],1.03)
-  band(leg,navy,0,-34,0,44,1)
+  const leg=group(root,d*37-6,282);leg.rotation.z=d<0?-.44:.21
+  form(leg,navy,[[-42,30],[-41,46],[-37,48],[4,43],[22,33]],1.03)
+  band(leg,navy,0,-37,0,48,1.5)
  }
- ball(root,navy,0,222,0,72,30,42)
+ ball(root,navy,-6,288,0,73,28,44)
  // Shirt and contrasting piping follow the same surface profile.
  const shirt=[[-1,71],[2,77],[11,73],[44,56],[81,65],[110,74],[126,65],[138,38],[140,25]]
- form(body,kit,shirt,.64)
- band(body,kit,0,6,0,75,2,.64)
- sweep(body,lime,[[36,138,10,2],[53,122,29,2.8],[58,101,28,2.7],[45,78,30,2.6],[30,53,32,2.4],[32,28,35,2.6],[51,3,37,3]])
- form(body,skin,[[124,18],[139,21],[175,22]],1)
+ const cloth=form(body,kit,shirt,.64)
+ const fabric=cloth.geometry.getAttribute("position")
+ for(let i=0;i<fabric.count;i++){
+  const x=fabric.getX(i),y=fabric.getY(i),z=fabric.getZ(i)
+  const fold=Math.sin(.16*y-.17*x)*Math.exp(-((y-39)**2)/720)*1.6
+  fabric.setXYZ(i,x+fold*.38,y+x*.12,z+Math.sign(z)*fold)
+ }
+ cloth.geometry.computeVertexNormals()
+ const hem=band(body,kit,0,6,0,75,2,.64);hem.rotation.order="ZXY"
+ hem.rotation.z=.12
+ sweep(body,lime,[[36,142,10,2],[53,128,29,2.8],[58,108,28,2.7],[45,83,33,2.6],[30,57,34,2.4],[32,32,38,2.6],[51,10,37,3]])
+ form(body,skin,[[124,18],[139,21],[179,22]],1)
  band(body,lime,0,139,0,31,3.8,.89).rotation.x+=.12
- const badge=group(body,25,106,45);badge.rotation.y=.23;badge.rotation.x=-.07;badge.rotation.z=.04
+ const badge=group(body,23,109,45);badge.rotation.y=.23;badge.rotation.x=-.07;badge.rotation.z=.04
  if(mirror)badge.scale.x=-1
  const mark=new T.Shape()
  mark.moveTo(-14,-14);mark.lineTo(-8,9);mark.quadraticCurveTo(-7,13,-2,13);mark.lineTo(9,13)
@@ -132,24 +154,25 @@ export function player(v:RigAppearance,mirror:boolean,duel:boolean){
  sweep(badge,ink,[[8,7.6,4,.45],[11,11,4.1,.55],[14,14.4,4,.43]])
  // Shoulders. The grip, fingers, strap and bat share one wrist transform.
  for(const d of [-1,1]){
-  const sleeve=group(body,d*64,114);sleeve.rotation.z=d*.89
-  form(sleeve,kit,[[-34,22],[-32,26],[-27,26],[0,29],[17,22],[22,9],[23,0]],1.04)
-  band(sleeve,kit,0,-29,0,26,1.7)
+  const sleeve=group(body,d*65,112+d*12);sleeve.rotation.z=d*.89
+  form(sleeve,kit,[[-38,24],[-35,30],[-27,30],[0,32],[17,25],[24,9],[25,0]],1.04)
+  band(sleeve,kit,0,-33,0,30,1.7)
  }
- sweep(body,skin,[[72,113,0,20],[103,91,4,21],[127,68,16,19],[109,45,32,17],[75,20,47,14]],1,20)
- ball(body,skin,69,21,48,21,15,14)
- for(let i=0;i<3;i++)ball(body,skin,58+i*3,29-i*8,57,14,5.8,6).rotation.z=-.22
- const arm=group(body,-75,103,0)
- sweep(arm,skin,[[1,4,0,20],[-13,-30,3,19],[-23,-51,12,18],[-40,-52,25,17],[-73,-37,43,14]],1,20)
- const wrist=group(arm,-75,-37,43)
+ sweep(body,skin,[[72,121,0,18],[106,112,4,20],[127,98,16,19],[109,67,32,18],[72,27,47,14]],1,20)
+ ball(body,skin,67,25,48,21,15,14)
+ for(let i=0;i<3;i++)ball(body,skin,56+i*3,34-i*8,57,14,5.8,6).rotation.z=-.22
+ const arm=group(body,-75,96,0)
+ sweep(arm,skin,[[1,4,0,20],[-12,-30,3,19],[-22,-57,12,18],[-46,-54,25,17],[-89,-35,43,14]],1,20)
+ const wrist=group(arm,-89,-35,43)
  ball(wrist,skin,0,0,0,19,21,15)
  const bat=group(wrist,-4,0,8)
  const blade=new T.Shape()
  blade.absellipse(0,114,52,60,0,pi*2,false,0)
  for(let y=-4;y<=4;y++)for(let x=-3;x<=3;x++)if(x*x/14+y*y/21<1){
-  const hole=new T.Path();hole.absarc(x*11,114+y*11,3.7,0,pi*2,true);blade.holes.push(hole)
+  const hole=new T.Path();hole.absarc(x*11,114+y*11,4.5,0,pi*2,true);blade.holes.push(hole)
  }
- mesh(bat,new T.ExtrudeGeometry(blade,{depth:9,curveSegments:8,bevelSegments:2,bevelSize:1,bevelThickness:1}),navy,0,0,-5)
+ mesh(bat,new T.ExtrudeGeometry(blade,{depth:9,curveSegments:8,bevelSegments:2,bevelSize:1,bevelThickness:1}),paint('#494158',13,0x484350),0,0,-5)
+ ball(bat,new T.MeshBasicMaterial({color:0x110b24}),0,114,-7,51,59,1)
  const edge=mesh(bat,new T.TorusGeometry(53,3.5,10,56),sheen,0,114,0);edge.scale.y=1.14
  for(const d of [-1,1]){
   sweep(bat,ink,[[0,18,0,6],[d*8,33,0,7],[d*40,74,0,7]])
@@ -165,23 +188,23 @@ export function player(v:RigAppearance,mirror:boolean,duel:boolean){
  const pos=head.geometry.getAttribute('position')
  for(let i=0;i<pos.count;i++){
   const y=pos.getY(i)
-  pos.setX(i,pos.getX(i)*(1+.035*y))
+  pos.setX(i,pos.getX(i)*(1-.052*y))
  }
  head.geometry.computeVertexNormals()
  const eyes:T.Group[]=[]
  for(const d of [-1,1]){
   ball(face,skin,d*96,-27,-3,17,22,14)
   ball(face,shadow,d*101,-27,9,8,12,4)
-  const eye=group(face,d*43,-8,81);eye.rotation.y=d*.39;eyes.push(eye)
-  ball(eye,ink,0,0,0,9,15,5)
+  const eye=group(face,d*44,-5,81);eye.rotation.y=d*.39;eyes.push(eye)
+  ball(eye,ink,0,0,0,9.5,17,5)
   ball(eye,white,-2,6,4,1.8)
-  if(['Long','Bun','Bob','Ponytail'].includes(style))sweep(eye,ink,[[d*6,6,0,2],[d*12,6,1,1.8],[d*16,10,0,.1]])
-  sweep(face,ink,[[d*24,15,86,2],[d*30,17,86,4.5],[d*51,27,76,4],[d*64,22,67,.3]])
+  if(['Long','Bun','Bob','Ponytail'].includes(style))sweep(eye,ink,[[d*4,11,0,2],[d*12,10,1,2.3],[d*19,3,1,2],[d*23,8,1,.1]])
+  sweep(face,paint('#341d2a'),d<0&&!duel?[[-20,18,88,2],[-25,18,88,4],[-50,27,77,4.3],[-66,20,66,.4]]:[[d*24,21,86,2],[d*30,24,86,4.5],[d*52,37,74,4],[d*67,26,65,.3]])
   const cheek=mesh(face,new T.PlaneGeometry(61,46),rose,d*56,-30,73)
   cheek.rotation.order='YXZ';cheek.rotation.y=d*.56;cheek.rotation.x=.29
  }
- ball(face,skin,0,-23,85,6,5.2,5)
- sweep(face,lip,[[-16,-42,81,.8],[-6,-45,81,1.9],[10,-43,81,2.2],[23,-35,82,1.5],[24,-34,81,.2]])
+ ball(face,paint(new T.Color(v.skin).multiply(new T.Color(1,.74,.72)).getStyle()),0,-21,86,8,6,6)
+ sweep(face,lip,[[-21,-42,81,.4],[-6,-45,81,1.7],[10,-44,81,2.1],[22,-37,82,1.6],[23,-35,81,.4]])
  // Sculpted locks and loose side strands.
  const tails:T.Group[]=[]
  if(style!=='Bald'){
@@ -189,12 +212,12 @@ export function player(v:RigAppearance,mirror:boolean,duel:boolean){
   for(const d of [-1,1])ball(face,hair,d*90,14,-4,22,42,45)
  }
  if(style==='Bun'||style==='Ponytail'){
-  const tie=group(face,51,83,-40);tails.push(tie)
+  const tie=group(face,57,83,-40);tails.push(tie)
   if(style==='Bun'){
-   ball(tie,hair,7,22,-5,61,55,50)
+   tie.rotation.y=.55;tie.rotation.x=.25;tie.scale.set(1.10,1.04,1.1);ball(tie,hair,8,21,-4,77,63,61)
    for(let j=-2;j<=2;j++){
-    const x=j*20
-    sweep(tie,hair,[[x-21,6,34,11],[x-11,49,46-j*j*5,20],[x+14,69-j*j*5,7,19],[x+28,44,-33,17],[x+24,9,-35,8]],1,16)
+    const x=j*23
+    sweep(tie,hair,[[x-26,-9,34,5],[x-19,28,55-j*j*5,17],[x,61-j*j*5,41,20],[x+26,61-j*j*5,8,20],[x+38,30-j*j*5,-17,18],[x+30,-14,-30,4]],1,24)
    }
   }else{
    for(let j=-1;j<=1;j++)sweep(tie,hair,[[0,0,0,12],[57+j*9,16,j*16,25],[84+j*12,-23,j*18,25],[96+j*11,-106,j*16,23],[124+j*9,-171,8,15],[158,-172,10,.2]],1,18)
@@ -210,24 +233,28 @@ export function player(v:RigAppearance,mirror:boolean,duel:boolean){
  if(['Bun','Ponytail','Long','Bob'].includes(style)){
   for(const d of [-1,1]){
    for(let j=0;j<3;j++){
-    sweep(face,hair,[[0,72,65-j*19,8],[d*29,84+j*6,62-j*17,21],[d*69,60+j*6,58-j*14,22],[d*100,22+j*6,25-j*12,15],[d*93,-15,4-j*10,3]],1,18)
+    sweep(face,hair,[[0,72,65-j*19,14],[d*29,90+j*5,62-j*17,18],[d*69,67+j*6,58-j*14,21],[d*107,23+j*6,38-j*12,16],[d*93,-15,4-j*10,3]],1,18)
    }
-   const strand=group(face,d*86,28,43);tails.push(strand)
-   sweep(strand,hair,[[0,0,0,7],[d*5,-28,14,7],[d*18,-55,24,6],[d*12,-83,21,5],[d*1,-109,24,3],[d*10,-120,21,.2]],1,16)
+   const strand=group(face,d*94,28,63);tails.push(strand)
+   sweep(strand,hair,[[0,0,0,7],[d*5,-28,14,7],[d*18,-55,27,6],[d*10,-83,33,6],[d*3,-108,34,4],[d*11,-123,32,.2]],1,16)
   }
-  sweep(face,hair,[[-2,68,67,2],[-25,89,71,14],[-58,75,72,20],[-89,36,64,22],[-119,5,49,15],[-115,-25,38,10],[-100,-38,30,.2]],.9,20)
+  sweep(face,hair,[[4,72,68,4],[-25,94,71,16],[-58,88,72,22],[-92,42,64,24],[-126,11,52,19],[-125,-18,45,13],[-106,-38,43,.2]],.9,20)
  }else if(style==='Curly'){
   for(let i=0;i<28;i++){
    const a=i%14*pi/13
    ball(face,hair,Math.cos(a)*(i<14?99:77),17+Math.sin(a)*(i<14?84:57)+(i%3)*5,i<14?28:61,19+i%4*2)
   }
  }else if(style==='Short'){
+  ball(face,hair,0,45,2,106,75,95)
   for(let i=0;i<4;i++)sweep(face,hair,[[-94,22,30,8],[-59,78+i*6,49-i*17,20],[3,69+i*11,72-i*19,24],[67,79+i*7,53-i*14,22],[97,109,27,1]],1,18)
+ }else if(style==='Buzz cut'){
+  const buzz=mesh(face,new T.SphereGeometry(1,48,20,0,2*pi,0,pi*.42),hair,0,3,0)
+  buzz.scale.set(106,102,97)
  }else if(style==='Cap'){
   const cap=mesh(face,new T.SphereGeometry(1,48,22,0,2*pi,0,pi*.49),kit,0,37,0)
   cap.scale.set(117,92,112)
   ball(face,kit,0,130,0,10,5,10)
-  ball(face,kit,0,37,89,106,8,63)
+  ball(face,kit,-9,34,103,116,10,71).rotation.x=.045
   band(face,kit,0,41,0,115,3,.97)
  }
  batch(root)
@@ -236,14 +263,14 @@ export function player(v:RigAppearance,mirror:boolean,duel:boolean){
   const salute=kind%2?power:0,hop=kind%2?0:power
   root.rotation.y=-.12+turn
   root.position.y=hop*16
-  body.rotation.z=.025+.016*Math.sin(t*2)+salute*.045
-  body.position.y=224+1.6*Math.sin(t*2)
-  face.rotation.set(.04+hop*.16+.024*Math.sin(t*1.8),-.13+.055*Math.sin(t*1.23)+salute*.23,duel?-.05:.15+.044*Math.sin(t*1.3)+salute*.14-hop*.22)
+  body.rotation.z=-.135+.016*Math.sin(t*2)+salute*.045
+  body.position.x=-6;body.position.y=292+1.6*Math.sin(t*2)
+  face.rotation.set(.04+hop*.16+.024*Math.sin(t*1.8),-.16+.055*Math.sin(t*1.23)+salute*.23,duel?-.05:.47+.044*Math.sin(t*1.3)+salute*.14-hop*.22)
   arm.rotation.z=-.03+.04*Math.sin(t*1.7)-(duel?.26:0)-salute*.64-hop*.25
-  wrist.rotation.z=.08+salute*.5+hop*.34+(duel?.23:0)
-  bat.rotation.y=.31+Math.sin(t*1.5)*.11+salute*.5
-  eyes.forEach((g,i)=>g.scale.y=Math.max(.08,1-Math.pow(Math.max(0,Math.cos(t*1.56)),170)-(i===0?salute*1.6:0)))
-  tails.forEach((g,i)=>{g.rotation.z=Math.sin(t*2.6+i)*.059+.16*power;g.rotation.x=Math.sin(t*2+i)*.047})
+  wrist.rotation.z=.27+salute*.5+hop*.34+(duel?.23:0)
+  bat.scale.set(1.25,1.14,1.14);bat.rotation.y=.15+Math.sin(t*1.5)*.11+salute*.5
+  eyes.forEach((g,i)=>g.scale.y=Math.max(.08,1-Math.pow(Math.max(0,Math.cos(t*1.56+2)),170)-(i===0?salute*1.6:0)))
+  tails.forEach((g,i)=>{g.rotation.z=Math.sin(t*2.6+i)*.059+.16*power;g.rotation.x=(i===0&&style==="Bun"?.25:0)+Math.sin(t*2+i)*.047})
  }}
 }
 
@@ -264,7 +291,7 @@ export function attach(el:HTMLCanvasElement,v:RigAppearance,portrait:boolean,act
  const mirror=!!el.closest('.cinematic-side.red,.cs-f.l,.pp-court>div:first-child')
  const model=player(v,mirror,action)
  const cam=new T.OrthographicCamera(-220,220,650,0,1,2300)
- cam.position.z=1200;cam.position.x=portrait?0:action?-35:-24
+ cam.position.z=1200;cam.position.x=portrait?0:action?-31:-24
  const still=matchMedia('(prefers-reduced-motion: reduce)')
  
  let visible=true,dirty=true,last=-100,turn=0,target=0,beat=0,start=-9999,first=true
@@ -294,8 +321,8 @@ export function attach(el:HTMLCanvasElement,v:RigAppearance,portrait:boolean,act
   const width=Math.round(w*dpr),height=Math.round(h*dpr)
   if(dirty||width!==el.width||height!==el.height){
    el.width=width;el.height=height
-   const span=Math.max(portrait?285:action?478:694,(portrait?280:action?438:442)*h/w)
-   const center=portrait?485:action?418:342
+   const span=Math.max(portrait?269:action?532:739,(portrait?280:action?486:493)*h/w)
+   const center=portrait?546:action?461:363
    cam.top=center+span/2;cam.bottom=center-span/2
    cam.left=-span*w/h/2;cam.right=-cam.left;cam.updateProjectionMatrix()
   }
