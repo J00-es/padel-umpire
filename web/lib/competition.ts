@@ -97,7 +97,7 @@ export async function competition(op: string, uid: string, b: any, d: Deps): Pro
     const code = randomBytes(6).toString('hex')
     const teams = Array.from({length:size},()=>[null,null] as (string|null)[])
     teams[0][0] = uid
-    const e: Event = { code, owner:uid, title:text(b.title)|| (tournament?'PadelPop tournament':'PadelPop match'), kind:tournament?'tournament':'match', competitive:!!b.competitive, bestOf, deuce:b.deuce, teams, names:teams.map((_,i)=>tournament?'Team '+(i+1):i===0?'Red':'Blue'), games:[], state:'open', at:Date.now() }
+    const e: Event = { code, owner:uid, title:text(b.title)|| (tournament?'PadelPop tournament':'PadelPop match'), kind:tournament?'tournament':'match', competitive:b.competitive===true, bestOf, deuce:b.deuce, teams, names:teams.map((_,i)=>tournament?'Team '+(i+1):i===0?'Red':'Blue'), games:[], state:'open', at:Date.now() }
     return save(e, '', [['add',uid]])
   }
   const code = String(b.code ?? '').toLowerCase()
@@ -123,6 +123,14 @@ export async function competition(op: string, uid: string, b: any, d: Deps): Pro
     for (const team of e.teams) for (let i=0;i<2;i++) if (team[i]===uid) team[i]=null
     return save(e,raw,[['remove',uid]])
   }
+  if (op === 'competition:remove') {
+    const t=Number(b.team),slot=Number(b.slot)
+    if(!owner||e.state!=='open'||!Number.isInteger(t)||!e.teams[t]||![0,1].includes(slot))fail('not_allowed',403)
+    const id=e.teams[t][slot]
+    if(!id||id===uid)return fail('not_allowed',403)
+    e.teams[t][slot]=null
+    return save(e,raw,[['remove',id]])
+  }
   if (op === 'competition:team') {
     const t = Number(b.team)
     if (e.state !== 'open' || !Number.isInteger(t) || !e.teams[t] || (!owner && !e.teams[t].includes(uid))) fail('not_allowed',403)
@@ -130,7 +138,7 @@ export async function competition(op: string, uid: string, b: any, d: Deps): Pro
     return save(e,raw)
   }
   if (op === 'competition:cancel') {
-    if (!owner || e.state !== 'open') fail('not_allowed',403)
+    if (!owner || !['open','playing'].includes(e.state)) fail('not_allowed',403)
     e.state='cancelled'; return save(e,raw)
   }
   if (op === 'competition:start') {

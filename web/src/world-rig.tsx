@@ -20,6 +20,7 @@ function profileData(){try{return JSON.parse(localStorage.getItem('pp.profile')|
 export function profileRosterName(name?:string){return norm(name===undefined?profileData().name:name)||'YOU'}
 export function isProfileName(name?:string){return !!norm(name)&&norm(name)===profileRosterName()}
 export function avatarKey(name?:string){
+ try{const u=JSON.parse(localStorage.getItem('pp.competitionPlayers')||'{}')[norm(name)];if(u?.id)return 'account:'+u.id}catch{}
  if(isProfileName(name))return 'profile'
  const player=name?roster.byName(name):undefined
  return player?'roster:'+player.id:'player:'+(norm(name)||'PLAYER')

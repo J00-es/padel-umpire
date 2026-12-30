@@ -392,7 +392,14 @@ async function get(req: Request, q: URLSearchParams): Promise<Response> {
       const u = await getUser(me!)
       const ids = await redis(['ZRANGE', K.posts(me!), 0, -1]) as string[]
       const [fing, fers] = await pipe([['ZRANGE', K.following(me!), 0, -1], ['ZRANGE', K.followers(me!), 0, -1]])
-      return json({ app: 'padelpop-online', exportedAt: Date.now(), profile: u && pub(u), following: fing, followers: fers, posts: await loadPosts(ids) })
+      const eventIds=await redis(['ZRANGE','pp:comp:mine:'+me!,0,-1]) as string[]
+      const events=[]
+      for(let i=0;i<eventIds.length;i+=100){
+        const records=await redis(['MGET',...eventIds.slice(i,i+100).map(id=>'pp:comp:event:'+id)]) as (string|null)[]
+        events.push(...records.filter(Boolean).map(r=>JSON.parse(r!)))
+      }
+      const [elo,played]=await pipe([['ZSCORE','pp:comp:elo',me!],['HGET','pp:comp:played',me!]])
+      return json({ app: 'padelpop-online', exportedAt: Date.now(), profile: u && pub(u), following: fing, followers: fers, posts: await loadPosts(ids), competitions:events, elo,rankedMatches:played })
     }
   }
   return json({ error: 'op' }, 400)
@@ -505,6 +512,7 @@ async function post(req: Request, b: any): Promise<Response> {
 
   if (op.startsWith('competition:')) {
     await limit(req,'competition-write',45)
+    if(op==='competition:create')await limit(req,'competition-create',5)
     return json(await competition(op,me!,b,{redis,getUsers,fail}))
   }
   switch (op) {

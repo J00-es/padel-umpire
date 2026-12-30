@@ -118,13 +118,16 @@ const profileOf = (): Profile => local.get('profile', { name: '', skin: 1, hair:
 function playerCountry(name?: string): string {
   const n = (name ?? '').trim().toUpperCase()
   if (!n) return ''
+  const online=local.get<Record<string,User>>('competitionPlayers',{})[n]
+  if(online)return countryCode(online.country)
   const me = profileOf()
   if (((worldEnabled() || local.get('arcadeProfileUsed', false)) && isProfileName(n)) || (me.name.trim() && n === me.name.trim().toUpperCase())) return countryCode(me.country)
   return countryCode(roster.byName(n)?.country)
 }
 /** In portrait, the player's own end is nearest the phone holder. The score identities never move. */
 function holderTeam(s: S): Team {
-  const me = profileOf().name.trim().toUpperCase()
+  const online=Object.entries(local.get<Record<string,User>>('competitionPlayers',{})).find(([,u])=>u.id===currentUser()?.id)?.[0]
+  const me = online||profileOf().name.trim().toUpperCase()
   const name = me || (worldEnabled() || local.get('arcadeProfileUsed', false) ? profileRosterName(me) : '')
   if (!name) return 'US'
   const L = s.lineup ?? {}
@@ -389,9 +392,10 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (from === 'follow' && to !== 'follow' && codeFromPath()) window.history.replaceState(null, '', import.meta.env.BASE_URL)
     if (from === 'competition' && to === 'home' && inviteFromPath()) window.history.replaceState(null,'',import.meta.env.BASE_URL)
     if (to === 'paused' && (from === 'score' || from === 'home')) { setPausedFrom(from); if (from === 'score') setPausedAt(Date.now()) }
+    if(to==='add'&&!live)local.set('competitionPlayers',{})
     if (to === 'theme' && from !== 'theme') setThemeFrom(from)
     if (to === 'home' || to === 'paused') setHub(to)
-    if(from==='vs'&&to!=='score')setPendingCompetition(null)
+    if(from==='vs'&&to!=='score'){if(pendingCompetition)local.set('competitionPlayers',{});setPendingCompetition(null)}
     setScreen(to)
   }
   const back = (): Screen | null => {
@@ -437,15 +441,23 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       act.settings(pendingCompetition.patch)
       compScore.set({...pendingCompetition,matchId:JSON.parse(match.view()).id})
       setPendingCompetition(null)
-    } else { act.newMatch() }
+    } else { local.set('competitionPlayers',{});act.newMatch() }
     go('score')
   }
   const startCompetition=(e:Competition,g:Game,users:Record<string,User>)=>{
     const existing=compScore.get()
     if(existing?.code===e.code&&existing.game===g.id&&existing.matchId===view.id&&live){go('score');return}
     if(live){say('Finish or quit the current match first.');return}
-    const name=(id:string|null)=>id?users[id]?.name||users[id]?.handle||'Player':'Player'
     const left=e.teams[g.a],right=e.teams[g.b]
+    const ids=[...left,...right]
+    const baseName=(id:string|null)=>id?(users[id]?.name||users[id]?.handle||'Player').toUpperCase():'PLAYER'
+    const name=(id:string|null)=>ids.filter(x=>baseName(x)===baseName(id)).length>1 ? baseName(id)+' @'+(id?users[id]?.handle||id:'PLAYER') : baseName(id)
+    const online:Record<string,User>={}
+    for(const id of ids)if(id&&users[id]){
+      const u=users[id];online[name(id).toUpperCase()]=u
+      if(u.avatar)saveAppearance('account:'+id,{hairstyle:HAIRSTYLES.find(h=>h===u.avatar!.style)||'Short',skin:SKIN_COLORS[u.avatar.skin]||SKIN_COLORS[1],hair:HAIR_COLORS[u.avatar.hair]||HAIR_COLORS[1],kit:KIT_COLORS[u.avatar.kit]||KIT_COLORS[0]})
+    }
+    local.set('competitionPlayers',online)
     const patch={usName:e.names[g.b],themName:e.names[g.a],lineup:{usLeft:name(right[0]),usRight:name(right[1]),themLeft:name(left[0]),themRight:name(left[1]),firstServerUs:'RIGHT',firstServerThem:'RIGHT'},setsToWin:(e.bestOf+1)/2,deuceRule:e.deuce,matchKind:e.competitive?'COMPETITIVE':'FRIENDLY',finalSetMatchTiebreak:false}
     setPendingCompetition({code:e.code,game:g.id,patch})
     local.set('teams',{us:e.names[g.b],them:e.names[g.a]})
@@ -1016,7 +1028,11 @@ function Vs(p: { s: S; play: () => void }) {
     const firstSide = (t === 'US' ? L.firstServerUs : L.firstServerThem) ?? 'RIGHT'
     const name = (side: string): string => (t === 'US' ? (side === 'LEFT' ? L.usLeft : L.usRight) : (side === 'LEFT' ? L.themLeft : L.themRight)) ?? ''
     const a = name(firstSide), b = name(firstSide === 'LEFT' ? 'RIGHT' : 'LEFT')
-    const look = (n: string, fb: string) => worldEnabled()&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
+    const look = (n: string, fb: string) => {
+      const account=local.get<Record<string,User>>('competitionPlayers',{})[n.toUpperCase()]
+      if(account?.look)return {skin:SKINS[account.look.skin]||SKINS[1],hair:HAIRS[account.look.hair]||HAIRS[1],shirt:kit,style:STYLES[account.look.style]||STYLES[0]}
+      return worldEnabled()&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n.toUpperCase() === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
+    }
     return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`), leadCountry: playerCountry(a), partnerCountry: playerCountry(b) }
   }
   const names = (t: Team) => {
