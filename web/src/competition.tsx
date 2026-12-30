@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Bg, Header } from './kit'
 import { NameFlag } from './country'
-import { call, useMe, type ApiError } from './social/api'
+import { call, useMe, SITE, type ApiError } from './social/api'
 import type { User } from './social/types'
 import './competition.css'
 
@@ -44,7 +44,7 @@ export function CompetitionHub(p:{back:()=>void;signIn:()=>void;profile:()=>void
   useEffect(()=>{if(me){void run(async()=>{await reload();if(code)await get(code)})}},[me?.id])
   const player=(id:string|null)=>id?detail?.users[id]:null
   const name=(id:string|null)=>{const u=player(id);return u?<NameFlag name={u.name||u.handle} country={u.country} lg="EN"/>:id?'Deleted player':'Open spot'}
-  const share=()=>run(async()=>{const url=location.origin+'/join/'+e?.code;await navigator.clipboard.writeText(url);setNotice('Invitation link copied. Share it with the other players.')})
+  const share=()=>run(async()=>{const url=(location.hostname.endsWith('.vercel.app')?location.origin:SITE)+'/join/'+e?.code;await navigator.clipboard.writeText(url);setNotice('Invitation link copied. Share it with the other players.')})
   const owner=e?.owner===me?.id
   const member=!!me&&!!e?.teams.flat().includes(me.id)
   return <div class="pop comp"><Bg still/><div class="pop-scroll"><div class="comp-wrap">

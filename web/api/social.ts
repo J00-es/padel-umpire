@@ -8,7 +8,7 @@
 // Place and heart rate are only stored when the person ticks them for that post, and a location is rounded to about
 // 1 km. Sessions and recovery keys are stored only as SHA-256 hashes. Deleting the account deletes everything.
 
-import { competition } from '../lib/competition'
+import { competition } from '../lib/competition.mjs'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,

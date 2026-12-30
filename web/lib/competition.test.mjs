@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { competition, winnerOf } from './competition.ts'
+import { competition, winnerOf } from './competition.mjs'
 const db = async cmd => {
   const values=cmd.map(String)
   return JSON.parse(execFileSync('redis-cli',['-2','--json',...values],{encoding:'utf8'}))
