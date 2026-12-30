@@ -36,6 +36,9 @@ export const Rules = {
       const target = Rules.inMatchTiebreak(d, c) ? c.matchTiebreakPoints : c.tiebreakPoints
       if (p + 1 >= target && p + 1 - o >= 2) return null
       p++
+    } else if (c.deuceRule==='STAR_POINT') {
+      if ((p===5&&o===5)||(p+1>=4&&p+1-o>=2)) return null
+      p++
     } else if (p < 3) p++
     else if (c.deuceRule === 'GOLDEN_POINT') return null
     else if (o < 3 || p > o) return null
@@ -50,7 +53,8 @@ export const Rules = {
     if (Rules.tiebreak(d, c)) {
       const target = Rules.inMatchTiebreak(d, c) ? c.matchTiebreakPoints : c.tiebreakPoints
       if (o >= target && o - p >= 2) return null
-    } else if (o === 4 && p < 3) o = 3
+    } else if (c.deuceRule==='STAR_POINT') { if(o>=4&&o-p>=2)return null }
+    else if (o === 4 && p < 3) o = 3
     return t === 'US' ? { ...d, pointsA: p, pointsB: o } : { ...d, pointsA: o, pointsB: p }
   },
   /** Games in the set being played; points start again from 0-0 when the games change. */
@@ -127,7 +131,7 @@ export function EditScore(p: {
         <h2 class="it">{tr(lang, 'EDIT SCORE', 'CORREGIR MARCADOR')}</h2>
         <p class="sub">{tr(lang, 'Set the score as it really is. Undo on the scoreboard takes this change back.', 'Pon el marcador como va de verdad. Deshacer en el marcador quita este cambio.')}</p>
         <div class="erow head"><span />{(p.redFirst?['THEM','US']:['US','THEM']).map(t=><b class="it" style={{color:t==='US'?p.colorA:p.colorB}}>{t==='US'?p.nameA:p.nameB}</b>)}</div>
-        {row(tb ? tr(lang, 'TIEBREAK', 'TIE-BREAK') : tr(lang, 'POINTS', 'PUNTOS'),
+        {row(tb ? tr(lang, 'TIEBREAK', 'TIE-BREAK') : c.deuceRule==='STAR_POINT'&&d.pointsA===d.pointsB&&d.pointsA===5 ? 'STAR POINT' : c.deuceRule==='STAR_POINT'&&d.pointsA===d.pointsB&&d.pointsA>=3 ? 'DEUCE '+(d.pointsA-2) : tr(lang, 'POINTS', 'PUNTOS'),
           step(p.nameA + ' points', Rules.pointLabel(d, c, 'US'), () => Rules.pointDown(d, c, 'US'), () => Rules.pointUp(d, c, 'US'), 'points-A'),
           step(p.nameB + ' points', Rules.pointLabel(d, c, 'THEM'), () => Rules.pointDown(d, c, 'THEM'), () => Rules.pointUp(d, c, 'THEM'), 'points-B'))}
         {!Rules.inMatchTiebreak(d, c) && row(`${tr(lang, 'GAMES', 'JUEGOS')} · SET ${d.sets.length + 1}`,

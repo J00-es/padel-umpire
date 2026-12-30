@@ -8,6 +8,7 @@
 // Place and heart rate are only stored when the person ticks them for that post, and a location is rounded to about
 // 1 km. Sessions and recovery keys are stored only as SHA-256 hashes. Deleting the account deletes everything.
 
+import { competition } from '../lib/competition'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
@@ -112,6 +113,8 @@ type User = {
   look: { skin: number; hair: number; kit: number; style: number } | null; at: number; recov: string
   /** SHA-256 of the Google account id, when signed in with Google (no email is kept). */
   g?: string
+  country?: string
+  avatar?: { style: string; skin: number; hair: number; kit: number }
 }
 type PublicUser = Omit<User, 'recov' | 'g'>
 const pub = (u: User): PublicUser => { const { recov: _r, g: _g, ...rest } = u; return rest }
@@ -141,6 +144,12 @@ function profileFields(b: any, u: Partial<User>): Partial<User> {
   if ('club' in b) out.club = clean(b.club, 60)
   if ('side' in b) out.side = (['left', 'right', 'both'].includes(b.side) ? b.side : '') as User['side']
   if ('look' in b) out.look = b.look ? { skin: int(b.look.skin, 0, 3), hair: int(b.look.hair, 0, 3), kit: int(b.look.kit, 0, 3), style: int(b.look.style, 0, 4) } : null
+  if ('country' in b) out.country = /^[A-Z]{2}$/.test(String(b.country)) ? String(b.country) : ''
+  if ('avatar' in b && b.avatar) {
+    const a=b.avatar
+    const styles=['Short','Bob','Bun','Curly','Long','Ponytail','Buzz cut','Bald','Cap']
+    if (styles.includes(a.style)) out.avatar={style:a.style,skin:int(a.skin,0,5),hair:int(a.hair,0,6),kit:int(a.kit,0,5)}
+  }
   return out
 }
 
@@ -288,6 +297,12 @@ const PAGE = 20
 async function get(req: Request, q: URLSearchParams): Promise<Response> {
   const op = q.get('op')
   const me = await who(req)
+  if (op?.startsWith('competition:')) {
+    if (!['competition:list','competition:get','competition:rank'].includes(op)) return fail('method',405)
+    if (!me || !(await getUser(me))) return fail('auth',401)
+    await limit(req,'competition-read',120)
+    return json(await competition(op,me,Object.fromEntries(q),{redis,getUsers,fail}))
+  }
   switch (op) {
     case 'config': return json({ google: GOOGLE_ID || null })
     case 'me': {
@@ -488,6 +503,10 @@ async function post(req: Request, b: any): Promise<Response> {
   const u = await getUser(me!)
   if (!u) fail('auth', 401)
 
+  if (op.startsWith('competition:')) {
+    await limit(req,'competition-write',45)
+    return json(await competition(op,me!,b,{redis,getUsers,fail}))
+  }
   switch (op) {
     case 'signout': {
       const m = /^Bearer (\S+)$/.exec(req.headers.get('authorization') ?? '')
@@ -612,6 +631,7 @@ async function post(req: Request, b: any): Promise<Response> {
       for (const s of sessions as string[]) cmds.push(['DEL', K.session(s)])
       if (u!.g) cmds.push(['DEL', K.google(u!.g)])
       cmds.push(['DEL', K.user(me!), K.handle(u!.handle), K.creds(me!), K.sessions(me!), K.following(me!), K.followers(me!), K.feed(me!), K.posts(me!), K.blocks(me!), K.notes(me!), K.seen(me!)], ['ZREM', K.handles, u!.handle])
+      cmds.push(['ZREM','pp:comp:elo',me!],['HDEL','pp:comp:played',me!],['DEL','pp:comp:mine:'+me!])
       await pipe(cmds)
       return json({ ok: true })
     }

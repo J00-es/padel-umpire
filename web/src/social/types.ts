@@ -10,6 +10,7 @@ export type User = {
   /** Playtomic-style level, 0 to 7, as text ('' when not set). */
   level: string; club: string; side: '' | 'left' | 'right' | 'both'
   look: Look | null; at: number
+  country?: string; avatar?: {style:string;skin:number;hair:number;kit:number}
 }
 
 export type Place = { name: string; lat?: number; lng?: number }

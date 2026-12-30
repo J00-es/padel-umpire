@@ -11,13 +11,15 @@ import { CountryPicker, NameFlag, countryCode } from './country'
 import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
 import { ComposerHost, Social, type MyCard } from './social/screens'
-import { routeFromPath } from './social/api'
+import { routeFromPath, call, currentUser, setSession, refreshMe, useMe } from './social/api'
+import { CompetitionHub, compScore, inviteFromPath, type Competition, type Game } from './competition'
+import type { User } from './social/types'
 import { O as SO, f as sf } from './social/copy'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
 import { worldEnabled, webPresentationAvailable, presentationMode, storePresentationMode, type PresentationMode, WorldLogo, WorldGlobe, WorldCourt, WorldVersus, WorldAvatar } from './world'
-import { AvatarControls, avatarKey, isProfileName, profileRosterName, readAppearance, saveAppearance, type RigAppearance } from './world-rig'
+import { AvatarControls, avatarKey, isProfileName, profileRosterName, readAppearance, saveAppearance, type RigAppearance, HAIRSTYLES, SKIN_COLORS, HAIR_COLORS, KIT_COLORS } from './world-rig'
 import './world.css'
 import { EditScore, ServeFirst, step, type Start } from './edit'
 import { sfx, buttonClicks } from './sfx'
@@ -35,7 +37,7 @@ import { Training, trainingNav } from './training/train'
 import { f as tf, W as TW } from './training/copy'
 import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
-type Screen = 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
+type Screen = 'competition' | 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
@@ -134,7 +136,9 @@ function otherTeam(team: Team): Team { return team === 'US' ? 'THEM' : 'US' }
 const profileLook = (p: Profile, shirt?: string): Look => ({ skin: SKINS[p.skin], hair: HAIRS[p.hair], shirt: shirt ?? KITS[p.kit], style: STYLES[p.style] })
 
 const setsLabel = (s: S, n: number) => n === 1 ? tr(s, '1 SET', '1 SET') : tr(s, `BEST OF ${n * 2 - 1}`, `AL MEJOR DE ${n * 2 - 1}`)
-const ruleLabel = (s: S, r: string) => r === 'GOLDEN_POINT' ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO') : tr(s, 'ADVANTAGE', 'VENTAJA')
+const DEUCE_RULES = ['ADVANTAGE','GOLDEN_POINT','STAR_POINT']
+const kindLabel=(s:S,k:string)=>k==='COMPETITIVE'?tr(s,'COMPETITIVE MATCH','PARTIDO COMPETITIVO'):tr(s,'FRIENDLY MATCH','PARTIDO AMISTOSO')
+const ruleLabel = (s: S, r: string) => r === 'STAR_POINT' ? tr(s,'STAR POINT','PUNTO ESTRELLA') : r === 'GOLDEN_POINT' ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO') : tr(s, 'ADVANTAGE', 'VENTAJA')
 function announcerName(s: S) {
   const es = voiceLang(s) === 'ES'
   switch (s.voice) {
@@ -161,7 +165,11 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const [followCode, setFollowCode] = useState<string | null>(() => codeFromPath())
   // Opened from a profile or post link (/u/handle, /p/id): straight to it.
   const [socialStart] = useState(() => routeFromPath())
+  const [inviteCode] = useState(()=>inviteFromPath())
+  const [competitionOrigin,setCompetitionOrigin]=useState(false)
+  const [pendingCompetition,setPendingCompetition]=useState<{code:string;game:string;patch:S}|null>(null)
   const [screen, setScreen] = useState<Screen>(() => {
+    if (inviteCode || sessionStorage.getItem('pp.invite')) return 'competition'
     if (followCode) return 'follow'
     if (socialStart) return 'social'
     // Straight back to the home screen after the app reloads to update itself.
@@ -197,7 +205,15 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (fx.volume) announcer.loudness = Math.min(400, Math.max(25, announcer.loudness + fx.volume * 25))
     if (fx.stopListening) listener.stop()
     if (s.voice !== 'off' && !quiet) for (const segs of fx.speak as Seg[][]) void announcer.say(segs, s.voice, voiceLang(s))
-    setView(JSON.parse(match.view()))
+    const next=JSON.parse(match.view())
+    const linked=compScore.get()
+    if(linked && linked.matchId===next.id) {
+      // Scores in online events are stored red/left first, while engine US is blue.
+      const good=next.winner && linked.patch?.deuceRule===next.deuceRule && next.bestOf===(linked.patch?.setsToWin??0)*2-1 &&
+        next.matchKind===linked.patch?.matchKind
+      compScore.set({...linked,score:good?next.completedSets.map((x:any)=>[x.them,x.us]):undefined})
+    }
+    setView(next)
   }
 
   const now = () => Date.now()
@@ -222,7 +238,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     newMatch: () => {
       announcer.unlock(); announcer.stop(); match.newMatch(now());
       // Court positions are established at kickoff, not by a later presentation preference.
-      if (webPresentationAvailable()) local.set("scorePresentation", { id: JSON.parse(match.view()).id, redFirst: worldEnabled() })
+      if (webPresentationAvailable()) local.set("scorePresentation", { id: JSON.parse(match.view()).id, redFirst: worldEnabled() || !!pendingCompetition })
       flush(true)
     },
     quit: () => { match.quitMatch(now()); flush() },
@@ -371,16 +387,18 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const go = (to: Screen, from: Screen = screen) => {
     // Leaving a followed match: the address goes back to the app's own.
     if (from === 'follow' && to !== 'follow' && codeFromPath()) window.history.replaceState(null, '', import.meta.env.BASE_URL)
+    if (from === 'competition' && to === 'home' && inviteFromPath()) window.history.replaceState(null,'',import.meta.env.BASE_URL)
     if (to === 'paused' && (from === 'score' || from === 'home')) { setPausedFrom(from); if (from === 'score') setPausedAt(Date.now()) }
     if (to === 'theme' && from !== 'theme') setThemeFrom(from)
     if (to === 'home' || to === 'paused') setHub(to)
+    if(from==='vs'&&to!=='score')setPendingCompetition(null)
     setScreen(to)
   }
   const back = (): Screen | null => {
     switch (screen) {
       case 'intro': case 'home': return null
       case 'add': return 'home'
-      case 'vs': return 'add'
+      case 'vs': return pendingCompetition ? 'competition' : 'add'
       case 'score': return 'paused'
       case 'paused': return pausedFrom === 'score' ? 'score' : 'home'
       case 'theme': return themeFrom
@@ -390,7 +408,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       case 'shorts': return 'report'
       case 'courtcam': return 'paused'
       case 'train': return trainingNav.back() ? null : 'home'
-      case 'social': return 'home'
+      case 'competition': return 'home'
+      case 'social': case 'card': return competitionOrigin ? 'competition' : 'home'
       default: return hub
     }
   }
@@ -412,7 +431,26 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (listener.on) { listener.stop(); act.settings({ voiceEnabled: false }) } else { listener.start(); act.settings({ voiceEnabled: true }) }
   }
   goRef.current = to => go(to)
-  const startMatch = () => { act.newMatch(); go('score') }
+  const startMatch = () => {
+    if(pendingCompetition) {
+      act.newMatch()
+      act.settings(pendingCompetition.patch)
+      compScore.set({...pendingCompetition,matchId:JSON.parse(match.view()).id})
+      setPendingCompetition(null)
+    } else { act.newMatch() }
+    go('score')
+  }
+  const startCompetition=(e:Competition,g:Game,users:Record<string,User>)=>{
+    const existing=compScore.get()
+    if(existing?.code===e.code&&existing.game===g.id&&existing.matchId===view.id&&live){go('score');return}
+    if(live){say('Finish or quit the current match first.');return}
+    const name=(id:string|null)=>id?users[id]?.name||users[id]?.handle||'Player':'Player'
+    const left=e.teams[g.a],right=e.teams[g.b]
+    const patch={usName:e.names[g.b],themName:e.names[g.a],lineup:{usLeft:name(right[0]),usRight:name(right[1]),themLeft:name(left[0]),themRight:name(left[1]),firstServerUs:'RIGHT',firstServerThem:'RIGHT'},setsToWin:(e.bestOf+1)/2,deuceRule:e.deuce,matchKind:e.competitive?'COMPETITIVE':'FRIENDLY',finalSetMatchTiebreak:false}
+    setPendingCompetition({code:e.code,game:g.id,patch})
+    local.set('teams',{us:e.names[g.b],them:e.names[g.a]})
+    go('vs')
+  }
 
   const common = { s: settings, go }
   let body: ComponentChildren = null
@@ -424,10 +462,10 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       go('follow')
     }} quick={() => {
       if (live) go('score')
-      else { act.settings({ usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
+      else { act.settings({ matchKind:'FRIENDLY',usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
     }} />; break }
     case 'add': body = <AddPlayers {...common} act={act} back={goBack} />; break
-    case 'vs': body = <Vs s={settings} play={startMatch} />; break
+    case 'vs': body = <Vs s={pendingCompetition?{...settings,...pendingCompetition.patch}:settings} play={startMatch} />; break
     case 'score': body = <Score s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
     case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} mode={mode} setMode={setMode} />; break
     case 'share': body = <ShareScreen s={settings} share={share} setShare={setShare} watchers={watchers} back={goBack} say={say} />; break
@@ -442,10 +480,11 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'shorts': body = reportId && store.history()[reportId] && <div class="pop"><Bg still /><div class="pop-scroll"><Studio lg={settings.language ?? 'EN'} record={store.history()[reportId]} back={goBack} say={say} /></div></div>; break
     case 'courtcam': body = <CourtCamScreen lg={settings.language ?? 'EN'} voiceOn={listener.on} back={goBack} started={() => go(live || pausedFrom === 'score' ? 'score' : 'paused')} />; break
     case 'help': body = <Help s={settings} back={goBack} />; break
-    case 'card': body = <PlayerCard s={settings} back={goBack} />; break
+    case 'card': body = <PlayerCard s={settings} back={()=>{goBack();setCompetitionOrigin(false)}} />; break
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
     case 'train': body = <Training lg={settings.language ?? 'EN'} back={() => go('home')} say={say} />; break
-    case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => go('home')} start={socialStart} say={say} card={myCard()} />; break
+    case 'competition': body=<CompetitionHub initialCode={inviteFromPath()} back={()=>{setPendingCompetition(null);go('home')}} signIn={()=>{setCompetitionOrigin(true);go('social')}} profile={()=>{setCompetitionOrigin(true);go('card')}} start={startCompetition}/>;break
+    case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => {go(competitionOrigin?'competition':'home');setCompetitionOrigin(false)}} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
     <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${worldEnabled() ? 'presentation-arcade' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
@@ -487,6 +526,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
           </button>
           <Tile class="tile-train" height={v.portrait ? 64 : 48} title={tf(s.language, TW.tile)} sub={tf(s.language, TW.tileSub)} subColor="#7BE33D" onClick={() => go('train')} />
           <div class="tiles2">
+            <Tile height={v.portrait ? 64 : 48} title={tr(s,"MATCH CLUB","CLUB DE PARTIDOS")} sub={tr(s,"INVITES · TOURNAMENTS · ELO","INVITACIONES · TORNEOS · ELO")} onClick={()=>go("competition")} class="span2" />
             <Tile height={v.portrait ? 64 : 48} title={sf(s.language, SO.feed)} sub={sf(s.language, SO.tile)} onClick={() => go('social')} class="span2" />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'MATCHES', 'PARTIDOS')} sub={tr(s, 'HISTORY', 'HISTORIAL')} onClick={() => go('history')} />
             <Tile height={v.portrait ? 64 : 48} title={tr(s, 'SETTINGS', 'AJUSTES')} sub={tr(s, 'CONTROLS · VOICE', 'CONTROLES · VOZ')} onClick={() => go('paused')} />
@@ -532,6 +572,7 @@ function WorldHome(p: { s: S; go: (s: Screen) => void; live: boolean; mic: strin
         {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
         <button class="world-play world-action it" onClick={play}>{tr(s,'PLAY MATCH','JUGAR PARTIDO')} <span aria-hidden="true">▶</span></button>
         {action('⚡',p.live?tr(s,'RESUME MATCH','SEGUIR PARTIDO'):tr(s,'QUICK MATCH','PARTIDO RÁPIDO'),p.live?tr(s,'Back to scoreboard','Al marcador'):tr(s,'Team A vs Team B','Equipo A vs Equipo B'),p.quick)}
+        {action('✦',tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Invites · tournaments · ELO','Invitaciones · torneos · ELO'),()=>go('competition'))}
         {action('◎',tf(s.language,TW.tile),tf(s.language,TW.tileSub),()=>go('train'))}
         {action('♧',sf(s.language,SO.feed),sf(s.language,SO.tile),()=>go('social'))}
         {action('▤',tr(s,'MATCHES','PARTIDOS'),tr(s,'History & results','Historial y resultados'),()=>go('history'))}
@@ -805,7 +846,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     p.go('vs')
   }
   const sets = s.setsToWin ?? 2
-  const golden = s.deuceRule === 'GOLDEN_POINT'
+  const deuceIndex = Math.max(0,DEUCE_RULES.indexOf(s.deuceRule))
   /** One setting as a row: its name, then ‹ value › with a dash for each choice and the picked one lit. */
   const stepper = (label: string, choices: string[], at: number, pick: (i: number) => void) => {
     const go = (d: number) => pick((at + d + choices.length) % choices.length)
@@ -829,8 +870,9 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     <div class="rules-box">
       <span class="rules-t it">{tr(s, 'MATCH RULES', 'REGLAS DEL PARTIDO')}</span>
       {stepper(tr(s, 'MATCH', 'PARTIDO'), [1, 2, 3].map(n => setsLabel(s, n)), sets - 1, k => act.settings({ setsToWin: k + 1 }))}
-      {stepper(tr(s, 'AT 40–40', 'EN 40–40'), [ruleLabel(s, 'ADVANTAGE'), ruleLabel(s, 'GOLDEN_POINT')], golden ? 1 : 0,
-        k => act.settings({ deuceRule: k ? 'GOLDEN_POINT' : 'ADVANTAGE' }))}
+      {stepper(tr(s,'MATCH TYPE','TIPO DE PARTIDO'),[kindLabel(s,'FRIENDLY'),kindLabel(s,'COMPETITIVE')],s.matchKind==='COMPETITIVE'?1:0,k=>act.settings({matchKind:k?'COMPETITIVE':'FRIENDLY'}))}
+      {stepper(tr(s, 'AT 40–40', 'EN 40–40'), DEUCE_RULES.map(r=>ruleLabel(s,r)), deuceIndex,k=>act.settings({deuceRule:DEUCE_RULES[k]}))}
+      {s.matchKind==='COMPETITIVE'&&<p class="hint">Only confirmed online matches in Match Club affect ELO.</p>}
     </div>
   )
   return (
@@ -989,7 +1031,7 @@ function Vs(p: { s: S; play: () => void }) {
   const Stage = worldEnabled() ? WorldVersus : Versus
   return (
     <Stage blue={blue} red={red} nameL={names('US')} nameR={names('THEM')} format={format} rule={rule}
-      serves={rule} friendly={tr(s, 'FRIENDLY MATCH', 'PARTIDO AMISTOSO')}
+      serves={rule} friendly={kindLabel(s,s.matchKind)}
       formatWord={tr(s, 'MATCH FORMAT', 'FORMATO')} tapLabel={tr(s, 'TAP TO PLAY', 'TOCA PARA JUGAR')} play={() => { announcer.unlock(); p.play() }} />
   )
 }
@@ -1090,6 +1132,7 @@ function badgeOf(s: S, v: View, court?: boolean, redFirst = false) {
   return v.winner ? tr(s, 'MATCH OVER', 'FIN DEL PARTIDO')
     : v.inMatchTiebreak ? tr(s, 'SUPER TIEBREAK', 'SÚPER TIE-BREAK')
     : v.inTiebreak ? 'TIEBREAK'
+    : v.isStarPoint ? tr(s,'STAR POINT','PUNTO ESTRELLA')
     : v.isGoldenPoint ? tr(s, 'GOLDEN POINT', 'PUNTO DE ORO')
     : v.isDeuce ? tr(s, 'DEUCE', 'IGUALES')
     : v.advantage ? 'AD ' + (court ? ((v.advantage === 'US') !== redFirst ? 'A' : 'B') : v.advantage === 'US' ? tr(s, 'BLUE', 'AZUL') : tr(s, 'RED', 'ROJO'))
@@ -1936,8 +1979,9 @@ function Rules(p: { s: S; go: (s: Screen) => void; v: View; act: any; back: () =
         ])}
         <div class="section it">{tr(s, 'NEXT MATCH', 'PRÓXIMO PARTIDO')}</div>
         {grid([
+          [tr(s,'MATCH TYPE','TIPO DE PARTIDO'),kindLabel(s,s.matchKind),()=>act.settings({matchKind:s.matchKind==='COMPETITIVE'?'FRIENDLY':'COMPETITIVE'})],
           [tr(s, 'NUMBER OF SETS', 'NÚMERO DE SETS'), setsLabel(s, s.setsToWin), () => act.settings({ setsToWin: (s.setsToWin ?? 2) % 3 + 1 })],
-          [tr(s, 'SCORING', 'PUNTUACIÓN'), ruleLabel(s, s.deuceRule), () => act.settings({ deuceRule: s.deuceRule === 'GOLDEN_POINT' ? 'ADVANTAGE' : 'GOLDEN_POINT' })],
+          [tr(s, 'SCORING', 'PUNTUACIÓN'), ruleLabel(s, s.deuceRule), () => act.settings({ deuceRule: DEUCE_RULES[(DEUCE_RULES.indexOf(s.deuceRule)+1)%3] })],
           [tr(s, 'FINAL SET', 'ÚLTIMO SET'), s.finalSetMatchTiebreak ? tr(s, 'SUPER TIEBREAK', 'SÚPER TIE-BREAK') : tr(s, 'FULL SET', 'SET COMPLETO'), () => act.settings({ finalSetMatchTiebreak: !s.finalSetMatchTiebreak })],
           [tr(s, 'PLAYERS', 'JUGADORES'), tr(s, 'NAMES & FORMAT', 'NOMBRES Y FORMATO'), () => go('add')],
         ])}
@@ -1962,6 +2006,27 @@ function Rules(p: { s: S; go: (s: Screen) => void; v: View; act: any; back: () =
 }
 
 // ---------- Player card ----------
+
+function ProfileSync(p:{pr:Profile;appearance:RigAppearance;apply:(pr:Profile,a:RigAppearance)=>void}) {
+  const account=useMe(),[status,setStatus]=useState(''),[busy,setBusy]=useState(false)
+  const run=async(upload:boolean)=>{
+    if(!account||busy)return
+    setBusy(true);setStatus('')
+    try{
+      if(upload) {
+        const a=p.appearance
+        const r=await call<{me:User}>('profile',{name:p.pr.name||account.name,level:p.pr.level,country:p.pr.country||'',look:{skin:p.pr.skin,hair:p.pr.hair,kit:p.pr.kit,style:p.pr.style},avatar:{style:a.hairstyle,skin:SKIN_COLORS.indexOf(a.skin),hair:HAIR_COLORS.indexOf(a.hair),kit:KIT_COLORS.indexOf(a.kit)}})
+        setSession(undefined,r.me);setStatus('Saved to your PadelPop account.')
+      }else{
+        await refreshMe();const u=currentUser();if(!u)throw Error('auth')
+        const pr={...p.pr,...(u.look||{}),name:u.name,level:u.level,country:u.country||''}
+        const a=u.avatar?{hairstyle:HAIRSTYLES.find(h=>h===u.avatar!.style)||'Short',skin:SKIN_COLORS[u.avatar.skin]||SKIN_COLORS[1],hair:HAIR_COLORS[u.avatar.hair]||HAIR_COLORS[1],kit:KIT_COLORS[u.avatar.kit]||KIT_COLORS[0]}:p.appearance
+        p.apply(pr,a);setStatus('Account profile loaded on this device.')
+      }
+    }catch{setStatus('Unable to sync. Sign in and check your connection.')}finally{setBusy(false)}
+  }
+  return <section class="pcard"><h2 class="it">ACCOUNT PROFILE</h2>{account?<><p>Signed in as @{account.handle}. Sync your avatar across devices.</p><div class="chips"><button class="status it" disabled={busy} onClick={()=>void run(true)}>SAVE TO ACCOUNT</button><button class="status it" disabled={busy} onClick={()=>{if(confirm('Replace the local profile with the account profile?'))void run(false)}}>LOAD FROM ACCOUNT</button></div></>:<p>Sign in from Match Club or Feed to sync this profile.</p>}{status&&<p role="status">{status}</p>}</section>
+}
 
 function PlayerCard(p: { s: S; back: () => void }) {
   return worldEnabled() ? <WorldPlayerCard {...p}/> : <LegacyPlayerCard {...p}/>
@@ -1991,6 +2056,7 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
           </div>
           <CountryPicker value={pr.country} change={country => set({country})} lg={s.language}/>
           <AvatarControls value={appearance} change={change} es={es}/>
+          <ProfileSync pr={pr} appearance={appearance} apply={(n,a)=>{local.set('profile',n);setPr(n);change(a)}}/>
           <button class="world-play world-action it rig-done" onClick={p.back}>{tr(s,'DONE','LISTO')} ✓</button>
         </div>
       </div>
@@ -2034,6 +2100,7 @@ function LegacyPlayerCard(p: { s: S; back: () => void }) {
             <h2 class="it" style={{ fontSize: 16 }}>{tr(s, 'STYLE', 'ESTILO')}</h2>
             <div class="chips">{STYLES.map((st, i) => <Chip label={st.toUpperCase()} on={pr.style === i} onClick={() => set({ style: i })} />)}</div>
           </div>
+          <ProfileSync pr={pr} appearance={readAppearance('profile',profileLook(pr))} apply={(n,a)=>{local.set('profile',n);setPr(n);saveAppearance('profile',a)}}/>
           <p class="hint">{tr(s, 'Your card stays on this phone. A player named like you on Add players gets your look.', 'Tu tarjeta se queda en este móvil. Si un jugador se llama como tú, lleva tu look.')}</p>
         </div>
       </div>
