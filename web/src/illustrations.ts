@@ -31,35 +31,54 @@ function paint(img:HTMLImageElement,v:RigAppearance,mirror:boolean){
  const data=c.getImageData(0,0,558,730),d=data.data
  const hair=rgb(v.hair),kit=rgb(v.kit),skin=rgb(v.skin)
  
- const hairline:Record<string,string>={
-  Bob:'M89 118L92 28L117 4H210L234 110L167 119L167 109L192 88L189 69L173 51L149 40L129 48L119 69L109 86L128 109L145 110L147 119L97 133Z',
-  Long:'M82 187L90 106L85 30L148 0L216 20L244 117L236 184L189 189L158 119L163 106L182 86L174 53L149 35L114 48L104 64L114 92L137 108L137 120L111 156Z',
-  Ponytail:'M81 107L92 53L105 22L113 2H220L232 110L184 120L170 100L186 88L179 67L165 48L144 40L116 57L109 80L116 96L111 127L99 122L101 107Z',
-  Curly:'M88 34L116 1H202L207 66L190 69L179 73L170 49L132 60L113 59L118 84L105 79L90 67Z',
-  Short:'M89 4H206L204 68L187 72L175 42L164 35L135 53L119 52L125 80L110 70Z',
-  'Buzz cut':'M99 2H207L196 67L183 68L174 38L162 34L118 44L119 77L104 70Z',
+ // Coordinates in the original half-resolution atlas. A single immutable
+ // material map per style keeps accessories out of all three palettes.
+ const fringe:Record<string,string>={
+ Bob:'M115 76 Q121 67 125 48 Q140 38 151 40 Q164 36 178 63 L189 70 Q196 96 177 102 L164 111 L164 123 H146 L147 111 Q119 112 115 76',
+ Long:'M367 70 Q365 45 383 43 Q407 27 418 40 L437 62 L449 67 L438 99 L424 106 L423 121 H406 L407 109 Q378 109 367 70',
+ Ponytail:'M114 437 Q120 430 121 411 Q130 400 142 402 Q153 394 166 410 L181 424 Q201 421 189 445 L180 448 L177 451 L163 463 L163 476 H144 L146 468 Q117 470 114 437',
+ Curly:'M370 435 L377 437 L377 418 Q380 407 390 407 Q397 410 399 397 Q425 390 433 406 L444 433 L449 423 L473 423 V480 H370Z',
+ Short:'M115 84 L119 82 L119 54 Q136 55 145 41 Q169 24 179 49 L190 77 L193 62 H213 V120 H115Z',
+ 'Buzz cut':'M370 85 L376 81 L376 51 Q378 41 423 35 Q437 32 441 49 L448 74 L453 61 H470 V119 H370Z',
+ Bald:'M110 371 H216 V477 H110Z',
+ Cap:'M371 442 L377 439 Q368 404 407 394 L435 405 L447 436 L451 419 H471 V478 H371Z'
  }
- const hairMask=new Path2D(hairline[v.hairstyle]||'')
- const dark=v.hairstyle==='Buzz cut'||v.hairstyle==='Cap'||v.hairstyle==='Curly'
+ const faceMask=new Path2D(fringe[v.hairstyle])
+ const ax=left?1:0,ay=top?1:0
+ const edge=[[91,345,89,351],[113,374,112,374]][sheets[v.hairstyle][0]][i]
+ const neck=[[155,416,154,419],[164,424,164,424]][sheets[v.hairstyle][0]][i]-left
+ const ankle=[[274,274,279,283],[278,278,278,278]][sheets[v.hairstyle][0]][i]
+ const long=v.hairstyle==='Long',cap=v.hairstyle==='Cap'
+ const hairBottom=long?190:v.hairstyle==='Ponytail'?146:v.hairstyle==='Bob'?131:99
+ const headTop=top?357:0
  for(let k=0;k<d.length;k+=4){
-  const x=k/4%558/2,y=Math.floor(k/2232)/2
-  if(d[k+3]<35||y>(top?363:355)||x<6){d[k+3]=0;continue}
+  const x=k/4%558/2,y=Math.floor(k/2232)/2,X=x+left,Y=y+top
+  if(d[k+3]<8||y>(ay?363:355)||x<6||Y<headTop||(!ax&&x>258)){d[k+3]=0;continue}
   const r=d[k],g=d[k+1],b=d[k+2]
-  const jerseyTop=cy-top-19
-  const shirt=b>r*1.25&&b>g*1.18&&b>80&&((y>jerseyTop&&y<jerseyTop+78&&x>103&&x<227&&b-g>43&&g>34&&(y<jerseyTop+59||b>127))||(y>268&&y<319)||(v.hairstyle==='Cap'&&y<68&&x>87))
-  const face=y<118&&x>96
-  const locks=y<195&&c.isPointInPath(hairMask,x,y)&&!(r>152&&g>80&&r>b*1.25&&y>21)&&!(y>135&&r>111&&r>b*1.22)
-  const body=r>g*1.04&&r>b*1.04&&g>28&&r>82&&y<295&&(y>108||face||x<98&&y>95)
-  if(locks&&v.hair.toUpperCase()==='#5A3A2A')continue
-  if(shirt&&v.kit.toUpperCase()!=='#2F8BFF'){
+  const head=X>=edge&&!(Math.hypot(x-(sheets[v.hairstyle][0]?79:59),y-90)<(sheets[v.hairstyle][0]?40:35)&&b>r*1.14)&&y<hairBottom
+  const face=X>=edge&&y<125&&c.isPointInPath(faceMask,X,Y)
+  const warm=r>b*1.04&&r>g*1.06
+  const uniform=(x>neck-52&&x<neck+56&&y>108&&y<(sheets[v.hairstyle][0]?196:188)&&b>r*1.19&&b>g*1.23&&g>24&&(y<178||b>118&&x>neck-40&&x<neck+36))||
+    (y>ankle&&y<ankle+28&&b>r*1.32&&b>g*1.13)||
+    (cap&&y<65&&x>85&&b>r*1.45&&b>g*1.3)
+  const limb=(y>=126&&y<193&&x>40&&x<240&&(x<neck-23||x>neck+4))||
+    (y>196&&y<ankle+11&&x>68&&x<222)
+  const ear=v.hairstyle==="Ponytail"&&X>178&&X<195&&Y>424&&Y<445&&r>145&&r>b*1.3
+  const throat=x>neck-15&&x<neck+15&&y>93&&y<125
+  const isSkin=warm&&((face&&r>81)||ear||(throat&&r>92)||(limb&&r>104&&g>44&&r>1.17*b))
+  const locks=head&&!face&&!isSkin&&!uniform&&v.hairstyle!=='Bald'&&
+   (y<109||x<neck-19||x>neck+20)&&!(y>120&&x>neck-41&&x<neck+39&&!long)
+  if(uniform&&v.kit!=='#2F8BFF'){
    const l=(b*.72+g*.28)/171
    for(let j=0;j<3;j++)d[k+j]=kit[j]*l+Math.max(0,l-1)*95
-  }else if(locks&&v.hair.toUpperCase()!=='#5A3A2A'){
-   const l=(r+g+b)/(dark?202:224)
-   for(let j=0;j<3;j++)d[k+j]=hair[j]*Math.min(1,l)+Math.max(l-1,0)*75
-  }else if(body&&v.skin.toUpperCase()!=='#F6C39D'){
+  }else if(locks&&v.hair!=='#5A3A2A'){
+   const l=(r*.49+g*.31+b*.20)/87
+   const mix=Math.max(0,Math.min(1,(r-25)/35,(r-b*.49+12)/25))
+   for(let j=0;j<3;j++)d[k+j]+=mix*(hair[j]*Math.min(1,l)+Math.max(l-1,0)*90-d[k+j])
+  }else if(isSkin&&v.skin!=='#F6C39D'){
    const l=(r*.4+g*.45+b*.15)/195
-   for(let j=0;j<3;j++)d[k+j]=skin[j]*Math.min(1,l)+Math.max(0,l-1)*142+(d[k+j]-[240,165,128][j]*l)*.34
+   const mix=Math.max(0,Math.min(1,(r-72)/43,(r-b-6)/28))
+   for(let j=0;j<3;j++)d[k+j]+=mix*(skin[j]*Math.min(1,l)+Math.max(0,l-1)*142+(d[k+j]-[240,165,128][j]*l)*.34-d[k+j])
   }
  }
  c.putImageData(data,0,0)
