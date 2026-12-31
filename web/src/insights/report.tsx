@@ -544,7 +544,7 @@ function ShareBar(p: { lg: Lg; tl: Timeline; record: any; us: any; them: any; st
             return { ...d, wt: { sets: d.wt.sets.map(noHr), total: noHr(d.wt.total) } }
           },
         })
-      }}><span>{presentationMode()==='beta'?(lg==='ES'?'MI DIARIO':'MY JOURNAL'):sf(lg, SO.postToFeed)}</span><small>{presentationMode()==='beta'?(lg==='ES'?'Añade una nota privada':'Add a private note'):sf(lg, SO.postToFeedSub)}</small></button>}
+      }}><span>{presentationMode()==='arcade'?(lg==='ES'?'MI DIARIO':'MY JOURNAL'):sf(lg, SO.postToFeed)}</span><small>{presentationMode()==='arcade'?(lg==='ES'?'Añade una nota privada':'Add a private note'):sf(lg, SO.postToFeedSub)}</small></button>}
       <button class="slant it" disabled={!!busy} onClick={() => run('img', async () => {
         const blob = await drawCard(lg, p.tl, p.us, p.them, p.st)
         const r = await shareImage(blob, `padelpop-${new Date(p.tl.startedAt).toISOString().slice(0, 10)}.png`, title)

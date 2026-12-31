@@ -743,7 +743,7 @@
 
 /* Beta is an isolated demo, never a saved scoring preference. */
 .home-mode .beta-entry,.presentation-options .beta-entry{color:#dac4ff}
-.presentation-setting .presentation-options{grid-template-columns:repeat(3,minmax(0,1fr))}
+.presentation-setting .presentation-options{grid-template-columns:repeat(2,minmax(0,1fr))}
 .presentation-setting .presentation-options button{padding:8px;overflow-wrap:anywhere}
 @media(max-width:520px){
  .world-top .world-logo img:not(.world-logo-mark){display:none}

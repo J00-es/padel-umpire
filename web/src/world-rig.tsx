@@ -21,7 +21,7 @@ function profileData(){try{return JSON.parse(localStorage.getItem(playerKey('pp.
 export function profileRosterName(name?:string){return norm(name===undefined?profileData().name:name)||'YOU'}
 export function isProfileName(name?:string){return !!norm(name)&&norm(name)===profileRosterName()}
 export function avatarKey(name?:string){
- try{const u=JSON.parse(localStorage.getItem('pp.competitionPlayers')||'{}')[norm(name)];if(presentationMode()!=='beta'&&u?.id)return 'account:'+u.id}catch{}
+ try{const u=JSON.parse(localStorage.getItem('pp.competitionPlayers')||'{}')[norm(name)];if(presentationMode()!=='arcade'&&u?.id)return 'account:'+u.id}catch{}
  if(isProfileName(name))return 'profile'
  const player=name?roster.byName(name):undefined
  return player?'roster:'+player.id:'player:'+(norm(name)||'PLAYER')
@@ -87,7 +87,7 @@ function sheet(file:string){
  if(!p){p=new Promise<HTMLImageElement>((ok,fail)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>fail(new Error('Avatar image unavailable: '+file));i.src=img(file)}).catch(e=>{imagePromises.delete(file);throw e});imagePromises.set(file,p)}
  return p
 }
-export function prewarmRig(){if(presentationMode()==='beta')return Promise.resolve([]);return Promise.all([...new Set(Object.values(ART).map(a=>a.file))].map(file=>sheet(file).catch(()=>undefined)))}
+export function prewarmRig(){if(presentationMode()==='arcade')return Promise.resolve([]);return Promise.all([...new Set(Object.values(ART).map(a=>a.file))].map(file=>sheet(file).catch(()=>undefined)))}
 
 type Prepared={w:number;h:number;original:Uint8ClampedArray;masks:MaterialMasks}
 const materialCache=new Map<ArtId,Promise<Prepared>>()
@@ -164,7 +164,7 @@ function draw(canvas:HTMLCanvasElement,art:HTMLCanvasElement,id:ArtId,pose:RigPo
 import {Athlete} from './beta-athlete'
 import {presentationMode} from './world'
 export function WorldAvatar(props:Parameters<typeof PaintedAvatar>[0]){
- if(presentationMode()!=='beta'||props.look.photo)return <PaintedAvatar {...props}/>
+ if(presentationMode()!=='arcade'||props.look.photo)return <PaintedAvatar {...props}/>
  const key=props.avatarKey??avatarKey(props.label),app=props.appearance??readAppearance(key,props.look)
  const team=props.personalKit?app.kit:props.look.shirt
  const value={...app,kit:team}
@@ -194,7 +194,7 @@ export function AvatarControls(p:{value:RigAppearance;change:(v:RigAppearance,pr
  const colors=(name:string,k:'skin'|'hair'|'kit',options:string[])=><section class="rig-option"><h3 class="it">{name}</h3><div class="rig-color-row">{options.map((color,i)=>{const label=(p.es?PALETTE_ES:PALETTE_NAMES)[k][i];return <button type="button" class={'rig-swatch'+(v[k]===color?' selected':'')} aria-label={name+': '+label} aria-pressed={v[k]===color} title={label} style={{background:color}} onClick={()=>p.change({...v,[k]:color},'idle')}/>})}</div></section>
  return <div class={'rig-options'+(p.compact?' compact':'')}>
   <section class="rig-option"><h3 class="it">{p.es?'PEINADO Y GORRA':'HAIRSTYLE & CAP'}</h3><div class="rig-choice-row">{HAIRSTYLES.map(o=><button type="button" class={'rig-choice'+(v.hairstyle===o?' selected':'')} aria-pressed={v.hairstyle===o} onClick={()=>p.change({...v,hairstyle:o},'idle')}>{tx(o)}</button>)}</div></section>
-  {presentationMode()==='beta'&&<section class="rig-option"><h3 class="it">{p.es?'COMPLEXIÓN':'BODY TYPE'}</h3><div class="rig-choice-row">{(['S','M','L'] as const).map(body=><button type="button" class={'rig-choice pp-size'+((v.body||'M')===body?' selected':'')} aria-pressed={(v.body||'M')===body} onClick={()=>p.change({...v,body},'idle')}>{body}</button>)}</div></section>}
+  {presentationMode()==='arcade'&&<section class="rig-option"><h3 class="it">{p.es?'COMPLEXIÓN':'BODY TYPE'}</h3><div class="rig-choice-row">{(['S','M','L'] as const).map(body=><button type="button" class={'rig-choice pp-size'+((v.body||'M')===body?' selected':'')} aria-pressed={(v.body||'M')===body} onClick={()=>p.change({...v,body},'idle')}>{body}</button>)}</div></section>}
   {colors(p.es?'COLOR DE PIEL':'SKIN TONE','skin',SKIN_COLORS)}
   {v.hairstyle!=='Bald'&&v.hairstyle!=='Cap'&&colors(p.es?'COLOR DE PELO':'HAIR COLOR','hair',HAIR_COLORS)}
   {colors(p.es?'EQUIPACIÓN':'KIT COLOR','kit',KIT_COLORS)}

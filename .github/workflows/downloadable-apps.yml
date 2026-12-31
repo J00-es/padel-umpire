@@ -33,6 +33,10 @@ jobs:
       - name: Web app
         working-directory: web
         run: npm ci && npm run build
+      - name: Verify the phone UI includes Arcade and online activity
+        run: |
+          grep -q 'beta-home' web/dist/assets/index-*.js
+          grep -q '/api/social' web/dist/assets/index-*.js
       - name: Watch protocol, UI, perspective and scoring tests
         run: ./gradlew --no-daemon :engine:jvmTest :watchshared:test :wear:testDebugUnitTest
       - name: Build signed debug phone and watch APKs
@@ -68,4 +72,3 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Update PadelPop downloadable phone and watch APKs"
           # A concurrent main update must not be overwritten. Normal push rejects stale parents.
           git push origin HEAD:main
-

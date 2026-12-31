@@ -10,7 +10,7 @@ export function Headshot({name=profileRosterName()}:{name?:string}){
  return <span class="pp-head"><WorldAvatar label={name} avatarKey={avatarKey(name)} personalKit look={rosterLook(name,C.blue,name)} size={58} pose="idle" portrait/></span>
 }
 export function Art({scene='court',name}:{scene?:'court'|'practice'|'club'|'pair'|'win'|'welcome'|'profile';name?:string}){
- if(presentationMode()!=='beta')return null
+ if(presentationMode()!=='arcade')return null
  return <div aria-hidden="true" class={'pp-art art-'+scene}>
  {scene==='profile'&&<WorldAvatar label={name||profileRosterName()} avatarKey={avatarKey(name||profileRosterName())} personalKit look={rosterLook(name||profileRosterName(),C.blue,'Player')} size={150} pose="idle"/>}
  </div>
