@@ -1,3 +1,4 @@
+import {Art} from '../beta-scenes'
 import {presentationMode} from '../world'
 // Training: pick a padel or tennis program, follow guided sessions with moving figures, log how it went, see your
 // progress and share it. Everything stays on the phone; posting to the feed appears once accounts are available.
@@ -355,7 +356,7 @@ function Library(p: { lg: Lg; header: ComponentChildren }) {
   return (
     <div class="cards tr">
       {p.header}
-      <div class="chips tr-scroll">{areas.map(a => <Chip label={t(W.areas[a])} on={area === a} onClick={() => setArea(a)} />)}</div>
+      <Art scene="practice"/><div class="chips tr-scroll">{areas.map(a => <Chip label={t(W.areas[a])} on={area === a} onClick={() => setArea(a)} />)}</div>
       {EX.filter(e => area === 'all' || e.area === area).map(e => (
         <div class="pcard tr-ex">
           <Figure id={e.id} size={110} />
@@ -519,7 +520,7 @@ function Finish(p: { lg: Lg; draft: Draft; seconds: number; partial: boolean; st
   return (
     <div class="cards tr">
       {p.header}
-      <div class="pcard tr-done" style={{ '--c': draft.program ? PROG[draft.program].color : '#7BE33D' } as any}>
+      <Art scene="club"/><div class="pcard tr-done" style={{ '--c': draft.program ? PROG[draft.program].color : '#7BE33D' } as any}>
         <Figure id={fig} size={120} />
         <div class="grow">
           <b class="it">{t(draft.built.title).toUpperCase()}</b>
@@ -642,7 +643,7 @@ function ShareProgress(p: { lg: Lg; st: State; header: ComponentChildren; say: (
   return (
     <div class="cards tr">
       {p.header}
-      <div class="tr-card-preview">{card ? <img src={card.url} alt={t(W.cardMine)} /> : <div class="tr-card-ph" />}</div>
+      <Art scene="club"/><div class="tr-card-preview">{card ? <img src={card.url} alt={t(W.cardMine)} /> : <div class="tr-card-ph" />}</div>
       <ShareButtons lg={lg} card={card} text={text} name={`padelpop-progress-${new Date().toISOString().slice(0, 10)}.png`} say={p.say} />
     </div>
   )

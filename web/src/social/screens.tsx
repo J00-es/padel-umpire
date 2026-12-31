@@ -1,3 +1,4 @@
+import {Art} from '../beta-scenes'
 import {presentationMode} from '../world'
 // PadelPop online: the feed, profiles, comments, alerts, joining, and the "post to feed" sheet.
 import type { ComponentChildren } from 'preact'
@@ -95,7 +96,7 @@ export function Social(p: { avatarLogin?: boolean; onAvatarReady?: () => void; l
         <Header title={p.avatarLogin ? (lg==='ES'?'CREAR AVATAR':'CREATE AVATAR') : t(lg, O.feed)} back={p.back}>
           {!p.avatarLogin && <button class="pchip it" onClick={() => push({ v: 'search' })} aria-label={t(lg, O.findPlayers)}>⌕</button>}
         </Header>
-        {p.avatarLogin&&!me&&presentationMode()==='beta'&&<button class="slant it" onClick={()=>p.onAvatarReady?.()}><span>{lg==='ES'?'CREAR COMO INVITADO':'CREATE AS GUEST'}</span><small>{lg==='ES'?'Solo en este navegador':'Saved in this browser'}</small></button>}
+        {p.avatarLogin&&!me&&<Art scene="profile"/>}{p.avatarLogin&&!me&&presentationMode()==='beta'&&<button class="slant it" onClick={()=>p.onAvatarReady?.()}><span>{lg==='ES'?'CREAR COMO INVITADO':'CREATE AS GUEST'}</span><small>{lg==='ES'?'Solo en este navegador':'Saved in this browser'}</small></button>}
         {!p.avatarLogin && <div class="sc-tabs" role="tablist">
           {(['following', 'everyone', 'you', 'alerts'] as Tab[]).map(x =>
             <button role="tab" aria-selected={tab === x} class={`it ${tab === x ? 'on' : ''}`} onClick={() => { setTab(x); if (x === 'alerts') setUnread(0) }}>

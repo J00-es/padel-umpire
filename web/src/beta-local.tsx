@@ -1,3 +1,4 @@
+import {Art,Headshot} from './beta-scenes'
 import {useState,useEffect} from 'preact/hooks'
 import {Bg,Header} from './kit'
 import {currentUser,setComposerHost,useMe} from './social/api'
@@ -20,20 +21,29 @@ export function PrivateComposer(){
  useEffect(()=>{setComposerHost(set);return()=>setComposerHost(null)},[])
  if(!draft)return null
  return <div class="dim"><form class="dlg pp-local" onSubmit={e=>{e.preventDefault();saveNote(draft.title,String(new FormData(e.currentTarget).get('note')));set(null)}}>
- <h2 class="it">{draft.title}</h2><p>Private journal · Only the title and note are saved on this browser.</p>
+ <Art scene="win"/><h2 class="it">{draft.title}</h2><p>Private journal · Only the title and note are saved on this browser.</p>
  <textarea name="note" maxLength={700} defaultValue={draft.text||''} placeholder="What went well?"/>
  <button class="it">Save note</button><button type="button" onClick={()=>set(null)}>Cancel</button></form></div>
 }
 export function Journal(p:{back:()=>void;matches:()=>void;train:()=>void}){
+ const [tab,page]=useState('Activity')
+ const [thread,open]=useState('')
+ const [replies,saveReplies]=useState(()=>read<Note>('replies'))
  const [notes,set]=useState(()=>read<Note>('notes'))
  const rows=[...notes,...training.get().log.map(x=>({id:x.id,title:x.kind+' · '+x.minutes+' min',at:x.at,text:'Training',open:p.train})),...Object.values<any>(store.history()).filter(x=>x.endedAt||x.quit).map(x=>({id:x.id,title:[x.nameThem||'Red',x.nameUs||'Blue'].join(' vs '),at:x.startedAt,text:x.quit?'Unfinished match':'Match report',open:p.matches}))].sort((a,b)=>b.at-a.at)
  return <div class="pop"><Bg still/><div class="pop-scroll"><div class="cards pp-local">
- <Header title="MY ACTIVITY" back={p.back}/><div class="pp-banner friends"><b class="it">Your court journal</b></div>
- <form onSubmit={e=>{e.preventDefault();const n=String(new FormData(e.currentTarget).get('note')).trim();if(n){saveNote('Court note',n);set(read('notes'));e.currentTarget.reset()}}}>
+ <Header title="MY ACTIVITY" back={p.back}/><div class="pp-tabs">{['Activity','Discover','New post'].map(n=><button aria-pressed={tab===n} onClick={()=>page(n)}>{n}</button>)}</div>
+ {tab==='Discover'?<><Art scene="practice"/><button onClick={p.train}>Browse drills ›</button><Art scene="pair"/><button onClick={p.matches}>Review matches ›</button></>:<>
+ <Art scene={tab==='New post'?'win':'pair'}/>
+ <form onSubmit={e=>{e.preventDefault();const n=String(new FormData(e.currentTarget).get('note')).trim();if(n){saveNote('Court note',n);set(read('notes'));page('Activity');e.currentTarget.reset()}}}>
  <p>Private on this device. No followers or public posts.</p>
  <textarea required name="note" maxLength={700} placeholder="What did you learn today?"/><button class="it">Save note</button></form>
- {rows.map(x=><section key={x.id}><small>{new Date(x.at).toLocaleString()}</small><h3 class="it">{x.title}</h3>
- {'open' in x?<button onClick={x.open}>{x.text} ›</button>:<><p>{x.text}</p><button onClick={()=>{const a=notes.filter(n=>n.id!==x.id);put('notes',a);set(a)}}>Delete note</button></>}</section>)}
+ {tab==='Activity'&&!rows.length&&<p>Your sessions, matches and notes will appear here.</p>}
+ {tab==='Activity'&&rows.map(x=><section key={x.id}><small>{new Date(x.at).toLocaleString()}</small><h3 class="it">{x.title}</h3>
+ {'open' in x?<button onClick={x.open}>{x.text} ›</button>:<><p>{x.text}</p><button onClick={()=>{const a=notes.filter(n=>n.id!==x.id);put('notes',a);set(a);const next=replies.filter(y=>y.title!==x.id);put('replies',next);saveReplies(next)}}>Delete note</button></>}
+ <button onClick={()=>open(thread===x.id?'':x.id)}>Replies · {replies.filter(y=>y.title===x.id).length}</button>
+ {thread===x.id&&<><Art scene="pair"/>{replies.filter(y=>y.title===x.id).map(y=><p>{y.text}</p>)}<form onSubmit={e=>{e.preventDefault();const text=String(new FormData(e.currentTarget).get('reply')).trim();if(text){const next=[...replies,{id:newId(),at:Date.now(),text,title:x.id}];put('replies',next);saveReplies(next);e.currentTarget.reset()}}}><input name="reply" placeholder="Private reply" required maxLength={500}/><button>Save reply</button></form></>}
+ </section>)}</>}
  </div></div></div>
 }
 function record(c:Cup,g:Game,score:number[][],sim=false){
@@ -74,7 +84,7 @@ export function LocalClub(p:{back:()=>void;me:string;edit:(id:string)=>void;play
  {cups.map(c=><button onClick={()=>open(c.code)}>{c.title} · {c.games.filter(x=>x.score).length}/{c.games.length} ›</button>)}
  <section><h2 class="it">My players</h2><p>Simulated profiles stay in this browser. No email or invitation needed.</p>
  <button class="it" onClick={()=>p.edit('')}>+ Create player</button>
- {roster.list().map(x=><button key={x.id} onClick={()=>p.edit(x.id)}>{x.name} · Edit</button>)}</section></>}
+ {roster.list().map(x=><button class="pp-row" key={x.id} onClick={()=>p.edit(x.id)}><Headshot name={x.name}/>{x.name} · Edit</button>)}</section></>}
  {page==='new'&&<><section>
  <input aria-label="Cup name" placeholder="Cup name" value={title} maxLength={38} onInput={e=>titleSet(e.currentTarget.value)}/>
  <p>Round robin · Each pair plays every other pair once.</p>
@@ -83,7 +93,7 @@ export function LocalClub(p:{back:()=>void;me:string;edit:(id:string)=>void;play
  <select aria-label="Deuce" value={rule} onChange={e=>change(e.currentTarget.value)}>{['ADVANTAGE','GOLDEN_POINT','STAR_POINT'].map(n=><option value={n}>{n.replace('_',' ')}</option>)}</select>
  </section><section><h2 class="it">Pick pairs in order</h2>
  {Array.from({length:size},(_,i)=><div><input value={names[i]||''} maxLength={18} placeholder={'Team '+(i+1)} onInput={e=>{const a=names.slice();a[i]=e.currentTarget.value;rename(a)}}/><small>{lineup.slice(i*2,i*2+2).join(' · ')||'Choose two players'}</small></div>)}
- <div class="pp-list">{players.map(n=><button aria-pressed={lineup.includes(n)} disabled={!lineup.includes(n)&&lineup.length>=size*2} onClick={()=>select(lineup.includes(n)?lineup.filter(x=>x!==n):[...lineup,n])}>{lineup.includes(n)?'✓ ':''}{n}</button>)}</div>
+ <div class="pp-list">{players.map(n=><button class="pp-row" aria-pressed={lineup.includes(n)} disabled={!lineup.includes(n)&&lineup.length>=size*2} onClick={()=>select(lineup.includes(n)?lineup.filter(x=>x!==n):[...lineup,n])}><Headshot name={n}/>{lineup.includes(n)?'✓ ':''}{n}</button>)}</div>
  <button onClick={()=>p.edit('')}>+ Create player</button></section>
  <button class="run it" disabled={lineup.length!==size*2} onClick={create}>Create schedule · {lineup.length}/{size*2}</button></>}
  {cup&&<>

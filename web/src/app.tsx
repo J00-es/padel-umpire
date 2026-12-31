@@ -1,3 +1,4 @@
+import {Art,Lobby,takeLineup} from './beta-scenes'
 import {playerKey} from './beta-keys'
 import {LocalClub,Journal,PrivateComposer} from './beta-local'
 import {signOut} from './social/api'
@@ -608,7 +609,7 @@ function MatchSetup({s,back,apply}:{s:S;back:()=>void;apply:(v:S)=>void}){
  <section><h3 class="it">{tr(s,'MATCH TYPE','TIPO')}</h3><div class="pp-list">{['FRIENDLY','COMPETITIVE'].map(k=><button aria-pressed={kind===k} onClick={()=>pick(k)}>{kindLabel(s,k)}</button>)}</div>
  <h3 class="it">{tr(s,'FORMAT','FORMATO')}</h3><div class="pp-list">{[1,2,3].map(n=><button aria-pressed={sets===n} onClick={()=>format(n)}>{setsLabel(s,n)}</button>)}</div>
  <h3 class="it">{tr(s,'AT 40–40','EN 40–40')}</h3><div class="pp-list">{DEUCE_RULES.map(r=><button aria-pressed={rule===r} onClick={()=>change(r)}>{ruleLabel(s,r)}</button>)}</div>
- </section><button class="run it" onClick={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}>{tr(s,'CHOOSE PLAYERS','ELIGE JUGADORES')} ▶</button>
+ </section><Lobby onGo={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}/><button class="run it" onClick={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}>{tr(s,'CHOOSE PLAYERS','ELIGE JUGADORES')} ▶</button>
  </div></div></div>
 }
 function BetaHome(p: HomeProps) {
@@ -658,10 +659,11 @@ function BetaHome(p: HomeProps) {
         </section>
       </main>
       <dialog class="play-sheet beta-sheet" ref={play} aria-labelledby="beta-play-title" onClick={e=>{if(e.target===play.current)play.current?.close()}}>
-        <div><header><h2 id="beta-play-title" class="it">{tr(s,'PLAY','JUGAR')}</h2>{close(play)}</header>
+        <div><header><h2 id="beta-play-title" class="it">{tr(s,'PLAY','JUGAR')}</h2>{close(play)}</header><Art/>
           {select(tr(s,'CREATE MATCH','CREAR PARTIDO'),tr(s,'Choose players and match rules','Elige jugadores y reglas'),()=>go('setup'))}
           {select(tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'Start without signing in','Juega sin registrarte'),p.quick)}
           {select(tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Local players, cups and standings','Jugadores y torneos locales'),()=>go('competition'))}
+          <Lobby join onGo={()=>go('add')}/>
         </div>
       </dialog>
       <dialog class="play-sheet beta-sheet" ref={tools} aria-label={tr(s,'Menu','Menú')} onClick={e=>{if(e.target===tools.current)tools.current?.close()}}>
@@ -901,8 +903,9 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
   const v = useViewport()
   const world = worldEnabled()
   // Every new match starts with four empty slots; the saved players wait in the roster below.
-  const [names, setNames] = useState<string[]>(['', '', '', ''])
-  const [at, setAt] = useState(0)
+  const [names, setNames] = useState<string[]>(()=>presentationMode()==='beta'?takeLineup():['','','',''])
+  useEffect(()=>{if(presentationMode()==='beta')sessionStorage.removeItem(playerKey('pp.nextLineup'))},[])
+  const [at, setAt] = useState(()=>Math.max(0,names.indexOf('')))
   const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
   const [ver, setVer] = useState(0)
   useEffect(() => roster.onChange(() => setVer(x => x + 1)), [])
@@ -1828,6 +1831,7 @@ function Paused(p: { calm:boolean;setCalm:(v:boolean)=>void;s: S; go: (s: Screen
             <span class="ptag it">{webPresentationAvailable() && !live && !fromScore ? tr(s, 'SETTINGS', 'AJUSTES') : tr(s, 'PAUSED', 'EN PAUSA')}</span>
             <SoundToggle s={s} />
           </div>
+          {p.mode==='beta'&&<><Art scene={live?'court':'profile'}/>{live&&<details class="pp-room"><summary class="it">Watch preview</summary><div class="pp-round">{[otherTeam(holderTeam(s)),holderTeam(s)].map((t,i)=><>{i===1&&<span>Set {v.setNumber} · {v.gamesUs} – {v.gamesThem}</span>}<b>{v.server===t?'● ':''}{defaultName(s,t)}<br/>{namesOf(s,v,t)}</b><strong>{t==='US'?v.pointsUs:v.pointsThem}</strong></>)}</div></details>}</>}
           {live || fromScore ? (
             <>
               <VoltButton title={tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO')} sub={tr(s, 'Back to the scoreboard', 'Volver al marcador')} height={vp.portrait ? 70 : 62} onClick={resume} />
@@ -2004,7 +2008,7 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
       <div class="ctl-dark" />
       <div class="pop-scroll">
         <div class="cards">
-          <Header title={tr(s, 'CONTROLS', 'CONTROLES')} back={p.back} />
+          <Header title={tr(s, 'CONTROLS', 'CONTROLES')} back={p.back} /><Art/>
           <p class="hint">{tr(s, 'Tap, swipe, scroll, clicker and voice all work at the same time. Nothing to switch.', 'Tocar, deslizar, rueda, mando y voz funcionan a la vez. No hay nada que activar.')}</p>
           <button class="slant it" style={{ background: '#17142A' }} onClick={() => p.go('theme')}>
             <span>{tr(s, 'SCOREBOARD THEME', 'TEMA DEL MARCADOR')}</span><small style={{ color: C.yellow }}>{p.theme.toUpperCase()} ›</small>
@@ -2220,7 +2224,7 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
         <section class="rig-stage">
           <div class="rig-stage-glow" aria-hidden="true"/>
           <WorldAvatar es={es} look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose="idle" label={pr.name||'Player'}/>
-           {presentationMode()==='beta'&&<small class="pp-tip">{es?'Toca para celebrar':'Tap to celebrate'}</small>}
+           {presentationMode()==='beta'&&<small class="pp-tip">{es?'Toca para guiñar un ojo':'Tap to wink'}</small>}
           <div class="rig-stage-name it"><NameFlag name={pr.name||tr(s,'YOUR PLAYER','TU JUGADOR')} country={pr.country} lg={s.language}/></div>
           
         </section>
@@ -2325,7 +2329,7 @@ function Report(p: { s: S; id: string; back: () => void; say: (m: string) => voi
       <div class="pop-scroll">
         {r ? <Insights lg={p.s.language ?? 'EN'} record={r} level={pr.level} me={pr.name} say={p.say} textReport={text}
           header={<><Header title={f(p.s.language, W.title as Row)} back={p.back} />
-            {presentationMode()==='beta'&&<div class="pp-banner celebration"><b class="it">{r.quit?'Practice':tr(p.s,'MATCH REPORT','INFORME')}</b></div>}
+            {presentationMode()==='beta'&&<div class="pp-banner match"><b class="it">{r.quit?'Practice':tr(p.s,'MATCH REPORT','INFORME')}</b></div>}
             <VoltButton title={f(p.s.language, SV.open)} sub={f(p.s.language, SV.openSub)} height={64} size={22} onClick={p.shorts} /></>} /> : <div class="cards"><Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} /></div>}
       </div>
     </div>

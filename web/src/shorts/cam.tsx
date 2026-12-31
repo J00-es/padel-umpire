@@ -1,3 +1,4 @@
+import {Art} from '../beta-scenes'
 // The court cam screens: aiming and starting the camera, and the small REC pill that stays on every screen while
 // the match is filmed.
 import { useEffect, useRef, useState } from 'preact/hooks'
@@ -33,7 +34,7 @@ export function CourtCamScreen(p: { lg: Lg; back: () => void; started: () => voi
       <div class="pop-scroll">
         <div class="cards shorts">
           <Header title={t(V.cam)} back={p.back} />
-          <div class="sh-aim"><Live stream={st.stream} class="sh-live" />{st.on && <span class="sh-rec it">● {t(V.camOn, clock((Date.now() - st.since) / 1000))}</span>}</div>
+          {!st.stream&&<Art/>}<div class="sh-aim"><Live stream={st.stream} class="sh-live" />{st.on && <span class="sh-rec it">● {t(V.camOn, clock((Date.now() - st.since) / 1000))}</span>}</div>
           {err && <p class="sh-warn">{err}</p>}
           <p class="hint">{t(V.camTips)}</p>
           {!st.on && <div class="pcard">

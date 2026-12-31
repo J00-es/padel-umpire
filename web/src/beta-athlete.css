@@ -135,3 +135,8 @@
 @media (max-height:490px){.presentation-beta .beta-stage>.pp-original{height:min(80cqh,117cqw);bottom:19%}}
 @media(min-height:491px){.presentation-beta .beta-stage>.pp-original{height:min(88cqh,calc(97cqh - 53px),117cqw);bottom:max(11%,calc(1% + 50px))}}
 @media(max-height:330px){.presentation-beta .beta-stage>.pp-original{height:min(calc(97cqh - 41px),117cqw);bottom:calc(1% + 39px)}}
+.presentation-beta .pp-perform.pp-custom{background:radial-gradient(ellipse at 48% 79%,#fbaaff,#8642db 23%,#491b8e 43%,#190831 81%);isolation:isolate}
+.pp-custom:before,.pp-custom:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+.pp-custom:before{background:repeating-conic-gradient(from 6deg at 50% 83%,#fff0 0deg 5deg,#ffc6ff45 12deg,#fff0 17deg);filter:blur(5px);mask-image:linear-gradient(transparent 10%,black)}
+.pp-custom:after{background:url('/pop/planet-earth.webp') center top/100% auto no-repeat;inset:64% -83% 0;filter:drop-shadow(0 -3px 8px #aff)}
+@media(prefers-reduced-motion:no-preference){.presentation-beta:not(.beta-still) .pp-custom:before{animation:pp-glow 3s ease-in-out infinite alternate}}
