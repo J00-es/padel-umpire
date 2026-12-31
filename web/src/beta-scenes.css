@@ -55,7 +55,7 @@
 .ready-rules .rules-box{padding:0 10px 10px}
 .ready-select .add-foot{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(transparent,#0b0720);padding:10px 0;z-index:6}
 .ready-select .add-foot .start-btn{width:100%;border-radius:100px;clip-path:none;background:#ebff16;min-height:54px;color:#130f26;justify-content:center;transform:none}
-@media(min-width:850px) and (orientation:landscape){
+@media(min-width:650px) and (orientation:landscape){
  .ready-wrap{grid-template-columns:1.7fr minmax(330px,1fr);gap:26px}
  .ready-court{position:sticky;top:10px}
  .ready-select .add-foot{width:38%;align-self:end}
@@ -84,3 +84,4 @@
 .presentation-beta .pp-pick .pick-heading small{font:700 13px Rubik,sans-serif}
 .presentation-beta .pp-pick .pp-local{grid-template-columns:minmax(0,1fr)}
 .presentation-beta .pp-pick .pp-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-height:500px) and (orientation:landscape){.ready-select .add-foot{position:static}.ready-select .pop-scroll{padding:8px 14px}.ready-wrap{gap:14px}.ready-controls{gap:6px}.ready-select .ready-team{padding:1px 0 4px}.ready-seat{min-height:40px}.ready-select .ready-rules summary{padding:9px 14px}}
