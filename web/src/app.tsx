@@ -1839,14 +1839,12 @@ function Paused(p: { calm:boolean;setCalm:(v:boolean)=>void;s: S; go: (s: Screen
             <span class="ptag it">{webPresentationAvailable() && !live && !fromScore ? tr(s, 'SETTINGS', 'AJUSTES') : tr(s, 'PAUSED', 'EN PAUSA')}</span>
             <SoundToggle s={s} />
           </div>
-          {p.mode==='arcade'&&<><Art scene={live?'court':'profile'}/>{live&&<details class="pp-room"><summary class="it">Watch preview</summary><div class="pp-round">{[otherTeam(holderTeam(s)),holderTeam(s)].map((t,i)=><>{i===1&&<span>Set {v.setNumber} · {v.gamesUs} – {v.gamesThem}</span>}<b>{v.server===t?'● ':''}{defaultName(s,t)}<br/>{namesOf(s,v,t)}</b><strong>{t==='US'?v.pointsUs:v.pointsThem}</strong></>)}</div></details>}</>}
-          {live || fromScore ? (
+          {p.mode==='arcade'&&live&&<details class="pp-room"><summary class="it">Watch preview</summary><div class="pp-round">{[otherTeam(holderTeam(s)),holderTeam(s)].map((t,i)=><>{i===1&&<span>Set {v.setNumber} · {v.gamesUs} – {v.gamesThem}</span>}<b>{v.server===t?'● ':''}{defaultName(s,t)}<br/>{namesOf(s,v,t)}</b><strong>{t==='US'?v.pointsUs:v.pointsThem}</strong></>)}</div></details>}
+          {(live || fromScore) && (
             <>
               <VoltButton title={tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO')} sub={tr(s, 'Back to the scoreboard', 'Volver al marcador')} height={vp.portrait ? 70 : 62} onClick={resume} />
               {live && <button class="slant quit it" onClick={() => setAskQuit(true)}><span>{tr(s, 'QUIT GAME', 'SALIR DEL PARTIDO')}</span><small>{tr(s, 'STOPS HERE · SAVED AS UNFINISHED', 'SE PARA AQUÍ · SE GUARDA SIN TERMINAR')}</small></button>}
             </>
-          ) : (
-            <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={vp.portrait ? 70 : 62} onClick={() => go('add')} />
           )}
           {webPresentationAvailable() && <section class="presentation-setting" aria-label={tr(s,'Presentation mode','Modo de presentación')}>
             <span class="it presentation-heading">{tr(s,'PRESENTATION MODE','MODO DE PRESENTACIÓN')}</span>

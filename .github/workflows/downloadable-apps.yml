@@ -37,6 +37,7 @@ jobs:
         run: |
           grep -q 'beta-home' web/dist/assets/index-*.js
           grep -q 'pp-pick' web/dist/assets/index-*.js
+          ! grep -q '<Art' web/src/shorts/cam.tsx
           cmp web/dist/icons/brand-a.png web/public/icons/icon-512.png
           cmp web/public/icons/icon-maskable-512.png pop/src/main/res/drawable-nodpi/icon_fg.png
           grep -q '/api/social' web/dist/assets/index-*.js
