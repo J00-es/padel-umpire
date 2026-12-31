@@ -48,6 +48,7 @@ jobs:
           ./gradlew --no-daemon :pop:assembleDebug :wear:assembleDebug
           mkdir -p release-apks
           cp pop/build/outputs/apk/debug/pop-debug.apk release-apks/PadelPop4-debug.apk
+          grep -Fq 'name="app_name">PadelPop Watch</string>' wear/src/main/res/values/strings.xml
           cp wear/build/outputs/apk/debug/wear-debug.apk release-apks/PadelPopWatch-debug.apk
       - uses: actions/upload-artifact@v4
         with:
