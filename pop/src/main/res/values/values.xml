@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">PadelPop</string>
     <color name="bg">#0B0A16</color>
-    <color name="icon_bg">#3534F8</color>
+    <color name="icon_bg">#4714FD</color>
     <style name="Theme.Pop" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/bg</item>
         <item name="android:statusBarColor">@color/bg</item>
