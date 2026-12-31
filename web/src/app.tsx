@@ -613,7 +613,29 @@ function MatchSetup({s,back,apply}:{s:S;back:()=>void;apply:(v:S)=>void}){
  </section><Lobby onGo={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}/><button class="run it" onClick={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}>{tr(s,'CHOOSE PLAYERS','ELIGE JUGADORES')} ▶</button>
  </div></div></div>
 }
+// A zoom gesture can produce dozens of viewport changes in a row.
+function useBetaResizePause(){
+  useEffect(()=>{
+    const root=document.querySelector('.app.presentation-beta')
+    if(!root)return
+    let timer=0
+    function resume(){root?.classList.remove('pp-resizing')}
+    function pause(){
+      root?.classList.add('pp-resizing')
+      clearTimeout(timer)
+      timer=window.setTimeout(resume,180)
+    }
+    window.addEventListener('resize',pause)
+    window.visualViewport?.addEventListener('resize',pause)
+    return ()=>{
+      clearTimeout(timer);resume()
+      window.removeEventListener('resize',pause)
+      window.visualViewport?.removeEventListener('resize',pause)
+    }
+  },[])
+}
 function BetaHome(p: HomeProps) {
+  useBetaResizePause()
   const {s,go}=p
   const account=useMe()
   const profile=profileOf()
@@ -901,6 +923,7 @@ type Entry = { name: string; player?: Player; isMe?: boolean }
 
 function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
   const { s, act } = p
+  useBetaResizePause()
   const v = useViewport()
   const world = worldEnabled()
   // Every new match starts with four empty slots; the saved players wait in the roster below.

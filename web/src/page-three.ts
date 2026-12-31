@@ -40,36 +40,61 @@ export function studio(canvas:HTMLCanvasElement,img:HTMLImageElement,v:RigAppear
  // Cover the printed letter with adjacent fabric before applying the crest.
  src.save();src.translate(70,0);src.clip(path('M286 342L300 317L315 317Q327 319 319 333L305 336L302 342Z'));src.drawImage(art,328,317,31,26,286,317,36,26);src.restore()
  badge(src,375,330,38,mirror)
- if(scene)fit(src,v.body,337,595)
+ const home=scene&&!!canvas.closest('.beta-stage')
+ if(scene&&!home)fit(src,v.body,337,595)
  const ctx=canvas.getContext('2d')!
  const [x,y,w,h]=scene?[-70,0,720,850]:portrait?[122,0,330,330]:action?[-10,-10,495,530]:[-53,-7,568,854]
  canvas.width=w;canvas.height=h
  const face=path(head),strap=path(loop),curl=path(left),lock=path(right),body=path(outline)
  function layer(shape:Path2D){ctx.save();ctx.clip(shape,'evenodd');ctx.drawImage(art,-70,0);ctx.restore()}
  function pivot(a:number,b:number,r:number){ctx.translate(a,b);ctx.rotate(r);ctx.translate(-a,-b)}
+ const samples=new Map<number,string>()
+ function sampleAt(x:number,y:number){
+  const key=y*720+x
+  if(!samples.has(key)){
+   const rgba=src.getImageData(x+70,y,1,1).data
+   samples.set(key,rgba[0]+','+rgba[1]+','+rgba[2])
+  }
+  return samples.get(key)!
+ }
  function closeEye(cx:number,cy:number,first:boolean){
   if(first){
    const shade=ctx.createLinearGradient(206,201,246,193)
    for(const [a,px,py] of [[0,209,196],[.29,218,189],[.65,241,185],[1,253,198]]){
-    const sample=src.getImageData(px+70,py,1,1).data
-    shade.addColorStop(a,'rgb('+sample[0]+','+sample[1]+','+sample[2]+')')
+    shade.addColorStop(a,'rgb('+sampleAt(px,py)+')')
    }
    ctx.fillStyle=shade;ctx.fill(path('M207 194Q215 182 242 185L249 200L214 209Z'))
   }
   ctx.save();ctx.translate(cx,cy);ctx.rotate(-.33)
   const wash=ctx.createRadialGradient(0,0,17,0,0,29)
-  const sample=src.getImageData(cx+70+12,cy-7,1,1).data
-  const tone=sample[0]+','+sample[1]+','+sample[2]
+  const tone=sampleAt(cx+12,cy-7)
   wash.addColorStop(0,'rgba('+tone+',1)');wash.addColorStop(1,'rgba('+tone+',0)')
   ctx.fillStyle=wash;ctx.fillRect(-30,-18,60,46)
   ctx.strokeStyle='#251221';ctx.lineWidth=4;ctx.lineCap='round'
   ctx.stroke(path(first?'M-18 2Q-4 -9 12 1M-17 1l-5 -3':'M-12 1Q0 -9 13 1'))
   ctx.restore()
  }
+ // Keep the home sky transparent. Bake the stationary silhouette once,
+ // leaving the loose curls and wrist strap free to move over the starfield.
+ const cutout=home?document.createElement('canvas'):null
+ if(cutout){
+  cutout.width=w;cutout.height=h
+  const base=cutout.getContext('2d')!
+  base.translate(-x,-y)
+  for(const shape of [body,face]){
+   base.save();base.clip(shape,'evenodd');base.drawImage(art,-70,0);base.restore()
+  }
+  fit(base,v.body,337,595)
+ }
  return (t:number,age:number,still=false)=>{
   const beat=age>=0&&age<1?Math.sin(Math.PI*age)**2:0
   ctx.setTransform(1,0,0,1,-x,-y);ctx.clearRect(x,y,w,h)
-  if(scene){
+  if(cutout){
+   ctx.drawImage(cutout,x,y)
+   for(const [shape,px,py,a] of [[strap,101,410,.066*Math.sin(t*2.7)+beat*.26],[curl,200,265,.074*Math.sin(t*2.1)+beat*.13],[lock,396,240,-.095*Math.sin(t*2.1+.65)-beat*.19]] as const){
+    ctx.save();pivot(px,py,still?0:a);layer(shape);ctx.restore()
+   }
+  }else if(scene){
    ctx.drawImage(art,-70,0)
    if(still)return
    // Cover only the moving strands and tether beneath their independent pivots.
@@ -77,7 +102,7 @@ export function studio(canvas:HTMLCanvasElement,img:HTMLImageElement,v:RigAppear
     ctx.save();ctx.beginPath();ctx.rect(-50,p===strap?415:p===curl?268:241,710,240);ctx.clip();ctx.fillStyle=ctx.strokeStyle=col;ctx.lineWidth=5;ctx.fill(p);ctx.stroke(p);ctx.restore()
    }
   }else {layer(body);layer(strap);layer(curl);layer(lock);layer(face);if(!portrait)fit(ctx,v.body,320,595);return}
-  if(scene){
+  if(scene&&!home){
    ctx.save();ctx.globalCompositeOperation='screen'
    for(let i=0;i<3;i++){
     const glow=ctx.createRadialGradient(0,0,0,0,0,1)
@@ -86,9 +111,11 @@ export function studio(canvas:HTMLCanvasElement,img:HTMLImageElement,v:RigAppear
    }
    ctx.restore()
   }
+  if(!home){
   ctx.save();ctx.beginPath();ctx.rect(30,412,120,87);ctx.clip();pivot(101,410,still?0:.066*Math.sin(t*2.7)+beat*.26);layer(strap);ctx.restore()
   ctx.save();ctx.beginPath();ctx.rect(160,263,60,76);ctx.clip();pivot(200,265,still?0:.074*Math.sin(t*2.1)+beat*.13);layer(curl);ctx.restore()
   ctx.save();ctx.beginPath();ctx.rect(350,237,85,72);ctx.clip();pivot(396,240,still?0:-.095*Math.sin(t*2.1+.65)-beat*.19);layer(lock);ctx.restore()
+  }
 
   if(still)return
   const blink=(t+1.9)%4.8<.125

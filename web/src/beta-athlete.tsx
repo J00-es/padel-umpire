@@ -17,19 +17,22 @@ function Illustrated({value,portrait,action,interactive,es,ready}:AthleteProps){
   const quiet=()=>reduce.matches||!!button?.closest('.beta-still')
   const abort=()=>{if(!stopped){fail(true);ready?.()}}
   let draw:((t:number,age:number,still:boolean)=>void)|undefined
+  const host=el.closest('.presentation-beta')
   let visible=true
   function loop(now:number){
    frame=0
-   if(!visible||!draw||stopped)return
-   if(now-last>40||quiet()){draw(now/1000,(now-hit)/1000,quiet());last=now}
-   if(!quiet())frame=requestAnimationFrame(loop)
+   if(!visible||!draw||stopped||host?.classList.contains("pp-resizing"))return
+   const still=quiet(),age=(now-hit)/1000
+   if(now-last>(age<1.1?40:76)||still){
+    draw(now/1000,age,still);last=now
+   }
+   if(!still)frame=requestAnimationFrame(loop)
   }
   function wake(){if(!frame&&interactive&&!stopped&&draw)frame=requestAnimationFrame(loop)}
   const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;if(visible)wake()})
   const mutation=new MutationObserver(wake)
   if(interactive){
    observer.observe(el)
-   const host=el.closest('.presentation-beta')
    if(host)mutation.observe(host,{attributes:true,attributeFilter:['class']})
    reduce.addEventListener('change',wake)
   }
