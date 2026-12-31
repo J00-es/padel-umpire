@@ -36,6 +36,7 @@ jobs:
       - name: Verify the phone UI includes Arcade and online activity
         run: |
           grep -q 'beta-home' web/dist/assets/index-*.js
+          grep -q 'pp-pick' web/dist/assets/index-*.js
           grep -q '/api/social' web/dist/assets/index-*.js
       - name: Watch protocol, UI, perspective and scoring tests
         run: ./gradlew --no-daemon :engine:jvmTest :watchshared:test :wear:testDebugUnitTest

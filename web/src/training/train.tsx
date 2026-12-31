@@ -433,6 +433,15 @@ function Player(p: { lg: Lg; draft: Draft; finish: (seconds: number) => void; qu
   const phase = showing.phase === 'warm' ? t(W.warmup) : showing.phase === 'cool' ? t(W.cool) : t(W.round, showing.round, showing.rounds)
   const ex = EXI[showing.ex]
   const amountLine = (x: typeof s) => x.kind === 'reps' ? `${x.amount} ${t(W.reps)}${x.side ? ' · ' + t(W.each) : ''}` : `${x.amount} ${t(W.secs)}${x.side ? ' · ' + t(W.each) : ''}`
+  useEffect(()=>{
+    const detail=[paused?'paused':mode,t(ex.name),timed?mmss(left):amountLine(s),phase].join('|')
+    window.dispatchEvent(new CustomEvent('pp-drill',{detail}))
+  },[mode,left,i,paused])
+  useEffect(()=>{
+    const toggle=(e:Event)=>setPaused((e as CustomEvent).detail==='pause')
+    window.addEventListener('pp-drill-control',toggle)
+    return ()=>{window.removeEventListener('pp-drill-control',toggle);window.dispatchEvent(new CustomEvent('pp-drill',{detail:''}))}
+  },[])
   const pct = ((i + (mode === 'work' ? 0.5 : mode === 'rest' ? 1 : 0)) / steps.length) * 100
 
   return (

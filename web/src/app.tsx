@@ -336,13 +336,42 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       .then(a => { if (live) setWatchAv(a) })
     return () => { live = false }
   }, [avKey])
-  const avRef = useRef(watchAv); avRef.current = watchAv
-  useEffect(() => { publishWatch(watchScore(settings, view, watchAv)) }, [view, settings, watchAv, theme])
+  const [draft,setDraft]=useState('')
+  const [drill,setDrill]=useState('')
+  const [linked,setLinked]=useState(false)
+  const lastWatch=useRef(0)
+  useEffect(()=>{
+    if(!inApp)return
+    const update=(e:Event)=>setDrill((e as CustomEvent).detail)
+    window.addEventListener('pp-drill',update)
+    const timer=setInterval(()=>setLinked(Date.now()-lastWatch.current<26000),4000)
+    return ()=>{clearInterval(timer);window.removeEventListener('pp-drill',update)}
+  },[])
+  const stage=screen==='score' ? (view.askServe?'serve':'score') :
+    screen==='paused'&&pausedFrom==='score'?'paused':
+    screen==='setup'||screen==='add'||screen==='vs'?screen:
+    view.rallies>0&&!view.winner?'score':screen==='train'?'train':'home'
+  const wrist={...watchScore(settings,view,watchAv),stage,drill:stage==='train'?drill:'',draft:stage==='serve'?draft:'',
+    formatLabel:settings.setsToWin===1?'1 set':'Best of '+((settings.setsToWin||2)*2-1)}
+  const wristRef=useRef(wrist);wristRef.current=wrist
+  useEffect(()=>{publishWatch(wrist)},[view,settings,watchAv,theme,stage,drill,draft])
+  useEffect(()=>{if(stage!=='serve')setDraft('')},[stage,view.id])
   const goRef = useRef<(to: Screen) => void>(() => {})
   useEffect(() => onWatch(cmd => {
     const a = actRef.current, v = viewRef.current, s = sRef.current
     const team = (t: string): Team => t === 'them' ? 'THEM' : 'US'
     const [verb, x, y, z] = cmd.split(':')
+    lastWatch.current=Date.now();setLinked(true)
+    const w=wristRef.current
+    if(verb==='pick'){
+      if(w.stage==='serve'&&v.askServe&&cmd.split(':').slice(2).join(':')===String(v.id)+'|'+w.draft)
+        window.dispatchEvent(new CustomEvent('pp-pick',{detail:x}))
+      else publishWatch(w,true)
+      return
+    }
+    if(verb==='drill'){if(w.stage==='train')window.dispatchEvent(new CustomEvent('pp-drill-control',{detail:x}));return}
+    if(verb==='resume'){if(w.stage==='paused')goRef.current('score');return}
+    if(['point','undo','edit'].includes(verb)&&w.stage!=='score'){publishWatch(w,true);return}
     switch (verb) {
       case 'point': if (!v.winner && !v.askServe) a.tap(team(x)); break
       case 'undo': a.undo(); break
@@ -375,7 +404,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
         break
       case 'vol': announcer.loudness = Math.min(400, Math.max(25, announcer.loudness + (x === '-' ? -25 : 25))); a.read(); break
       case 'lang': if (LANGS.some(l => l.id === x)) a.settings({ voiceLanguage: x }); break
-      case 'hello': publishWatch(watchScore(s, v, avRef.current), true); break
+      case 'hello': publishWatch(wristRef.current, true); break
     }
   }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }), [])
   // Live score sharing: the score goes to the relay, and taps from other phones score here (with the rally count
@@ -496,7 +525,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'setup': body=<MatchSetup s={settings} back={()=>go('home')} apply={patch=>{act.settings(patch);go('add')}}/>;break
     case 'add': body = <AddPlayers {...common} act={act} back={goBack} />; break
     case 'vs': body = <Vs cup={!!pendingCompetition} s={pendingCompetition?{...settings,...pendingCompetition.patch}:settings} play={startMatch} />; break
-    case 'score': body = <Score s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
+    case 'score': body = <Score setDraft={setDraft} s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
     case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} mode={mode} setMode={setMode} calm={calm} setCalm={setCalm} />; break
     case 'share': body = <ShareScreen s={settings} share={share} setShare={setShare} watchers={watchers} back={goBack} say={say} />; break
     case 'follow': body = followCode && <LiveView s={settings} code={followCode} back={() => go('home')} />; break
@@ -524,6 +553,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   }
   return (
     <div class={`app ${beta&&calm?'beta-still':''} ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${mode==='arcade' ? 'presentation-arcade presentation-beta' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
+      {inApp&&['home','setup','add','paused'].includes(screen)&&<div style={{position:'fixed',zIndex:12,top:'max(1px,env(safe-area-inset-top))',left:'50%',transform:'translateX(-50%)',fontSize:10,fontWeight:800,pointerEvents:'none',color:linked?'#75ffc0':'#ded6ef',background:'#0a0923',padding:'1px 6px',borderRadius:9}}>{linked?'● Watch linked':'○ Watch offline'}</div>}
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
       {beta && screen!=='social'?<PrivateComposer/>:<ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />}
@@ -1435,7 +1465,7 @@ const stop = (e: Event) => e.stopPropagation()
 /** How far a finger moves for one step of the slot machine. */
 const STEP_PX = 44
 
-function FirstPick({s,choose,skip}:{s:S;choose:(team:Team,us?:PlayerSide,them?:PlayerSide)=>void;skip:()=>void}){
+function FirstPick({s,choose,skip,sync}:{sync:(d:string)=>void;s:S;choose:(team:Team,us?:PlayerSide,them?:PlayerSide)=>void;skip:()=>void}){
  const [first,setFirst]=useState<Team>()
  const [picks,setPicks]=useState<Partial<Record<Team,PlayerSide>>>({})
  const teams=displayTeams(true)
@@ -1444,6 +1474,22 @@ function FirstPick({s,choose,skip}:{s:S;choose:(team:Team,us?:PlayerSide,them?:P
  const ok=!!first&&teams.every(t=>!serverPlayers(s,t).length||selected(t))
  const order=(t:Team)=>serverPlayers(s,t).sort((a,b)=>Number(b.side===selected(t))-Number(a.side===selected(t)))
  const sequence=first?[order(first)[0],order(second)[0],order(first)[1],order(second)[1]]:[]
+ const snapshot=[first||'',picks.US||'',picks.THEM||''].join(',')
+ useEffect(()=>{sync(snapshot)},[snapshot])
+ useEffect(()=>{
+   function receive(e:Event){
+     const x=(e as CustomEvent).detail
+     if(x==='start'){if(ok&&first)choose(first,selected('US'),selected('THEM'));return}
+     if(x==='reset'){setFirst(undefined);setPicks({});return}
+     if(!/^[0-3]$/.test(x))return
+     const t:Team=Number(x)<2?'US':'THEM'
+     const side=Number(x)%2?'RIGHT':'LEFT'
+     if(!first)setFirst(t)
+     setPicks({...picks,[t]:side})
+   }
+   window.addEventListener('pp-pick',receive)
+   return ()=>window.removeEventListener('pp-pick',receive)
+ })
  const title=!first?tr(s,'WHO SERVES FIRST?','¿QUIÉN SACA PRIMERO?'):!ok?tr(s,'WHO SERVES SECOND?','¿QUIÉN SACA SEGUNDO?'):tr(s,'SERVICE ORDER','ORDEN DE SAQUE')
  return <div class="dim pp-pick" role="dialog" aria-modal="true" data-test="serveFirst"><Bg/><div class="pp-local">
  <div class="sf-top"><h2 class="it" aria-live="polite">{title}</h2><button class="sf-skip it" onClick={skip}>{tr(s,'SKIP','SALTAR')}</button></div>
@@ -1454,7 +1500,7 @@ function FirstPick({s,choose,skip}:{s:S;choose:(team:Team,us?:PlayerSide,them?:P
  {first&&<button class="reverse-order" onClick={()=>setFirst(second)}>{tr(s,'Swap order','Invertir orden')}</button>}</div>
  <button class="run it" disabled={!ok} onClick={()=>ok&&first&&choose(first,selected('US'),selected('THEM'))}>{tr(s,'START MATCH','EMPEZAR')} ▶</button></div></div>
 }
-function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
+function Score(p: { setDraft:(d:string)=>void; s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
   const vp = useViewport()
   const court = isCourt(p.theme)
@@ -1722,7 +1768,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
           <button class="server-picker-cancel" onClick={() => setEditingServer(null)}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
         </div>
       </div>}
-      {v.askServe && !editing && (presentationMode()==='arcade'?<FirstPick s={s} choose={(t,us,them)=>{if(us||them)act.settings({lineup:{...s.lineup,...(us?{firstServerUs:us}:{}),...(them?{firstServerThem:them}:{})}});act.firstServer(t)}} skip={()=>act.skipServe()}/>:<ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={redFirst?C.blue:colA} colorB={redFirst?C.red:colB} portrait={vp.portrait} nearTeam={holderTeam(s)} redFirst={redFirst} clicker
+      {v.askServe && !editing && ((presentationMode()==='arcade'||inApp)?<FirstPick key={v.id} sync={p.setDraft} s={s} choose={(t,us,them)=>{if(us||them)act.settings({lineup:{...s.lineup,...(us?{firstServerUs:us}:{}),...(them?{firstServerThem:them}:{})}});act.firstServer(t)}} skip={()=>act.skipServe()}/>:<ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={redFirst?C.blue:colA} colorB={redFirst?C.red:colB} portrait={vp.portrait} nearTeam={holderTeam(s)} redFirst={redFirst} clicker
         choose={t => act.firstServer(t)} skip={() => act.skipServe()} />)}
       {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} redFirst={redFirst}
         save={json => act.setScore(json)} close={() => setEditing(null)} />}

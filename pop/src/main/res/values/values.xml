@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PadelPop 4</string>
+    <string name="app_name">PadelPop</string>
     <color name="bg">#0B0A16</color>
     <color name="icon_bg">#3534F8</color>
     <style name="Theme.Pop" parent="android:Theme.Material.NoActionBar">
