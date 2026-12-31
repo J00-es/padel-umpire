@@ -91,3 +91,15 @@
  .beta-hub{grid-template-columns:minmax(298px,48%) minmax(0,1fr)}
  .beta-home .beta-actions nav button{font-size:9px}
 }
+
+button.install-btn.platform-badge{
+ display:flex;align-items:center;justify-content:center;gap:10px;box-sizing:border-box;
+ width:min(100%,210px);margin-inline:auto;padding:5px 10px;height:auto;min-height:52px;
+ background:#050505;color:white;border:1px solid #999;border-radius:11px;
+ font:600 21px/1.05 Arial,sans-serif;letter-spacing:-.4px;text-transform:none;text-align:left
+}
+button.install-btn.platform-badge svg{width:29px;height:29px;flex:none}
+button.install-btn.platform-badge.android-mark svg{color:#51e696}
+button.install-btn.platform-badge span{min-width:min(112px,70%)}
+button.install-btn.platform-badge small{display:block;font:500 11px/1.25 Arial,sans-serif;letter-spacing:.1px}
+.world-nav-utilities button.install-btn.platform-badge{min-height:43px;font-size:17px;padding:3px 7px}

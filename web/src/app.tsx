@@ -815,9 +815,9 @@ function InstallButton(p: { s: S }) {
   }
   return (
     <>
-      <button class="install-btn it" onClick={click}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" /></svg>
-        {tr(s, `INSTALL ON ${device.toUpperCase()}`, `INSTALAR EN ${device.toUpperCase()}`)}
+      <button class="install-btn platform-badge" onClick={click}>
+        {ios ? <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.3 1c.1 2.6-2 5.2-4.8 5.1C12.4 3.6 14.6 1.2 17.3 1ZM20.9 8.7c-3.7 2.1-3.5 7.3.6 9-1 2.5-2.9 5.6-5 5.3-1.6-.2-2.2-1.3-4.6-.9-1.8.4-3 1.8-4.9.2C3.2 19.1 1 11.6 4.7 8c2.6-2.6 5-1.5 7.4-.7 2.1 0 5.6-2.9 8.8 1.4Z"/></svg> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" /></svg>}
+        <span><small>{tr(s,'Add to Home Screen','Añadir a inicio')}</small>{ios ? device : tr(s,'Web app','App web')}</span>
       </button>
       {help && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setHelp(false)}>
@@ -854,7 +854,7 @@ function AndroidAppButton(p: { s: S }) {
   const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 9h12v8a1.5 1.5 0 0 1-1.5 1.5H15V21a1.2 1.2 0 0 1-2.4 0v-2.5h-1.2V21A1.2 1.2 0 0 1 9 21v-2.5H7.5A1.5 1.5 0 0 1 6 17zm-2.2 0a1.2 1.2 0 0 1 1.2 1.2v5a1.2 1.2 0 0 1-2.4 0v-5A1.2 1.2 0 0 1 3.8 9m16.4 0a1.2 1.2 0 0 1 1.2 1.2v5a1.2 1.2 0 0 1-2.4 0v-5A1.2 1.2 0 0 1 20.2 9M8.2 3.1l1.1 1.8A6.4 6.4 0 0 1 12 4.3c1 0 1.9.2 2.7.6l1.1-1.8a.4.4 0 0 1 .7.4l-1.1 1.8A5.9 5.9 0 0 1 18 8H6a5.9 5.9 0 0 1 2.6-2.7L7.5 3.5a.4.4 0 0 1 .7-.4M9.5 6a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4m5 0a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4" /></svg>
   return (
     <>
-      <button class="install-btn it" onClick={() => setOpen(true)}>{icon}{tr(s, 'GET THE ANDROID APP', 'DESCARGAR APP ANDROID')}</button>
+      <button class="install-btn platform-badge android-mark" onClick={() => setOpen(true)}>{icon}<span><small>{tr(s,'Download APK','Descargar APK')}</small>Android</span></button>
       {open && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setOpen(false)}>
           <div class="dlg ok" role="dialog" aria-modal="true">
@@ -887,7 +887,7 @@ function WatchAppButton(p: { s: S }) {
   const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 2h6l1 4M9 2 8 6m1 16h6l1-4m-7 4-1-4" /><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" /><path d="M12 9.5V12l1.6 1" stroke="#1a1033" /></svg>
   return (
     <>
-      <button class="install-btn it" onClick={() => setOpen(true)}>{icon}{tr(s, 'GET THE WATCH APP', 'APP PARA EL RELOJ')}</button>
+      <button class="install-btn platform-badge" onClick={() => setOpen(true)}>{icon}<span><small>{tr(s,'Download APK','Descargar APK')}</small>Wear OS</span></button>
       {open && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setOpen(false)}>
           <div class="dlg ok" role="dialog" aria-modal="true">
