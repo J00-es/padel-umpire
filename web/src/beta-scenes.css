@@ -32,47 +32,9 @@
 .pp-round strong{font-size:34px}.pp-round span{color:white;background:#0b211e;padding:5px 15px;border-radius:20px}.pp-round b{max-width:79%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp-round b:last-child,.pp-round strong:last-of-type{color:#92ddff}
 @media(max-height:500px){.presentation-beta .world-settings-menu .mid-col>.pp-art{display:none}.presentation-beta .beta-sheet .pp-art{height:82px}}
-.ready-select .pop-scroll{display:flex;flex-direction:column;gap:12px;width:100%;margin:auto;max-width:1450px;padding:12px clamp(14px,4vw,48px);background:radial-gradient(ellipse at 30% 26%,#4b268454,transparent 58%)}
-.ready-select .pop-scroll>*{flex-shrink:0}
-.ready-wrap,.ready-controls{display:grid;align-content:start;gap:12px;min-width:0;grid-template-columns:100%}
 .ready-court{position:relative;overflow:hidden;border-radius:14px;background:url('/beta/arena.webp') top center/100% auto;aspect-ratio:1536/548;align-self:start}
 .ready-court canvas{display:block;width:100%}
 .ready-court button{position:absolute;top:17%;width:17%;height:68%;background:transparent;border:none;border-radius:16px}
-.ready-controls section>div,.ready-actions{display:flex;gap:10px}
-.ready-seat,.ready-actions button,.ready-rules{flex:1;min-width:0;color:white;background:#211a43db;border:1px solid #ffffff2a;border-radius:15px;min-height:45px;padding:8px;font-size:15px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ready-seat[aria-pressed=true]{border-color:#eaff14;background:#372563}
-.ready-team{font:bold 12px system-ui;letter-spacing:1.4px;color:#c7b9ee;text-transform:uppercase;background:none;border:0;padding:4px 0 10px}
-.ready-choices{padding:10px 0;background:#120d2b88;border-radius:16px}
-.ready-choices .cs-grid{gap:4px;max-height:225px;overflow:auto}
-.ready-choices .cs-tile{width:min(20vw,78px);font-size:11px}
-.ready-choices .cs-plus{height:54px;width:54px}
-.ready-actions{padding:8px 8px 0;gap:4px}
-.ready-actions button{font-size:12px}
-.ready-rules{padding:0;white-space:normal}
-.ready-rules summary{cursor:pointer;position:relative;list-style:none;padding:14px 16px}
-.ready-rules summary:after{content:'›';position:absolute;top:25%;right:16px;font-size:24px;color:#eaff14}
-.ready-rules small{display:block;color:#cebfeb;margin-top:5px}
-.ready-rules .rules-box{padding:0 10px 10px}
-.ready-select .add-foot{margin-top:auto;position:sticky;bottom:0;background:linear-gradient(transparent,#0b0720);padding:10px 0;z-index:6}
-.ready-select .add-foot .start-btn{width:100%;border-radius:100px;clip-path:none;background:#ebff16;min-height:54px;color:#130f26;justify-content:center;transform:none}
-@media(min-width:650px) and (orientation:landscape){
- .ready-wrap{grid-template-columns:1.7fr minmax(330px,1fr);gap:26px}
- .ready-court{position:sticky;top:10px}
- .ready-select .add-foot{width:38%;align-self:end}
-}
-.presentation-beta .ready-select .pop-bg{background:radial-gradient(ellipse at 38% 36%,#2c1a60,#120c32 62%,#090721)}
-.presentation-beta .ready-select .pop-bg i{opacity:.08;filter:blur(20px)}
-.ready-select .ready-team{font:700 12px system-ui;letter-spacing:1.45px}
-.ready-select .ready-rules summary{color:white;opacity:1;font-size:16px}
-.ready-select .ready-rules summary small{font:600 13px system-ui}
-.ready-select .add-foot{background:none}
-.ready-select .add-foot .start-btn{box-shadow:0 4px #a0ad12,0 0 25px #eaff142e}
-.ready-select .ready-choices .cs-grid{padding-top:5px}
-.ready-select .ready-rules .stepper{background:linear-gradient(120deg,#302056,#17112c);border-radius:14px;border:1px solid #ac8aff42}
-.ready-select .ready-rules .st-l{white-space:normal;line-height:1.05;font-size:12px}
-.ready-select .ready-rules .st-v{font-size:clamp(10px,3vw,16px)}
-.ready-select .ready-rules .st-b{border-radius:10px}
-.ready-select .ready-team,.ready-select .ready-rules summary small{font-family:Rubik,sans-serif}
 .pp-pick .pick-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#fff;overflow-wrap:anywhere;font-size:14px}
 .pp-pick .pick-heading small{white-space:nowrap;color:#eaff14}
 .pp-pick .reverse-order{flex:none;padding:10px;border-radius:20px;background:#302156;color:white;border:1px solid #9b84d2;font-weight:700}
@@ -84,4 +46,3 @@
 .presentation-beta .pp-pick .pick-heading small{font:700 13px Rubik,sans-serif}
 .presentation-beta .pp-pick .pp-local{grid-template-columns:minmax(0,1fr)}
 .presentation-beta .pp-pick .pp-list{grid-template-columns:repeat(2,minmax(0,1fr))}
-@media(max-height:500px) and (orientation:landscape){.ready-select .add-foot{position:static}.ready-select .pop-scroll{padding:8px 14px}.ready-wrap{gap:14px}.ready-controls{gap:6px}.ready-select .ready-team{padding:1px 0 4px}.ready-seat{min-height:40px}.ready-select .ready-rules summary{padding:9px 14px}}

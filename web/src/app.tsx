@@ -935,16 +935,12 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     world&&isProfileName(n)?profileLook(me,kit):rosterLook(n, kit, fb, me.name && n === me.name.toUpperCase() ? profileLook(me, kit) : undefined)
   // Display red (THEM) first in the world preview, while preserving the engine's US=blue / THEM=red identity.
   const kitOf = (i: number) => (world ? i < 2 : i >= 2) ? [C.red, C.redDeep] : [C.blue, C.blueDeep]
-  const beta=presentationMode()==='beta'
-  const [picking,setPicking]=useState(names.includes(''))
-  const chooseSeat=(i:number)=>{setAt(i);setPicking(true)}
   const pick = (name: string) => {
     const a = names.slice()
     const prev = a.indexOf(name)
     if (prev >= 0 && prev !== at) a[prev] = a[at]
     a[at] = name
     setNames(a)
-    if(beta)setPicking(a.includes(''))
     for (let k = 1; k <= 4; k++) { const j = (at + k) % 4; if (!a[j]) { setAt(j); return } }
   }
   const tapSlot = (i: number) => {
@@ -1039,35 +1035,10 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
     </div>
   )
   return (
-    <div class={`pop ${beta?'ready-select':world?'world-select':''}`}>
+    <div class={`pop ${world?'world-select':''}`}>
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
-        {beta?<div class="ready-wrap">
-          <ReadyCourt players={names.map((n,i)=>n?{...readAppearance(avatarKey(n),look(n,kitOf(i)[0],n)),kit:kitOf(i)[0]}:null)} choose={chooseSeat}/>
-          <div class="ready-controls">
-          {[0,2].map(j=>{
-            const key=j===0?'them':'us'
-            const custom=local.get<Record<string,string>>('teams',{})[key]?.trim()
-            const label=custom||(j===0?tr(s,'Team Red','Equipo rojo'):tr(s,'Team Blue','Equipo azul'))
-            return <section>
-             <button class="ready-team" onClick={()=>{
-              const n=window.prompt(tr(s,'Team name','Nombre del equipo'),custom||'')
-              if(n!==null){local.set('teams',{...local.get('teams',{}),[key]:n.trim().slice(0,14)});setVer(x=>x+1)}
-             }}>{j===0?tr(s,'Left','Izquierda'):tr(s,'Right','Derecha')} · {label} ✎</button>
-             <div>{[j,j+1].map(i=><button class="ready-seat" aria-pressed={i===at&&picking} onClick={()=>chooseSeat(i)}>
-             {names[i]?<NameFlag name={names[i]} country={playerCountry(names[i])} lg={s.language}/>:tr(s,'Choose P','Elegir P')+(i+1)}</button>)}</div>
-            </section>
-          })}
-          {picking&&<div class="ready-choices">
-            <div class="cs-grid" role="list">{entries.map(tile)}
-             <button class="cs-tile add" onClick={()=>setSheet({})}><span class="cs-plus it">+</span><span class="cs-tn it">{tr(s,'ADD PLAYER','AÑADIR')}</span></button>
-            </div>
-            {names[at]&&<div class="ready-actions"><button onClick={()=>setSheet({entry:entries.find(e=>e.name===names[at])})}>{tr(s,'Edit','Editar')} · {names[at]}</button><button onClick={()=>tapSlot(at)}>{tr(s,'Remove','Quitar')}</button><button onClick={()=>setPicking(false)}>{tr(s,'Done','Listo')}</button></div>}
-          </div>}
-          <details class="ready-rules"><summary><span class="it">{kindLabel(s,s.matchKind||'FRIENDLY')} · {setsLabel(s,sets)}</span><small>{ruleLabel(s,s.deuceRule)}</small></summary>{rules}</details>
-          </div>
-        </div>:<>
         <div class={`cs-arena ${v.portrait ? 'tall' : ''} ${world ? 'world-arena' : ''}`}>
           <div class="cs-bg" aria-hidden="true"><i class="cs-beam1" /><i class="cs-beam2" /></div>
           <div class="cs-floor" style={{ height: Math.round(fsz * (world ? 1.74 : 1.12)) }}>
@@ -1101,9 +1072,8 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
           </div>
         </div>
         {rules}
-        </>}
         <div class="add-foot">
-          <button class="start-btn it" onClick={start}>{beta?tr(s,'START MATCH','EMPEZAR PARTIDO'):tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
+          <button class="start-btn it" onClick={start}>{tr(s, 'START', 'EMPEZAR')} <Play size={22} /></button>
         </div>
       </div>
       {sheet && <PlayerSheet s={s} entry={sheet.entry} close={() => setSheet(null)}
