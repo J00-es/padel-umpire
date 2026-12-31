@@ -673,7 +673,11 @@ function BetaHome(p: HomeProps) {
             <button onClick={()=>go('competition')}>{tr(s,'Match Club','Club de partidos')}</button>
           </div>
           <nav aria-label={tr(s,'Main navigation','Navegación principal')}>
+            <button class="beta-score" onClick={()=>p.live?go('paused'):p.quick()}><svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.live?'M3 8h18M3 16h18M8 5v6M16 13v6':'M14 2 4 14h7l-1 8 10-12h-7z'}/></svg>{p.live?tr(s,'Settings','Ajustes'):tr(s,'Score','Marcar')}</button>
             <button onClick={()=>go('train')}><svg viewBox="0 0 24 24"><path d="M3 9v6m4-9v12m10-12v12m4-9v6M7 12h10"/></svg>{tf(s.language,TW.tile)}</button>
+            <button class="beta-add" aria-label={p.live?title:tr(s,'Create match','Crear partido')} onClick={()=>p.live?start():go('setup')}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.live?'M6 4l13 8-13 8z':'M12 4v16M4 12h16'}/></svg>
+            </button>
             <button onClick={()=>go('social')}><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg>{tr(s,'Activity','Actividad')}</button>
             <button onClick={()=>go('history')}><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4m8-4v4"/></svg>{tr(s,'Matches','Partidos')}</button>
             <button onClick={()=>go('paused')}><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18M8 5v6M16 13v6"/></svg>{tr(s,'Settings','Ajustes')}</button>
@@ -690,6 +694,10 @@ function BetaHome(p: HomeProps) {
       </dialog>
       <dialog class="play-sheet beta-sheet" ref={tools} aria-label={tr(s,'Menu','Menú')} onClick={e=>{if(e.target===tools.current)tools.current?.close()}}>
         <div><header><h2 class="it">PadelPop</h2>{close(tools)}</header>
+          <div class="beta-more">
+            {select(tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Local players, cups and standings','Jugadores y torneos locales'),()=>go('competition'))}
+            {!p.live && <Lobby join onGo={()=>go('add')}/>}
+          </div>
           {select(tr(s,'SETTINGS','AJUSTES'),tr(s,'Mode, rules and controls','Modo, reglas y controles'),()=>go('paused'))}
           {select(tr(s,'MY AVATAR','MI AVATAR'),tr(s,'Customize on this device','Personaliza en este dispositivo'),()=>go('card'))}
           {account?select(tr(s,'SIGN OUT','SALIR'),'@'+account.handle,()=>{tools.current?.close();void signOut()}):select(tr(s,'SIGN IN','ENTRAR'),'PadelPop',p.signIn)}

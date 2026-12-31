@@ -76,3 +76,19 @@
 .presentation-beta .pp-create .pp-banner.match{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:16px;gap:6px}
 .presentation-beta .pp-create .pp-banner.match>*{max-width:41%;text-align:left;line-height:1.15}
 .presentation-beta .pp-create .pp-banner.match small{font:600 13px/1.35 Rubik,sans-serif;color:#f1edff}
+
+.beta-home .beta-actions nav :is(.beta-score,.beta-add),.beta-more{display:none}
+@media (max-width:760px) and (orientation:portrait),(max-width:1000px) and (max-height:520px) and (orientation:landscape){
+ .beta-actions :is(.beta-start,.beta-pair),.beta-home .beta-actions nav button:last-child{display:none}
+ .beta-more{display:contents}
+ .beta-home .beta-actions nav{display:grid;grid-template-columns:1fr 1fr 1.48fr 1fr 1.16fr;align-items:center;padding:7px 4px;gap:1px;border-radius:24px;border:1px solid #ad91ff61;background:#100929f5;box-shadow:0 8px 24px #06022180;position:relative;z-index:5}
+ .beta-home .beta-actions nav button{min-width:0;min-height:49px;gap:4px;padding:0;font-size:clamp(9px,2.4vw,12px);grid-row:1}
+ .beta-home .beta-actions nav svg{width:22px;height:22px}
+ .beta-home .beta-actions nav .beta-score{display:grid;grid-column:1}
+ .beta-home .beta-actions nav .beta-add{display:grid;grid-column:3;background:#e8ff19;color:#120c29;border-radius:40px;box-shadow:0 4px #90a607,0 0 18px #eeff292e;margin-bottom:3px;min-height:46px}
+ .beta-home .beta-actions nav .beta-add svg{stroke-width:3;width:30px;height:30px}
+}
+@media (orientation:landscape) and (max-width:1000px) and (max-height:520px){
+ .beta-hub{grid-template-columns:minmax(298px,48%) minmax(0,1fr)}
+ .beta-home .beta-actions nav button{font-size:9px}
+}
