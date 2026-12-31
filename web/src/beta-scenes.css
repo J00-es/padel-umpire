@@ -32,17 +32,47 @@
 .pp-round strong{font-size:34px}.pp-round span{color:white;background:#0b211e;padding:5px 15px;border-radius:20px}.pp-round b{max-width:79%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp-round b:last-child,.pp-round strong:last-of-type{color:#92ddff}
 @media(max-height:500px){.presentation-beta .world-settings-menu .mid-col>.pp-art{display:none}.presentation-beta .beta-sheet .pp-art{height:82px}}
-.ready-court{position:relative;overflow:hidden;border-radius:14px;background:url('/beta/arena.webp') top center/100% auto;aspect-ratio:1536/548;align-self:start}
-.ready-court canvas{display:block;width:100%}
-.ready-court button{position:absolute;top:17%;width:17%;height:68%;background:transparent;border:none;border-radius:16px}
 .pp-pick .pick-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;color:#fff;overflow-wrap:anywhere;font-size:14px}
 .pp-pick .pick-heading small{white-space:nowrap;color:#eaff14}
 .pp-pick .reverse-order{flex:none;padding:10px;border-radius:20px;background:#302156;color:white;border:1px solid #9b84d2;font-weight:700}
 .pp-pick .pp-list button[aria-pressed=true]{background:#eaff14;color:#110b28}
-@media(max-height:610px){.pp-pick .pick-banner{display:none}}
-.presentation-beta .pp-pick .ready-court button{width:17%;min-height:0;background:transparent;border:0;padding:0}
 .presentation-beta .pp-pick .pick-heading button.reverse-order{width:auto;font:700 13px Rubik,sans-serif;min-height:40px;padding:8px 11px}
 .presentation-beta .pp-pick .pick-heading{font:600 14px/1.5 Rubik,sans-serif}
 .presentation-beta .pp-pick .pick-heading small{font:700 13px Rubik,sans-serif}
 .presentation-beta .pp-pick .pp-local{grid-template-columns:minmax(0,1fr)}
 .presentation-beta .pp-pick .pp-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Beta setup screens share Home's two repeating tiles, even over live scoring. */
+.app.presentation-beta :is(.pp-pick,.rig-editor,.pp-create,.cs-sheet-bg)>.pop-bg{background:radial-gradient(ellipse at 68% 60%,#321469,#10092b 65%,#080521)}
+.app.presentation-beta :is(.pp-pick,.rig-editor,.pp-create,.cs-sheet-bg)>.pop-bg i{display:none}
+.app.presentation-beta.web-no-stars :is(.pp-pick,.rig-editor,.pp-create)>.pop-bg::before,
+.app.presentation-beta.web-no-stars :is(.pp-pick,.rig-editor,.pp-create)>.pop-bg::after{content:''}
+@media(prefers-reduced-motion:no-preference){
+ .app.presentation-beta.web-no-stars:not(.beta-still) :is(.pp-pick,.rig-editor,.pp-create)>.pop-bg::before,
+ .app.presentation-beta.web-no-stars:not(.beta-still) :is(.pp-pick,.rig-editor,.pp-create)>.pop-bg::after{animation:pop-star-drift var(--star-time) linear infinite}
+}
+.presentation-beta .cs-sheet-bg>.rig-sheet{position:relative;z-index:1}
+.presentation-beta .pp-pick{padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));overflow:auto;isolation:isolate}
+.presentation-beta .pp-pick>.pp-local{position:relative;z-index:1;width:min(100%,600px);padding:0;gap:clamp(10px,2dvh,20px)}
+.presentation-beta .pp-pick .sf-top{justify-content:space-between;gap:8px;min-height:48px}
+.presentation-beta .pp-pick .sf-top h2{font-size:clamp(18px,5.6vw,32px);line-height:1.15;text-align:left;text-wrap:balance}
+.presentation-beta .pp-pick .pp-local button.sf-skip{flex:none;padding:6px 12px;font-size:14px}
+.presentation-beta .pp-pick section{min-width:0;padding:clamp(10px,3vw,18px);gap:10px}
+.presentation-beta .pp-pick section .pick-heading b{font-size:clamp(16px,4vw,21px)}
+.presentation-beta .pp-pick section .pick-heading small{font-size:14px}
+.presentation-beta .pp-pick .pp-list{gap:10px}
+.presentation-beta .pp-pick .pp-list button{min-width:0;min-height:clamp(66px,10dvh,98px);padding:10px 6px;font:900 clamp(19px,5.7vw,29px)/1.12 Rubik,sans-serif;letter-spacing:-.02em;color:white;background:#312454;touch-action:manipulation}
+.presentation-beta .pp-pick .pp-list .country-player-name{white-space:normal;overflow-wrap:anywhere;overflow:visible}
+.presentation-beta .pp-pick .pp-list button[aria-pressed=true]{background:#e5ff18;color:#160f29}
+.presentation-beta .pp-pick .pick-order{min-height:44px;color:#e3ddff}
+.presentation-beta .pp-pick .pp-local button.run{min-height:56px;font-size:20px}
+@media(orientation:landscape) and (max-height:620px){
+ .presentation-beta .pp-pick>.pp-local{width:min(100%,960px);grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px}
+ .presentation-beta .pp-pick .pp-local>:not(section){grid-column:1/-1}
+ .presentation-beta .pp-pick .sf-top h2{font-size:22px}
+ .presentation-beta .pp-pick section{padding:10px;gap:6px}
+ .presentation-beta .pp-pick .pp-list button{font-size:clamp(17px,2.7vw,23px);min-height:clamp(56px,17dvh,86px)}
+ .presentation-beta .pp-pick .pp-local button.run{min-height:46px;padding:8px}
+}
+.presentation-beta .pp-create .pp-banner.match{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;padding:16px;gap:6px}
+.presentation-beta .pp-create .pp-banner.match>*{max-width:41%;text-align:left;line-height:1.15}
+.presentation-beta .pp-create .pp-banner.match small{font:600 13px/1.35 Rubik,sans-serif;color:#f1edff}

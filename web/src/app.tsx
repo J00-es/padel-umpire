@@ -1,4 +1,3 @@
-import {ReadyCourt} from './ready-court'
 import {Art,Lobby,takeLineup} from './beta-scenes'
 import {playerKey} from './beta-keys'
 import {LocalClub,Journal,PrivateComposer} from './beta-local'
@@ -604,7 +603,7 @@ function Home(p: HomeProps) {
 /** The browser homepage is a personal world. The native and installed PWA home remains untouched. */
 function MatchSetup({s,back,apply}:{s:S;back:()=>void;apply:(v:S)=>void}){
  const [kind,pick]=useState(s.matchKind||'FRIENDLY'),[sets,format]=useState(s.setsToWin||2),[rule,change]=useState(s.deuceRule||'ADVANTAGE')
- return <div class="pop"><Bg still/><div class="pop-scroll"><div class="cards pp-local">
+ return <div class="pop pp-create"><Bg still/><div class="pop-scroll"><div class="cards pp-local">
  <Header title={tr(s,'CREATE MATCH','CREAR PARTIDO')} back={back}/>
  <div class="pp-banner match"><b class="it">{tr(s,'LOCAL MATCH','PARTIDO LOCAL')}</b><small>{tr(s,'Play with simulated profiles','Juega con perfiles simulados')}</small></div>
  <section><h3 class="it">{tr(s,'MATCH TYPE','TIPO')}</h3><div class="pp-list">{['FRIENDLY','COMPETITIVE'].map(k=><button aria-pressed={kind===k} onClick={()=>pick(k)}>{kindLabel(s,k)}</button>)}</div>
@@ -1152,6 +1151,7 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   const look: Look = own?profileLook(profileOf()):{ ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
   return (
     <div class="cs-sheet-bg" onClick={p.close}>
+      {presentationMode()==='beta'&&<Bg/>}
       <div class={world ? "cs-sheet rig-sheet" : "cs-sheet"} role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
         onClick={e => e.stopPropagation()}>
         <span class="cs-sh-t it">{own?tr(s,'YOUR AVATAR','TU AVATAR'):p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
@@ -1517,20 +1517,13 @@ function FirstPick({s,choose,skip}:{s:S;choose:(team:Team,us?:PlayerSide,them?:P
  const order=(t:Team)=>serverPlayers(s,t).sort((a,b)=>Number(b.side===selected(t))-Number(a.side===selected(t)))
  const sequence=first?[order(first)[0],order(second)[0],order(first)[1],order(second)[1]]:[]
  const title=!first?tr(s,'WHO SERVES FIRST?','¿QUIÉN SACA PRIMERO?'):!ok?tr(s,'WHO SERVES SECOND?','¿QUIÉN SACA SEGUNDO?'):tr(s,'SERVICE ORDER','ORDEN DE SAQUE')
- return <div class="dim pp-pick" role="dialog" aria-modal="true" data-test="serveFirst"><div class="pp-local">
+ return <div class="dim pp-pick" role="dialog" aria-modal="true" data-test="serveFirst"><Bg/><div class="pp-local">
  <div class="sf-top"><h2 class="it" aria-live="polite">{title}</h2><button class="sf-skip it" onClick={skip}>{tr(s,'SKIP','SALTAR')}</button></div>
- <div class="pick-banner"><ReadyCourt players={teams.flatMap(t=>[0,1].map(i=>{
-  const n=serverPlayers(s,t)[i]?.name,kit=t==='THEM'?C.red:C.blue
-  return n?{...readAppearance(avatarKey(n),isProfileName(n)?profileLook(profileOf(),kit):rosterLook(n,kit,n)),kit}:null
- }))} choose={i=>{
-   const team=teams[i>>1],player=serverPlayers(s,team)[i%2]
-   if(player){if(!first)setFirst(team);setPicks({...picks,[team]:player.side})}
- }}/></div>
  {teams.map(t=>{const names=serverPlayers(s,t);return <section><div class="pick-heading"><b class="it" style={{color:t==='THEM'?'#ff8b9d':'#80cfff'}}>{defaultName(s,t)}</b>
  {first&&<small>{tr(s,'Game','Juego')} {first===t?1:2}</small>}</div><div class="pp-list">
  {names.length?names.map(n=><button aria-pressed={!!first&&selected(t)===n.side} onClick={()=>{if(!first)setFirst(t);setPicks({...picks,[t]:n.side})}}><NameFlag name={n.name} country={playerCountry(n.name)} lg={s.language}/></button>):<button aria-pressed={first===t} onClick={()=>setFirst(t)}>{tr(s,'Serves','Saca')}</button>}</div></section>})}
- {first&&<div class="pick-heading"><span aria-live="polite">{ok&&sequence.every(Boolean)?sequence.map(p=>p.name).join(' → '):!ok?tr(s,'Pick the other team’s server','Elige quién saca por el otro equipo'):defaultName(s,first)}</span>
- <button class="reverse-order" onClick={()=>setFirst(second)}>{tr(s,'Swap order','Invertir orden')}</button></div>}
+ <div class="pick-heading pick-order"><span aria-live="polite">{!first?tr(s,'Choose a player from either team','Elige un jugador de cualquier equipo'):ok&&sequence.every(Boolean)?sequence.map(p=>p.name).join(' → '):!ok?tr(s,'Pick the other team’s server','Elige quién saca por el otro equipo'):defaultName(s,first)}</span>
+ {first&&<button class="reverse-order" onClick={()=>setFirst(second)}>{tr(s,'Swap order','Invertir orden')}</button>}</div>
  <button class="run it" disabled={!ok} onClick={()=>ok&&first&&choose(first,selected('US'),selected('THEM'))}>{tr(s,'START MATCH','EMPEZAR')} ▶</button></div></div>
 }
 function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
