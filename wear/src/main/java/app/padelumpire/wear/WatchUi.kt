@@ -158,6 +158,12 @@ fun WatchApp(
     onForget: (ShotType?) -> Unit,
 ) {
     val score by PhoneLink.score.collectAsState()
+    LaunchedEffect(ambient) {
+        while (!ambient) {
+            delay(18000)
+            PhoneLink.refreshLink()
+        }
+    }
     val status by PhoneLink.status.collectAsState()
     val motion by Motion.state.collectAsState()
     var page by remember { mutableStateOf(Page.MAIN) }
@@ -176,7 +182,11 @@ fun WatchApp(
 
     MaterialTheme {
         Box(Modifier.fillMaxSize().background(if (ambient) Color.Black else W.Bg)) {
-            if (ambient) { AmbientScore(score); return@Box }
+            if (ambient) {
+                if (score?.stage.orEmpty() in listOf("", "score")) AmbientScore(score)
+                else T("PadelPop", 14.sp, Color.Gray, Modifier.align(Alignment.Center))
+                return@Box
+            }
             val s = score
             when (page) {
                 Page.SERVER -> if (s != null) ServerScreen(s, tr) { onCommand(it); home() } else home()
@@ -199,7 +209,9 @@ fun WatchApp(
                     val scope = rememberCoroutineScope()
                     VerticalPager(pager, Modifier.fillMaxSize()) { p ->
                         if (p == 0) {
-                            if (s != null && s.askServe) ServeFirstScreen(s, tr, onCommand, side = look == Look.SIDE)
+                            if (s != null && s.stage.isNotEmpty() && s.stage != "score")
+                                CompanionPanel(s, status, tr, onCommand)
+                            else if (s != null && s.askServe) ServeFirstScreen(s, tr, onCommand, side = look == Look.SIDE)
                             else ScoreScreen(s, status, motion, tr, onCommand, look, onServerPlayer = { page = Page.SERVER_PLAYER })
                         } else ControlsScreen(tr) { item ->
                             when (item) {
@@ -1098,4 +1110,98 @@ fun StatsScreen(tr: (String, String) -> String, m: MatchMotion?, lang: String, o
     }
 }
 
-
+// The phone confirms each pick. A delayed tap cannot start another match or a changed order.
+@Composable
+private fun CompanionPanel(s: WatchScore, status: PhoneLink.Status, tr: Tr, send: (String) -> Unit) {
+    val ctx = LocalContext.current
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        val width = maxWidth * .76f
+        val h = (maxHeight * .215f).coerceIn(34.dp, 52.dp)
+        val font = (maxWidth.value * .081f).coerceIn(13f, 19f).sp
+        @Composable fun label(text: String, color: Color = Color.White) {
+            T(text, font, color, Modifier.width(width))
+        }
+        @Composable fun action(text: String, cmd: String, tint: Color = P.ball) {
+            Box(Modifier.width(width * .86f).height(h).clip(RoundedCornerShape(50)).background(tint)
+                .clickable { Buzz.tick(ctx); send(cmd) }, contentAlignment = Alignment.Center) {
+                T(text, font, Color.Black, Modifier.fillMaxWidth(.90f))
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (status != PhoneLink.Status.CONNECTED) {
+                label(if (status == PhoneLink.Status.NO_APP) tr("Open phone app","Abre la app") else tr("Check phone","Ver móvil"))
+                action(tr("Retry","Reintentar"), WatchProtocol.HELLO)
+            } else when (s.stage) {
+                "serve" -> {
+                    val fields = s.draft.split(',')
+                    val first = fields.firstOrNull().orEmpty()
+                    fun players(us: Boolean) = if (us) s.playersA else s.playersB
+                    fun team(us: Boolean) = if (us) s.teamA else s.teamB
+                    fun name(us: Boolean, idx: Int) = players(us).getOrNull(idx).orEmpty().ifBlank { team(us) }
+                    fun selection(us: Boolean) = fields.getOrNull(if (us) 1 else 2).orEmpty()
+                    fun cmd(value: String) = "pick:"+value+":"+s.matchId+"|"+s.draft
+                    val nextUs = first == "THEM"
+                    val tintA = Color(0xFF9BDBFF)
+                    val tintB = Color(0xFFFF929E)
+                    when {
+                        first.isEmpty() -> {
+                            T(tr("FIRST SERVER","PRIMER SAQUE"), 12.sp, P.ball)
+                            for (us in listOf(false,true)) {
+                                Row(Modifier.width(width), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    val slots = (0..1).filter { !players(us).getOrNull(it).isNullOrBlank() }.ifEmpty { listOf(0) }
+                                    for (idx in slots) {
+                                        Box(Modifier.weight(1f).height(h).clip(RoundedCornerShape(13.dp))
+                                            .background(if (us) tintA else tintB)
+                                            .clickable { Buzz.tick(ctx); send(cmd(((if (us) 0 else 2)+idx).toString())) },
+                                            contentAlignment = Alignment.Center) {
+                                            T(name(us,idx),font,Color.Black,Modifier.fillMaxWidth(.93f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        selection(nextUs).isEmpty() && players(nextUs).any { it.isNotBlank() } -> {
+                            T(tr("SECOND SERVER","SEGUNDO SAQUE"),12.sp,P.ball)
+                            for (idx in 0..1) if (!players(nextUs).getOrNull(idx).isNullOrBlank())
+                                action(name(nextUs,idx),cmd(((if (nextUs) 0 else 2)+idx).toString()),if(nextUs) tintA else tintB)
+                            T(tr("Change","Cambiar"),13.sp,Color.White,Modifier.clickable { send(cmd("reset")) }.padding(5.dp))
+                        }
+                        else -> {
+                            for (us in listOf(!nextUs,nextUs)) {
+                                val idx = if (selection(us) == "RIGHT") 1 else 0
+                                label((if(us==nextUs) "2  " else "1  ")+name(us,idx), if(us) tintA else tintB)
+                            }
+                            action(tr("Start match","Empezar"),cmd("start"))
+                            T(tr("Change","Cambiar"),13.sp,Color.White,Modifier.clickable { send(cmd("reset")) }.padding(6.dp))
+                        }
+                    }
+                }
+                "paused" -> {
+                    label(tr("Paused","En pausa"),P.ball)
+                    label(s.pointsA+"  –  "+s.pointsB)
+                    action(tr("Resume","Continuar"),"resume")
+                }
+                "train" -> {
+                    val d = s.drill.split('|')
+                    if (d.size == 4) {
+                        val paused = d[0]=="paused"
+                        label(d[1])
+                        T(d[2],24.sp,P.ball,Modifier.width(width))
+                        T(if(d[0]=="work") d[3] else d[0].uppercase(),12.sp,Color.White,Modifier.width(width))
+                        action(if(paused) tr("Resume","Seguir") else tr("Pause","Pausa"),if(paused) "drill:resume" else "drill:pause")
+                    } else label(tr("Training","Entreno"))
+                }
+                "setup","add","vs" -> {
+                    label(tr("Setting up","Preparando"), P.ball)
+                    if(s.stage=="vs") { label(s.nameB);label(s.nameA) }
+                    else label(s.formatLabel.ifBlank { tr("On phone","En el móvil") })
+                }
+                else -> {
+                    label("PadelPop")
+                    label(tr("Phone linked","Conectado"),P.ball)
+                    T(tr("Ready","Listo"),13.sp)
+                }
+            }
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import {Art} from './beta-scenes'
 // Live score sharing over the internet. The scoring phone sends its score to the relay (web/api/live.ts) and gets a
 // short code, a link and a QR code. Anyone with the link sees the score live, can tap to score when the scoring phone
 // allows it (the scoring phone applies those taps, so its umpire still calls every point), and can turn on push alerts,
@@ -192,7 +193,7 @@ export function FollowButton(p: { s: S; open: (code: string) => void }) {
       <button class="install-btn it" onClick={() => setShow(true)}>{icon}{tr(l, 'FOLLOW A MATCH', 'SEGUIR UN PARTIDO')}</button>
       {show && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setShow(false)}>
-          <div class="dlg ok" role="dialog" aria-modal="true">
+          <div class="dlg ok" role="dialog" aria-modal="true"><Art scene="pair"/>
             <h2 class="it">{tr(l, 'FOLLOW A MATCH', 'SEGUIR UN PARTIDO')}</h2>
             <p>{tr(l, 'Type the code shown on the scoring phone under Settings, Live score.', 'Escribe el código que sale en el móvil que apunta, en Ajustes, Marcador en directo.')}</p>
             <input class="name-in it live-in" value={code} maxLength={5} autocomplete="off" autocapitalize="characters" spellcheck={false} placeholder="ABC23"
@@ -316,7 +317,7 @@ export function LiveView(p: { s: S; code: string; back: () => void }) {
       <Bg still />
       <div class="pop-scroll">
         <div class="cards">
-          <Header title={tr(l, 'LIVE SCORE', 'MARCADOR EN DIRECTO')} back={p.back}><span class="ptag it">{p.code}</span></Header>
+          <Header title={tr(l, 'LIVE SCORE', 'MARCADOR EN DIRECTO')} back={p.back}><span class="ptag it">{p.code}</span></Header><Art/>
           {gone ? (
             <div class="pcard"><p>{tr(l, 'This match is not being shared any more. Ask for a new code.', 'Este partido ya no se comparte. Pide un código nuevo.')}</p></div>
           ) : !data ? (

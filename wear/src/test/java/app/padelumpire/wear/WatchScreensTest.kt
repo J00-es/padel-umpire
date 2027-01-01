@@ -92,6 +92,22 @@ class WatchScreensTest {
         rule.waitForIdle()
     }
 
+    @Test fun orderWaitsForBothPicksAndConfirmation() {
+        val setup = score.copy(stage="serve", askServe=true, playersA=listOf("LILY","KIM"), playersB=listOf("ANA","DANI"), draft=",,")
+        PhoneLink.show(setup)
+        app()
+        rule.onNodeWithText("KIM").performClick()
+        assertEquals(listOf("pick:1:m1|,,"), sent)
+        PhoneLink.show(setup.copy(draft="US,RIGHT,"))
+        rule.waitForIdle()
+        rule.onNodeWithText("ANA").performClick()
+        assertEquals("pick:2:m1|US,RIGHT,", sent.last())
+        PhoneLink.show(setup.copy(draft="US,RIGHT,LEFT"))
+        rule.waitForIdle()
+        rule.onNodeWithText("Start match").performClick()
+        assertEquals("pick:start:m1|US,RIGHT,LEFT",sent.last())
+    }
+
     @Test fun serveFirstTeamThenPlayer() {
         PhoneLink.show(score.copy(askServe = true, pointsA = "0", pointsB = "0", rallies = 0, server = null, box = null,
             playersA = listOf("LILY", "KIM"), playersB = listOf("DANI", "ANA")))
@@ -273,4 +289,3 @@ class WatchScreensTest {
         shot("ambient")
     }
 }
-

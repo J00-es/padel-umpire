@@ -12,5 +12,5 @@
     { "source": "/PadelPopWatch.apk", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "Content-Type", "value": "application/vnd.android.package-archive" }, { "key": "Content-Disposition", "value": "attachment; filename=PadelPopWatch.apk" }] },
     { "source": "/voice/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }] }
   ],
-  "rewrites": [{ "source": "/((?!api/|assets|voice|fonts|icons|sw.js|push-sw.js|workbox-.*|manifest.webmanifest|PadelPop.apk|PadelPopWatch.apk).*)", "destination": "/index.html" }]
+  "rewrites": [{ "source": "/((?!beta/|beta[.]html$|api/|assets|voice|fonts|icons|sw.js|push-sw.js|workbox-.*|manifest.webmanifest|PadelPop.apk|PadelPopWatch.apk).*)", "destination": "/index.html" }]
 }

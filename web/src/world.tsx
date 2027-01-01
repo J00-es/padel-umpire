@@ -1,25 +1,30 @@
-// Browser-only PadelPop world experience. The native and installed PWA shells keep their existing screens.
 import { useEffect } from 'preact/hooks'
 import { img } from './kit'
 import { prewarmRig } from './world-rig'
 export { WorldAvatar } from './world-rig'
 export { WorldVersus } from './world-cinematic'
 
-export const webPresentationAvailable = () => !((window as any).PadelNative)
-  && !(window as any).Capacitor?.isNativePlatform?.()
-  && !/PadelPopApp/i.test(navigator.userAgent)
-  && !matchMedia('(display-mode: standalone)').matches
-  && !(navigator as any).standalone
+// The web, installed PWA and packaged phone app share one mode selector.
+export const webPresentationAvailable = () => true
 
 // A persisted visual preference only. Match state, controls and saved scores are untouched.
 export type PresentationMode = 'classic' | 'arcade'
 const MODE_KEY = 'pp.presentationMode'
+let sessionMode: PresentationMode | undefined
 export function presentationMode(): PresentationMode {
   if (!webPresentationAvailable()) return 'classic'
-  try { return localStorage.getItem(MODE_KEY) === 'arcade' ? 'arcade' : 'classic' } catch { return 'classic' }
+  if (sessionMode) return sessionMode
+  try {
+    const saved = localStorage.getItem(MODE_KEY)
+    if (saved === 'beta') storePresentationMode('arcade')
+    return saved === 'classic' ? 'classic' : 'arcade'
+  } catch { return 'arcade' }
 }
-export function storePresentationMode(mode: PresentationMode) { localStorage.setItem(MODE_KEY, mode) }
-export const worldEnabled = () => presentationMode() === 'arcade'
+export function storePresentationMode(mode: PresentationMode) {
+  try { localStorage.setItem(MODE_KEY, mode); sessionMode = undefined }
+  catch { sessionMode = mode }
+}
+export const worldEnabled = () => presentationMode() !== 'classic'
 
 // Keep the original PadelPop wordmark, with a tighter web-only P racket mark.
 export function WorldLogo() {

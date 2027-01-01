@@ -57,12 +57,14 @@ object PhoneLink {
             runCatching {
                 val items = Wearable.getDataClient(app).dataItems.await()
                 items.filter { it.uri.path == WatchProtocol.SCORE_PATH }.lastOrNull()
-                    ?.let { read(DataMapItem.fromDataItem(it).dataMap.getString("json")) }
+                    ?.let { if (lastHeard == 0L) _score.value = DataMapItem.fromDataItem(it).dataMap.getString("json")?.let { raw -> WatchScore.decode(raw) } }
                 items.release()
             }
         }
         hello()
     }
+
+    fun refreshLink() { if (::app.isInitialized) hello() }
 
     private fun hello() = scope.launch { if (send(WatchProtocol.HELLO)) expectAnswer(SystemClock.uptimeMillis(), 3_000) }
 
@@ -100,7 +102,7 @@ object PhoneLink {
         if (point) lastOwnTap = now
         val ok = sendTo(WatchProtocol.COMMAND_PATH, cmd.toByteArray())
         // A point (or an undo with points to take back) always changes the score, so the phone always answers it.
-        if (ok && (point || (cmd == WatchProtocol.UNDO && (_score.value?.rallies ?: 0) > 0))) expectAnswer(now, 2_500)
+        if (ok && (cmd.startsWith("pick:") || cmd == WatchProtocol.HELLO || point || (cmd == WatchProtocol.UNDO && (_score.value?.rallies ?: 0) > 0))) expectAnswer(now, 2_500)
         return ok
     }
 

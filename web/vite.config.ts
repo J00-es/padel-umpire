@@ -76,7 +76,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,ttf,woff2,m4a,png,svg,webmanifest}'],
         // Country flags (about 250, opt-in) are saved as they are first shown instead of all up front.
-        globIgnores: ['voice/**', 'flags/**'],
+        globIgnores: ['voice/**', 'beta.html', 'beta/**', 'flags/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/\.apk$/, /^\/api\//, /\.html$/],

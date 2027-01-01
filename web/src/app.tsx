@@ -1,3 +1,8 @@
+import {Art,Lobby,takeLineup} from './beta-scenes'
+import {playerKey} from './beta-keys'
+import {LocalClub,Journal,PrivateComposer} from './beta-local'
+import {signOut} from './social/api'
+import {Athlete} from './beta-athlete'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { WebMatch, WebHistory } from '@engine'
@@ -44,7 +49,7 @@ import './training/training.css'
 const Training = lazy(() => import('./training/train').then(m => m.Training))
 import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
-type Screen = 'competition' | 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
+type Screen = 'journal' | 'setup' | 'competition' | 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
 type Theme = 'midnight' | 'sunlight' | 'clash' | 'arcade' | 'court' | 'aerial'
 type View = Record<string, any>
 type S = Record<string, any>
@@ -96,9 +101,10 @@ const shortOnly = (l: Lg) => l === 'CA'
 const code = (l: Lg | null | undefined) => (l ?? 'EN').toLowerCase()
 
 /** Small things the web app keeps for itself (not part of the shared match settings). */
+function localKey(k:string){return ['profile','arcadeProfileUsed','teams','worldRigAppearance.v1'].includes(k)?playerKey('pp.'+k):'pp.'+k}
 const local = {
-  get<T>(k: string, d: T): T { try { const v = localStorage.getItem('pp.' + k); return v == null ? d : JSON.parse(v) } catch { return d } },
-  set(k: string, v: unknown) { localStorage.setItem('pp.' + k, JSON.stringify(v)) },
+  get<T>(k: string, d: T): T { try { const v = localStorage.getItem(localKey(k)); return v == null ? d : JSON.parse(v) } catch { return d } },
+  set(k: string, v: unknown) { localStorage.setItem(localKey(k), JSON.stringify(v)) },
 }
 function useLocal<T>(k: string, d: T): [T, (v: T) => void] {
   const [v, setV] = useState<T>(() => local.get(k, d))
@@ -164,7 +170,6 @@ const backIcon = <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 
 
 // Browser tabs skip the splash (the apps keep PRESS START, the studio card and the logo).
 // Moving stars stay on the intro, home, choose players and VS screens everywhere, like the website.
-const browserOnly = () => !(window as any).PadelNative && !(window as any).Capacitor?.isNativePlatform?.() && !/PadelPopApp/i.test(navigator.userAgent) && !matchMedia('(display-mode: standalone)').matches && !(navigator as any).standalone
 // ---------- The app ----------
 
 export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) {
@@ -178,21 +183,24 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   // Opened from a profile or post link (/u/handle, /p/id): straight to it.
   const [socialStart] = useState(() => routeFromPath())
   const [inviteCode] = useState(()=>inviteFromPath())
+  const [playerId,editPlayer]=useState<string|null>(null)
+  const [avatarLogin,setAvatarLogin]=useState(false)
   const [competitionOrigin,setCompetitionOrigin]=useState(false)
   const [pendingCompetition,setPendingCompetition]=useState<{code:string;game:string;patch:S}|null>(null)
   const [screen, setScreen] = useState<Screen>(() => {
-    if (inviteCode || sessionStorage.getItem('pp.invite')) return 'competition'
+    if (presentationMode()!=='arcade'&&(inviteCode || sessionStorage.getItem('pp.invite'))) return 'competition'
     if (followCode) return 'follow'
     if (socialStart) return 'social'
     // Straight back to the home screen after the app reloads to update itself.
     if (sessionStorage.getItem('pp.skipIntro')) { sessionStorage.removeItem('pp.skipIntro'); return 'home' }
-    return browserOnly() ? 'home' : 'intro'
+    return 'home'
   })
   const [reportId, setReportId] = useState<string | null>(null)
   const [mic, setMic] = useState<'off' | 'listening' | 'paused' | 'error'>('off')
   const [micNote, setMicNote] = useState('')
   const [theme, setThemeState] = useState<Theme>(themeOf)
   const [mode, setModeState] = useState<PresentationMode>(presentationMode)
+  const [calm,setCalm]=useLocal('betaCalm',false)
   const setMode = (next: PresentationMode) => { if (!webPresentationAvailable()) return; storePresentationMode(next); setModeState(next) }
   const [toast, setToast] = useState('')
   const [pausedFrom, setPausedFrom] = useState<Screen>('home')
@@ -257,7 +265,10 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     server: (t: Team) => { match.setServer(t, now()); flush() },
     serverPlayer: (t: Team, side: PlayerSide) => {
       const patch = servingPlayerPatch(sRef.current, JSON.parse(match.view()), t, side)
-      if (patch) act.settings(patch)
+      if (patch) {
+        act.settings(patch)
+        if(mode==='arcade'&&JSON.parse(match.view()).server!==t)act.server(t)
+      }
     },
     oneMoreSet: () => { match.oneMoreSet(now()); flush() },
     settings: (patch: S) => {
@@ -334,13 +345,42 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       .then(a => { if (live) setWatchAv(a) })
     return () => { live = false }
   }, [avKey])
-  const avRef = useRef(watchAv); avRef.current = watchAv
-  useEffect(() => { publishWatch(watchScore(settings, view, watchAv)) }, [view, settings, watchAv, theme])
+  const [draft,setDraft]=useState('')
+  const [drill,setDrill]=useState('')
+  const [linked,setLinked]=useState(false)
+  const lastWatch=useRef(0)
+  useEffect(()=>{
+    if(!inApp)return
+    const update=(e:Event)=>setDrill((e as CustomEvent).detail)
+    window.addEventListener('pp-drill',update)
+    const timer=setInterval(()=>setLinked(Date.now()-lastWatch.current<26000),4000)
+    return ()=>{clearInterval(timer);window.removeEventListener('pp-drill',update)}
+  },[])
+  const stage=screen==='score' ? (view.askServe?'serve':'score') :
+    screen==='paused'&&pausedFrom==='score'?'paused':
+    screen==='setup'||screen==='add'||screen==='vs'?screen:
+    view.rallies>0&&!view.winner?'score':screen==='train'?'train':'home'
+  const wrist={...watchScore(settings,view,watchAv),stage,drill:stage==='train'?drill:'',draft:stage==='serve'?draft:'',
+    formatLabel:settings.setsToWin===1?'1 set':'Best of '+((settings.setsToWin||2)*2-1)}
+  const wristRef=useRef(wrist);wristRef.current=wrist
+  useEffect(()=>{publishWatch(wrist)},[view,settings,watchAv,theme,stage,drill,draft])
+  useEffect(()=>{if(stage!=='serve')setDraft('')},[stage,view.id])
   const goRef = useRef<(to: Screen) => void>(() => {})
   useEffect(() => onWatch(cmd => {
     const a = actRef.current, v = viewRef.current, s = sRef.current
     const team = (t: string): Team => t === 'them' ? 'THEM' : 'US'
     const [verb, x, y, z] = cmd.split(':')
+    lastWatch.current=Date.now();setLinked(true)
+    const w=wristRef.current
+    if(verb==='pick'){
+      if(w.stage==='serve'&&v.askServe&&cmd.split(':').slice(2).join(':')===String(v.id)+'|'+w.draft)
+        window.dispatchEvent(new CustomEvent('pp-pick',{detail:x}))
+      else publishWatch(w,true)
+      return
+    }
+    if(verb==='drill'){if(w.stage==='train')window.dispatchEvent(new CustomEvent('pp-drill-control',{detail:x}));return}
+    if(verb==='resume'){if(w.stage==='paused')goRef.current('score');return}
+    if(['point','undo','edit'].includes(verb)&&w.stage!=='score'){publishWatch(w,true);return}
     switch (verb) {
       case 'point': if (!v.winner && !v.askServe) a.tap(team(x)); break
       case 'undo': a.undo(); break
@@ -373,7 +413,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
         break
       case 'vol': announcer.loudness = Math.min(400, Math.max(25, announcer.loudness + (x === '-' ? -25 : 25))); a.read(); break
       case 'lang': if (LANGS.some(l => l.id === x)) a.settings({ voiceLanguage: x }); break
-      case 'hello': publishWatch(watchScore(s, v, avRef.current), true); break
+      case 'hello': publishWatch(wristRef.current, true); break
     }
   }, json => { try { const m = JSON.parse(json); if (m?.matchId) localStorage.setItem('pp.watch.' + m.matchId, json) } catch {} }), [])
   // Live score sharing: the score goes to the relay, and taps from other phones score here (with the rally count
@@ -403,6 +443,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     if (to === 'paused' && (from === 'score' || from === 'home')) { setPausedFrom(from); if (from === 'score') setPausedAt(Date.now()) }
     if(to==='add'&&!live)local.set('competitionPlayers',{})
     if (to === 'theme' && from !== 'theme') setThemeFrom(from)
+    if (to !== 'social') setAvatarLogin(false)
+    if(to!=='competition')editPlayer(null)
     if (to === 'home' || to === 'paused') setHub(to)
     if(from==='vs'&&to!=='score'){if(pendingCompetition)local.set('competitionPlayers',{});setPendingCompetition(null)}
     setScreen(to)
@@ -410,7 +452,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const back = (): Screen | null => {
     switch (screen) {
       case 'intro': case 'home': return null
-      case 'add': return 'home'
+      case 'setup': case 'add': return 'home'
       case 'vs': return pendingCompetition ? 'competition' : 'add'
       case 'score': return 'paused'
       case 'paused': return pausedFrom === 'score' ? 'score' : 'home'
@@ -466,18 +508,22 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       const u=users[id];online[name(id).toUpperCase()]=u
       if(u.avatar)saveAppearance('account:'+id,{hairstyle:HAIRSTYLES.find(h=>h===u.avatar!.style)||'Short',skin:SKIN_COLORS[u.avatar.skin]||SKIN_COLORS[1],hair:HAIR_COLORS[u.avatar.hair]||HAIR_COLORS[1],kit:KIT_COLORS[u.avatar.kit]||KIT_COLORS[0]})
     }
-    local.set('competitionPlayers',online)
+    local.set('competitionPlayers',e.code.startsWith('local-')?{}:online)
     const patch={usName:e.names[g.b],themName:e.names[g.a],lineup:{usLeft:name(right[0]),usRight:name(right[1]),themLeft:name(left[0]),themRight:name(left[1]),firstServerUs:'RIGHT',firstServerThem:'RIGHT'},setsToWin:(e.bestOf+1)/2,deuceRule:e.deuce,matchKind:e.competitive?'COMPETITIVE':'FRIENDLY',finalSetMatchTiebreak:false}
     setPendingCompetition({code:e.code,game:g.id,patch})
-    local.set('teams',{us:e.names[g.b],them:e.names[g.a]})
+    if(!e.code.startsWith('local-'))local.set('teams',{us:e.names[g.b],them:e.names[g.a]})
     go('vs')
   }
 
   const common = { s: settings, go }
+  const [version,redraw]=useState(0)
+  const clubPlayer=(playerId?roster.list().find(x=>x.id===playerId):undefined)
+  const closePlayer=()=>{editPlayer(null);redraw(n=>n+1)}
+  const beta=mode==='arcade'
   let body: ComponentChildren = null
   switch (screen) {
     case 'intro': body = <Intro done={() => { announcer.unlock(); go('home') }} />; break
-    case 'home': { const Landing = worldEnabled() ? WorldHome : Home; body = <Landing {...common} live={live} mic={mic} update={props.onUpdate} follow={c => {
+    case 'home': { const Landing = mode==='arcade' ? ArcadeHome : Home; body = <Landing {...common} setMode={setMode} signIn={()=>{setAvatarLogin(true);go('social')}} live={live} mic={mic} update={props.onUpdate} follow={c => {
       setFollowCode(c)
       if (!inApp) window.history.replaceState(null, '', `${import.meta.env.BASE_URL}live/${c}`)
       go('follow')
@@ -485,10 +531,11 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
       if (live) go('score')
       else { act.settings({ matchKind:'FRIENDLY',usName: 'Team A', themName: 'Team B', lineup: { ...(settings.lineup ?? {}), usLeft: '', usRight: '', themLeft: '', themRight: '' } }); startMatch() }
     }} />; break }
+    case 'setup': body=<MatchSetup s={settings} back={()=>go('home')} apply={patch=>{act.settings(patch);go('add')}}/>;break
     case 'add': body = <AddPlayers {...common} act={act} back={goBack} />; break
-    case 'vs': body = <Vs s={pendingCompetition?{...settings,...pendingCompetition.patch}:settings} play={startMatch} />; break
-    case 'score': body = <Score s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
-    case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} mode={mode} setMode={setMode} />; break
+    case 'vs': body = <Vs cup={!!pendingCompetition} s={pendingCompetition?{...settings,...pendingCompetition.patch}:settings} play={startMatch} />; break
+    case 'score': body = <Score setDraft={setDraft} s={settings} v={view} theme={theme} act={act} mic={mic} micNote={micNote} toggleMic={toggleMic} go={go} />; break
+    case 'paused': body = <Paused {...common} v={view} live={live} act={act} theme={theme} from={pausedFrom} since={pausedAt} sharing={share?.code ?? null} mode={mode} setMode={setMode} calm={calm} setCalm={setCalm} />; break
     case 'share': body = <ShareScreen s={settings} share={share} setShare={setShare} watchers={watchers} back={goBack} say={say} />; break
     case 'follow': body = followCode && <LiveView s={settings} code={followCode} back={() => go('home')} />; break
     case 'announcer': body = <Announcer s={settings} act={act} back={goBack} go={go} />; break
@@ -496,7 +543,7 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'controls': body = <Controls {...common} act={act} theme={theme} mic={mic} toggleMic={toggleMic} back={goBack} />; break
     case 'theme': body = <ThemePicker s={settings} theme={theme} setTheme={setTheme} back={goBack} />; break
     case 'rules': body = <Rules {...common} v={view} act={act} back={goBack} say={say} />; break
-    case 'history': body = <History s={settings} open={id => { setReportId(id); go('report') }} back={goBack} />; break
+    case 'history': body = <History s={settings} resume={mode==='arcade' && live ? ()=>go('score') : undefined} open={id => { setReportId(id); go('report') }} back={goBack} />; break
     case 'report': body = reportId && <Report s={settings} id={reportId} back={goBack} say={say} shorts={() => go('shorts')} />; break
     case 'shorts': body = reportId && store.history()[reportId] && <div class="pop"><Bg still /><div class="pop-scroll"><Studio lg={settings.language ?? 'EN'} record={store.history()[reportId]} back={goBack} say={say} /></div></div>; break
     case 'courtcam': body = <CourtCamScreen lg={settings.language ?? 'EN'} voiceOn={listener.on} back={goBack} started={() => go(live || pausedFrom === 'score' ? 'score' : 'paused')} />; break
@@ -504,14 +551,21 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
     case 'card': body = <PlayerCard s={settings} back={()=>{goBack();setCompetitionOrigin(false)}} />; break
     case 'backup': body = <Backup s={settings} back={goBack} say={say} />; break
     case 'train': body = <Training lg={settings.language ?? 'EN'} back={() => go('home')} say={say} />; break
-    case 'competition': body=<CompetitionHub initialCode={inviteFromPath()} back={()=>{setPendingCompetition(null);go('home')}} signIn={()=>{setCompetitionOrigin(true);go('social')}} profile={()=>{setCompetitionOrigin(true);go('card')}} start={startCompetition}/>;break
-    case 'social': body = <Social lg={settings.language ?? 'EN'} back={() => {go(competitionOrigin?'competition':'home');setCompetitionOrigin(false)}} start={socialStart} say={say} card={myCard()} />; break
+    case 'competition': body=beta?<><LocalClub me={profileRosterName()} back={()=>go('home')} start={(c,g)=>{
+      const users:Record<string,User>={}
+      for(const player of c.teams.flat())if(player)users[player]={id:player,handle:player,name:player,country:playerCountry(player),level:'',side:'',bio:'',club:'',look:null,at:0}
+      startCompetition(c,g,users)
+    }} play={()=>go(live?'score':'setup')} edit={editPlayer} live={live} version={version}/>
+      {playerId!==null&&<PlayerSheet s={settings} entry={clubPlayer?{name:clubPlayer.name,player:clubPlayer}:undefined} saved={closePlayer} close={closePlayer}/>}</>:<CompetitionHub initialCode={inviteFromPath()} back={()=>{setPendingCompetition(null);go('home')}} signIn={()=>{setCompetitionOrigin(true);go('social')}} profile={()=>{setCompetitionOrigin(true);go('card')}} start={startCompetition}/>;break
+    case 'journal': body = <Journal back={()=>go('home')} matches={()=>go('history')} train={()=>go('train')}/>; break
+    case 'social': body = <Social avatarLogin={avatarLogin} onAvatarReady={()=>{setAvatarLogin(false);go('card')}} lg={settings.language ?? 'EN'} back={() => {setAvatarLogin(false);go(competitionOrigin?'competition':'home');setCompetitionOrigin(false)}} start={socialStart} say={say} card={myCard()} />; break
   }
   return (
-    <div class={`app ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${worldEnabled() ? 'presentation-arcade' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
+    <div class={`app ${beta&&calm?'beta-still':''} ${themeClass(theme)} ${!['intro','home','add','vs'].includes(screen) ? 'web-no-stars' : ''} ${mode==='arcade' ? 'presentation-arcade presentation-beta' : 'presentation-classic'} ${worldEnabled() && WEB_SETTINGS_SCREENS.includes(screen) ? 'web-settings' : ''}`}>
+      {inApp&&['home','setup','add','paused'].includes(screen)&&<div style={{position:'fixed',zIndex:12,top:'max(1px,env(safe-area-inset-top))',left:'50%',transform:'translateX(-50%)',fontSize:10,fontWeight:800,pointerEvents:'none',color:linked?'#75ffc0':'#ded6ef',background:'#0a0923',padding:'1px 6px',borderRadius:9}}>{linked?'● Watch linked':'○ Watch offline'}</div>}
       {body}
       <RecPill lg={settings.language ?? 'EN'} show={screen !== 'courtcam'} open={() => go('courtcam')} say={say} />
-      <ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />
+      {beta && screen!=='social'?<PrivateComposer/>:<ComposerHost lg={settings.language ?? 'EN'} say={say} card={myCard()} />}
       {toast && <div class="toast">{toast}</div>}
     </div>
   )
@@ -527,7 +581,20 @@ function myCard(): MyCard {
 
 /** The card avatar shrinks on short landscape phones. */
 
-function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } }) {
+type HomeProps = { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } } & { setMode: (m: PresentationMode) => void; signIn: () => void }
+
+
+
+function HomeMode({s,setMode}: HomeProps) {
+  if (!webPresentationAvailable()) return null
+  const active = presentationMode()
+  return <div class="home-mode" role="group" aria-label={tr(s,'Play mode','Modo de juego')}>
+    {(['classic','arcade'] as const).map(m => <button key={m} class="it" aria-pressed={active===m}
+      onClick={()=>setMode(m)}>{m==='arcade'?'Arcade':tr(s,'Classic','Clásico')}</button>)}
+  </div>
+}
+
+function Home(p: HomeProps) {
   const { s, go } = p
   const v = useViewport()
   const micLine = (p.mic !== 'off' ? tr(s, 'LISTENING', 'ESCUCHANDO') : !s.voiceEnabled ? tr(s, 'VOICE OFF', 'VOZ APAGADA') : tr(s, 'MIC READY', 'MICRO LISTO'))
@@ -539,6 +606,7 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
       <div class={`pop-scroll center-col ${v.portrait ? 'tall' : 'wide'}`}>
         <div class="mid-col">
           <div class="logo-row center"><button class="logo-btn" onClick={() => go('home')} aria-label="PadelPop"><Logo width={v.portrait ? Math.min(300, v.w - 140) : Math.min(260, v.h * 0.6)} /></button><SoundToggle s={s} /></div>
+          <HomeMode {...p}/>
           {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s, 'A NEW VERSION IS READY · TAP TO UPDATE', 'HAY UNA VERSIÓN NUEVA · TOCA PARA ACTUALIZAR')}</button>}
           <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={v.portrait ? 74 : 56} onClick={() => go('add')} />
           <button class="slant it" onClick={p.quick}>
@@ -572,54 +640,111 @@ function Home(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; qu
 }
 
 /** The browser homepage is a personal world. The native and installed PWA home remains untouched. */
-function WorldHome(p: { s: S; go: (s: Screen) => void; live: boolean; mic: string; quick: () => void; follow: (code: string) => void; update: { ready: boolean; apply: () => void } }) {
+function MatchSetup({s,back,apply}:{s:S;back:()=>void;apply:(v:S)=>void}){
+ const [kind,pick]=useState(s.matchKind||'FRIENDLY'),[sets,format]=useState(s.setsToWin||2),[rule,change]=useState(s.deuceRule||'ADVANTAGE')
+ return <div class="pop pp-create"><Bg still/><div class="pop-scroll"><div class="cards pp-local">
+ <Header title={tr(s,'CREATE MATCH','CREAR PARTIDO')} back={back}/>
+ <div class="pp-banner match"><b class="it">{tr(s,'LOCAL MATCH','PARTIDO LOCAL')}</b><small>{tr(s,'Play with simulated profiles','Juega con perfiles simulados')}</small></div>
+ <section><h3 class="it">{tr(s,'MATCH TYPE','TIPO')}</h3><div class="pp-list">{['FRIENDLY','COMPETITIVE'].map(k=><button aria-pressed={kind===k} onClick={()=>pick(k)}>{kindLabel(s,k)}</button>)}</div>
+ <h3 class="it">{tr(s,'FORMAT','FORMATO')}</h3><div class="pp-list">{[1,2,3].map(n=><button aria-pressed={sets===n} onClick={()=>format(n)}>{setsLabel(s,n)}</button>)}</div>
+ <h3 class="it">{tr(s,'AT 40–40','EN 40–40')}</h3><div class="pp-list">{DEUCE_RULES.map(r=><button aria-pressed={rule===r} onClick={()=>change(r)}>{ruleLabel(s,r)}</button>)}</div>
+ </section><Lobby onGo={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}/><button class="run it" onClick={()=>apply({setsToWin:sets,matchKind:kind,deuceRule:rule})}>{tr(s,'CHOOSE PLAYERS','ELIGE JUGADORES')} ▶</button>
+ </div></div></div>
+}
+// A zoom gesture can produce dozens of viewport changes in a row.
+function useBetaResizePause(){
+  useEffect(()=>{
+    const root=document.querySelector('.app.presentation-beta')
+    if(!root)return
+    let timer=0
+    function resume(){root?.classList.remove('pp-resizing')}
+    function pause(){
+      root?.classList.add('pp-resizing')
+      clearTimeout(timer)
+      timer=window.setTimeout(resume,180)
+    }
+    window.addEventListener('resize',pause)
+    window.visualViewport?.addEventListener('resize',pause)
+    return ()=>{
+      clearTimeout(timer);resume()
+      window.removeEventListener('resize',pause)
+      window.visualViewport?.removeEventListener('resize',pause)
+    }
+  },[])
+}
+function ArcadeHome(p: HomeProps) {
+  useBetaResizePause()
   const {s,go}=p
-  const v=useViewport()
+  const account=useMe()
   const profile=profileOf()
-  const [menu,setMenu]=useState(false)
-  const micLine = p.mic !== 'off' ? tr(s,'LISTENING','ESCUCHANDO') : !s.voiceEnabled ? tr(s,'VOICE OFF','VOZ APAGADA') : tr(s,'MIC READY','MICRO LISTO')
-  const action=(icon:string,title:string,sub:string,onClick:()=>void)=>(
-    <button class="world-nav-action" onClick={onClick}><span class="world-nav-icon" aria-hidden="true">{icon}</span><span><b class="it">{title}</b><small>{sub}</small></span><i aria-hidden="true">›</i></button>
+  const named=!!(account || local.get<Record<string,unknown>>('worldRigAppearance.v1',{})?.profile || profile.name || profile.country || local.get('arcadeProfileUsed',false))
+  const tools=useRef<HTMLDialogElement>(null)
+  const play=useRef<HTMLDialogElement>(null)
+  const start=()=>p.live ? p.quick() : play.current?.showModal()
+  const title=p.live ? tr(s,'RESUME MATCH','SEGUIR PARTIDO') : tr(s,'PLAY MATCH','JUGAR PARTIDO')
+  const select=(title:string,subtitle:string,action:()=>void)=>(
+    <button class="world-nav-action" onClick={action}><span><b class="it">{title}</b><small>{subtitle}</small></span><i class="play-arrow" aria-hidden="true"/></button>
   )
-  const play=()=>go('add')
-  return <div class="pop world-home">
+  const close=(ref:typeof tools)=><button aria-label={tr(s,'Close','Cerrar')} onClick={()=>ref.current?.close()}>×</button>
+  return <div class="pop beta-home">
     <Bg/>
-    <div class="world-home-shell">
+    <div class="beta-shell">
       <header class="world-top">
-        <button class="world-brand" onClick={()=>go('home')} aria-label="PadelPop"><WorldLogo/></button>
-        <div class="world-top-tools"><SoundToggle s={s}/><button class="world-menu-toggle it" onClick={()=>setMenu(!menu)} aria-expanded={menu} aria-label={tr(s,'Menu','Menú')}>☰</button></div>
+        <button class="world-brand" aria-label="PadelPop" onClick={()=>go('home')}><WorldLogo/></button>
+        <HomeMode {...p}/>
+        <div class="world-top-tools"><SoundToggle s={s}/><button class="beta-tools" aria-label={tr(s,'Menu','Menú')} onClick={()=>tools.current?.showModal()}>☰</button></div>
       </header>
-      <aside class={'world-nav '+(menu?'open':'')} aria-label={tr(s,'Main navigation','Navegación principal')}>
-        {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
-        <button class="world-play world-action it" onClick={play}>{tr(s,'PLAY MATCH','JUGAR PARTIDO')} <span aria-hidden="true">▶</span></button>
-        {action('⚡',p.live?tr(s,'RESUME MATCH','SEGUIR PARTIDO'):tr(s,'QUICK MATCH','PARTIDO RÁPIDO'),p.live?tr(s,'Back to scoreboard','Al marcador'):tr(s,'Team A vs Team B','Equipo A vs Equipo B'),p.quick)}
-        {action('✦',tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Invites · tournaments · ELO','Invitaciones · torneos · ELO'),()=>go('competition'))}
-        {action('◎',tf(s.language,TW.tile),tf(s.language,TW.tileSub),()=>go('train'))}
-        {action('♧',sf(s.language,SO.feed),sf(s.language,SO.tile),()=>go('social'))}
-        {action('▤',tr(s,'MATCHES','PARTIDOS'),tr(s,'History & results','Historial y resultados'),()=>go('history'))}
-        {action('⚙',tr(s,'SETTINGS','AJUSTES'),tr(s,'Controls & voice','Controles y voz'),()=>go('paused'))}
-        <div class="world-nav-utilities">
-          <button class="status it" onClick={()=>go('controls')}><i class={p.mic!=='off'?'ok':''}/>{micLine}</button>
-          <FollowButton s={s} open={p.follow}/>
-          <InstallButton s={s}/>
-          <AndroidAppButton s={s}/>
-          <WatchAppButton s={s}/>
+      {p.update.ready && <button class="banner-pop it" onClick={p.update.apply}>{tr(s,'UPDATE AVAILABLE','ACTUALIZACIÓN DISPONIBLE')}</button>}
+      <main class="beta-hub">
+        <div class="beta-stage">
+          <div class="pp-earth"><WorldGlobe/></div>
+          <Athlete value={readAppearance('profile',profileLook(profile))} interactive es={s.language==='ES'}/>
+          <button class="beta-player it" onClick={()=>account || named ? go('card') : p.signIn()}>
+            {profile.name && <NameFlag name={profile.name} country={profile.country} lg={s.language}/>}
+            <span>{account || named ? tr(s,'EDIT AVATAR','EDITAR AVATAR') : tr(s,'SIGN IN · CREATE AVATAR','ENTRAR · CREAR AVATAR')}</span>
+          </button>
+        </div>
+        <section class="beta-actions">
+          <h1 class="it">{tr(s,'Find your','Encuentra tu')} <em>{tr(s,'game.','juego.')}</em></h1>
+          <button class="world-play it beta-start" onClick={start}>{title}<i class="play-arrow"/></button>
+          <div class="beta-pair">
+            <button onClick={()=>p.live?go('paused'):p.quick()}>{p.live?tr(s,'Match settings','Ajustes'):tr(s,'Quick score','Marcador rápido')}</button>
+            <button onClick={()=>go('competition')}>{tr(s,'Match Club','Club de partidos')}</button>
+          </div>
+          <nav aria-label={tr(s,'Main navigation','Navegación principal')}>
+            <button onClick={()=>go('train')}><svg viewBox="0 0 24 24"><path d="M3 9v6m4-9v12m10-12v12m4-9v6M7 12h10"/></svg>{tf(s.language,TW.tile)}</button>
+            <button onClick={()=>go('social')}><svg viewBox="0 0 24 24"><path d="M4 4h16v13H9l-5 4zM8 9h8M8 13h5"/></svg>{tr(s,'Activity','Actividad')}</button>
+            <button class="beta-add" aria-label={p.live?title:tr(s,'Create match','Crear partido')} onClick={()=>p.live?start():go('setup')}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.live?'M6 4l13 8-13 8z':'M12 4v16M4 12h16'}/></svg>
+            </button>
+            <button onClick={()=>go('history')}><svg viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 10h16M8 3v4m8-4v4"/></svg>{tr(s,'Matches','Partidos')}</button>
+            <button onClick={()=>go('paused')}><svg viewBox="0 0 24 24"><path d="M3 8h18M3 16h18M8 5v6M16 13v6"/></svg>{tr(s,'Settings','Ajustes')}</button>
+          </nav>
+        </section>
+      </main>
+      <dialog class="play-sheet beta-sheet" ref={play} aria-labelledby="beta-play-title" onClick={e=>{if(e.target===play.current)play.current?.close()}}>
+        <div><header><h2 id="beta-play-title" class="it">{tr(s,'PLAY','JUGAR')}</h2>{close(play)}</header><Art/>
+          {select(tr(s,'CREATE MATCH','CREAR PARTIDO'),tr(s,'Choose players and match rules','Elige jugadores y reglas'),()=>go('setup'))}
+          {select(tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'Start without signing in','Juega sin registrarte'),p.quick)}
+          {select(tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Local players, cups and standings','Jugadores y torneos locales'),()=>go('competition'))}
+          <Lobby join onGo={()=>go('add')}/>
+        </div>
+      </dialog>
+      <dialog class="play-sheet beta-sheet" ref={tools} aria-label={tr(s,'Menu','Menú')} onClick={e=>{if(e.target===tools.current)tools.current?.close()}}>
+        <div><header><h2 class="it">PadelPop</h2>{close(tools)}</header>
+          {select(tr(s,'MY JOURNAL','MI DIARIO'),tr(s,'Private notes on this device','Notas privadas en este dispositivo'),()=>go('journal'))}
+          <div class="beta-more">
+            {!p.live && select(tr(s,'QUICK SCORE','MARCADOR RÁPIDO'),tr(s,'Start without signing in','Juega sin registrarte'),p.quick)}
+            {select(tr(s,'MATCH CLUB','CLUB DE PARTIDOS'),tr(s,'Local players, cups and standings','Jugadores y torneos locales'),()=>go('competition'))}
+            {!p.live && <Lobby join onGo={()=>go('add')}/>}
+          </div>
+          {select(tr(s,'SETTINGS','AJUSTES'),tr(s,'Mode, rules and controls','Modo, reglas y controles'),()=>go('paused'))}
+          {select(tr(s,'MY AVATAR','MI AVATAR'),tr(s,'Customize on this device','Personaliza en este dispositivo'),()=>go('card'))}
+          {account?select(tr(s,'SIGN OUT','SALIR'),'@'+account.handle,()=>{tools.current?.close();void signOut()}):select(tr(s,'SIGN IN','ENTRAR'),'PadelPop',p.signIn)}
+          <InstallButton s={s}/><AndroidAppButton s={s}/><WatchAppButton s={s}/>
           <a class="pp-privacy" href="/privacy.html">{sf(s.language,SO.privacy)}</a>
         </div>
-      </aside>
-      <main class="world-hero">
-        <div class="world-orbit" aria-hidden="true"/>
-        <div class="world-planet-wrap">
-          <WorldGlobe/>
-          <div class="world-player">
-            <div class="world-avatar-idle"><WorldAvatar avatarKey="profile" personalKit look={profileLook(profile)} size={Math.round(Math.max(110,Math.min(v.w*.30,v.h*.33,320)))} pose="idle" label={profile.name||tr(s,'Player','Jugador')}/></div>
-            <div class="world-player-shadow" aria-hidden="true"/>
-            {(profile.name || profile.country) && <span class="world-player-name it"><NameFlag name={profile.name || tr(s,'YOUR PLAYER','TU JUGADOR')} country={profile.country} lg={s.language}/></span>}
-            <button class="world-edit it" onClick={()=>go('card')}>{tr(s,'EDIT AVATAR','EDITAR AVATAR')}</button>
-          </div>
-        </div>
-        <button class="world-mobile-play world-play world-action it" onClick={play}>{tr(s,'PLAY MATCH','JUGAR PARTIDO')} <span aria-hidden="true">▶</span></button>
-      </main>
+      </dialog>
     </div>
   </div>
 }
@@ -649,9 +774,9 @@ function InstallButton(p: { s: S }) {
   }
   return (
     <>
-      <button class="install-btn it" onClick={click}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" /></svg>
-        {tr(s, `INSTALL ON ${device.toUpperCase()}`, `INSTALAR EN ${device.toUpperCase()}`)}
+      <button class="install-btn platform-badge" onClick={click}>
+        {ios ? <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.3 1c.1 2.6-2 5.2-4.8 5.1C12.4 3.6 14.6 1.2 17.3 1ZM20.9 8.7c-3.7 2.1-3.5 7.3.6 9-1 2.5-2.9 5.6-5 5.3-1.6-.2-2.2-1.3-4.6-.9-1.8.4-3 1.8-4.9.2C3.2 19.1 1 11.6 4.7 8c2.6-2.6 5-1.5 7.4-.7 2.1 0 5.6-2.9 8.8 1.4Z"/></svg> : <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M5 21h14" /></svg>}
+        <span><small>{tr(s,'Add to Home Screen','Añadir a inicio')}</small>{ios ? device : tr(s,'Web app','App web')}</span>
       </button>
       {help && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setHelp(false)}>
@@ -688,7 +813,7 @@ function AndroidAppButton(p: { s: S }) {
   const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 9h12v8a1.5 1.5 0 0 1-1.5 1.5H15V21a1.2 1.2 0 0 1-2.4 0v-2.5h-1.2V21A1.2 1.2 0 0 1 9 21v-2.5H7.5A1.5 1.5 0 0 1 6 17zm-2.2 0a1.2 1.2 0 0 1 1.2 1.2v5a1.2 1.2 0 0 1-2.4 0v-5A1.2 1.2 0 0 1 3.8 9m16.4 0a1.2 1.2 0 0 1 1.2 1.2v5a1.2 1.2 0 0 1-2.4 0v-5A1.2 1.2 0 0 1 20.2 9M8.2 3.1l1.1 1.8A6.4 6.4 0 0 1 12 4.3c1 0 1.9.2 2.7.6l1.1-1.8a.4.4 0 0 1 .7.4l-1.1 1.8A5.9 5.9 0 0 1 18 8H6a5.9 5.9 0 0 1 2.6-2.7L7.5 3.5a.4.4 0 0 1 .7-.4M9.5 6a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4m5 0a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4" /></svg>
   return (
     <>
-      <button class="install-btn it" onClick={() => setOpen(true)}>{icon}{tr(s, 'GET THE ANDROID APP', 'DESCARGAR APP ANDROID')}</button>
+      <button class="install-btn platform-badge android-mark" onClick={() => setOpen(true)}>{icon}<span><small>{tr(s,'Download APK','Descargar APK')}</small>Android</span></button>
       {open && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setOpen(false)}>
           <div class="dlg ok" role="dialog" aria-modal="true">
@@ -721,7 +846,7 @@ function WatchAppButton(p: { s: S }) {
   const icon = <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 2h6l1 4M9 2 8 6m1 16h6l1-4m-7 4-1-4" /><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none" /><path d="M12 9.5V12l1.6 1" stroke="#1a1033" /></svg>
   return (
     <>
-      <button class="install-btn it" onClick={() => setOpen(true)}>{icon}{tr(s, 'GET THE WATCH APP', 'APP PARA EL RELOJ')}</button>
+      <button class="install-btn platform-badge" onClick={() => setOpen(true)}>{icon}<span><small>{tr(s,'Download APK','Descargar APK')}</small>Wear OS</span></button>
       {open && (
         <div class="dim" onClick={e => e.target === e.currentTarget && setOpen(false)}>
           <div class="dlg ok" role="dialog" aria-modal="true">
@@ -764,11 +889,13 @@ type Entry = { name: string; player?: Player; isMe?: boolean }
 
 function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => void }) {
   const { s, act } = p
+  useBetaResizePause()
   const v = useViewport()
   const world = worldEnabled()
   // Every new match starts with four empty slots; the saved players wait in the roster below.
-  const [names, setNames] = useState<string[]>(['', '', '', ''])
-  const [at, setAt] = useState(0)
+  const [names, setNames] = useState<string[]>(()=>presentationMode()==='arcade'?takeLineup():['','','',''])
+  useEffect(()=>{if(presentationMode()==='arcade')sessionStorage.removeItem(playerKey('pp.nextLineup'))},[])
+  const [at, setAt] = useState(()=>Math.max(0,names.indexOf('')))
   const [sheet, setSheet] = useState<{ entry?: Entry } | null>(null)
   const [ver, setVer] = useState(0)
   useEffect(() => roster.onChange(() => setVer(x => x + 1)), [])
@@ -786,7 +913,7 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       seen.add(name);out.push({name,isMe:true})
     }
     for (const pl of roster.list()) add(pl.name, pl)
-    for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
+    if(presentationMode()!=='arcade')for (const r of Object.values<any>(store.history()).sort((a, b) => b.startedAt - a.startedAt)) {
       const l = r.lineup ?? {}
       for (const n of [l.usLeft, l.usRight, l.themLeft, l.themRight]) add(n)
     }
@@ -893,11 +1020,11 @@ function AddPlayers(p: { s: S; go: (s: Screen) => void; act: any; back: () => vo
       {stepper(tr(s, 'MATCH', 'PARTIDO'), [1, 2, 3].map(n => setsLabel(s, n)), sets - 1, k => act.settings({ setsToWin: k + 1 }))}
       {stepper(tr(s,'MATCH TYPE','TIPO DE PARTIDO'),[kindLabel(s,'FRIENDLY'),kindLabel(s,'COMPETITIVE')],s.matchKind==='COMPETITIVE'?1:0,k=>act.settings({matchKind:k?'COMPETITIVE':'FRIENDLY'}))}
       {stepper(tr(s, 'AT 40–40', 'EN 40–40'), DEUCE_RULES.map(r=>ruleLabel(s,r)), deuceIndex,k=>act.settings({deuceRule:DEUCE_RULES[k]}))}
-      {s.matchKind==='COMPETITIVE'&&<p class="hint">Only confirmed online matches in Match Club affect ELO.</p>}
+      {s.matchKind==='COMPETITIVE'&&<p class="hint">{presentationMode()==='arcade'?'Practice only · No public rating changes':'Only confirmed online matches in Match Club affect ELO.'}</p>}
     </div>
   )
   return (
-    <div class={`pop ${world ? 'world-select' : ''}`}>
+    <div class={`pop ${world?'world-select':''}`}>
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'CHOOSE PLAYERS', 'ELIGE JUGADORES')} back={p.back} glow />
@@ -991,11 +1118,12 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
   const look: Look = own?profileLook(profileOf()):{ ...withSex(lookForName(name || 'NEW', C.violet), sex), photo }
   return (
     <div class="cs-sheet-bg" onClick={p.close}>
+      {presentationMode()==='arcade'&&<Bg/>}
       <div class={world ? "cs-sheet rig-sheet" : "cs-sheet"} role="dialog" aria-modal="true" aria-label={p.entry ? tr(s, 'Edit player', 'Editar jugador') : tr(s, 'Add player', 'Añadir jugador')}
         onClick={e => e.stopPropagation()}>
         <span class="cs-sh-t it">{own?tr(s,'YOUR AVATAR','TU AVATAR'):p.entry ? tr(s, 'EDIT PLAYER', 'EDITAR JUGADOR') : tr(s, 'NEW PLAYER', 'NUEVO JUGADOR')}</span>
         <div class="cs-sh-av">
-          {world&&!photo?<WorldAvatar look={look} appearance={appearance} personalKit size={200} pose="idle" avatarKey={identity} label={name||'Player'}/>:<Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />}
+          {world&&!photo?<WorldAvatar es={es} look={look} appearance={appearance} personalKit size={200} pose="idle" avatarKey={identity} label={name||'Player'}/>:<Avatar look={look} size={150} bg="#1A1440" ring={C.violet} label={name || 'Player'} />}
           {busy && <span class="cs-busy it">{tr(s, 'DRAWING…', 'DIBUJANDO…')}</span>}
         </div>
         <input class="name-in it" value={name} placeholder={tr(s, 'NAME', 'NOMBRE')} maxLength={16} autocomplete="off" aria-label={tr(s, 'Name', 'Nombre')}
@@ -1028,7 +1156,7 @@ function PlayerSheet(p: { s: S; entry?: Entry; close: () => void; saved: (name: 
 
 // ---------- VS ----------
 
-function Vs(p: { s: S; play: () => void }) {
+function Vs(p: { cup?:boolean;s: S; play: () => void }) {
   const { s } = p
   const L = s.lineup ?? {}
   const me = profileOf()
@@ -1045,6 +1173,7 @@ function Vs(p: { s: S; play: () => void }) {
     return { lead: a, partner: b, leadLook: look(a, `${t}1`), partnerLook: look(b, `${t}2`), leadCountry: playerCountry(a), partnerCountry: playerCountry(b) }
   }
   const names = (t: Team) => {
+    if(p.cup)return t==='US'?s.usName:s.themName
     // Respect the actual team name entered on Choose Players in the web preview.
     const own = local.get<Record<string,string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
     if (own) return own.toUpperCase()
@@ -1057,7 +1186,7 @@ function Vs(p: { s: S; play: () => void }) {
   return (
     <Stage blue={blue} red={red} nameL={names('US')} nameR={names('THEM')} format={format} rule={rule}
       serves={rule} friendly={kindLabel(s,s.matchKind)}
-      formatWord={tr(s, 'MATCH FORMAT', 'FORMATO')} tapLabel={tr(s, 'TAP TO PLAY', 'TOCA PARA JUGAR')} play={() => { announcer.unlock(); p.play() }} />
+      formatWord={tr(s, 'MATCH FORMAT', 'FORMATO')} tapLabel={presentationMode()==='arcade'?tr(s,'CHOOSE SERVER','ELEGIR SAQUE'):tr(s, 'TAP TO PLAY', 'TOCA PARA JUGAR')} play={() => { announcer.unlock(); p.play() }} />
   )
 }
 
@@ -1310,7 +1439,7 @@ function AerialBoard(p: BoardProps) {
         {serving && <div class={`abox ${firstBox ? 'k1' : 'k2'} ${hasName ? 'has-server-name' : ''}`} data-test="serveZone" data-box={v.box}>
           {hasName ? <div class="aserver-cluster">{serveButton}<ServerNameBubble board={p} team={t} className="aserver-name" /></div> : serveButton}
         </div>}
-        <span class="aname"><span>{defaultName(s, t, !p.redFirst)}</span></span>
+        <span class="aname"><span>{defaultName(s, t, !p.redFirst)}</span>{presentationMode()==='arcade'&&!p.embed&&namesOf(s,v,t)!==defaultName(s,t,!p.redFirst)&&<small>{serverPlayers(s,t).map(n=>n.name).join(' · ')}</small>}</span>
         <span class="apts"><Roll value={pts} /></span>
       </div>
     )
@@ -1345,7 +1474,42 @@ const stop = (e: Event) => e.stopPropagation()
 /** How far a finger moves for one step of the slot machine. */
 const STEP_PX = 44
 
-function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
+function FirstPick({s,choose,skip,sync}:{sync:(d:string)=>void;s:S;choose:(team:Team,us?:PlayerSide,them?:PlayerSide)=>void;skip:()=>void}){
+ const [first,setFirst]=useState<Team>()
+ const [picks,setPicks]=useState<Partial<Record<Team,PlayerSide>>>({})
+ const teams=displayTeams(true)
+ const second=first==='THEM'?'US':'THEM'
+ const selected=(t:Team)=>picks[t]??(serverPlayers(s,t).length===1?serverPlayers(s,t)[0].side:undefined)
+ const ok=!!first&&teams.every(t=>!serverPlayers(s,t).length||selected(t))
+ const order=(t:Team)=>serverPlayers(s,t).sort((a,b)=>Number(b.side===selected(t))-Number(a.side===selected(t)))
+ const sequence=first?[order(first)[0],order(second)[0],order(first)[1],order(second)[1]]:[]
+ const snapshot=[first||'',picks.US||'',picks.THEM||''].join(',')
+ useEffect(()=>{sync(snapshot)},[snapshot])
+ useEffect(()=>{
+   function receive(e:Event){
+     const x=(e as CustomEvent).detail
+     if(x==='start'){if(ok&&first)choose(first,selected('US'),selected('THEM'));return}
+     if(x==='reset'){setFirst(undefined);setPicks({});return}
+     if(!/^[0-3]$/.test(x))return
+     const t:Team=Number(x)<2?'US':'THEM'
+     const side=Number(x)%2?'RIGHT':'LEFT'
+     if(!first)setFirst(t)
+     setPicks({...picks,[t]:side})
+   }
+   window.addEventListener('pp-pick',receive)
+   return ()=>window.removeEventListener('pp-pick',receive)
+ })
+ const title=!first?tr(s,'WHO SERVES FIRST?','¿QUIÉN SACA PRIMERO?'):!ok?tr(s,'WHO SERVES SECOND?','¿QUIÉN SACA SEGUNDO?'):tr(s,'SERVICE ORDER','ORDEN DE SAQUE')
+ return <div class="dim pp-pick" role="dialog" aria-modal="true" data-test="serveFirst"><Bg/><div class="pp-local">
+ <div class="sf-top"><h2 class="it" aria-live="polite">{title}</h2><button class="sf-skip it" onClick={skip}>{tr(s,'SKIP','SALTAR')}</button></div>
+ {teams.map(t=>{const names=serverPlayers(s,t);return <section><div class="pick-heading"><b class="it" style={{color:t==='THEM'?'#ff8b9d':'#80cfff'}}>{defaultName(s,t)}</b>
+ {first&&<small>{tr(s,'Game','Juego')} {first===t?1:2}</small>}</div><div class="pp-list">
+ {names.length?names.map(n=><button aria-pressed={!!first&&selected(t)===n.side} onClick={()=>{if(!first)setFirst(t);setPicks({...picks,[t]:n.side})}}><NameFlag name={n.name} country={playerCountry(n.name)} lg={s.language}/></button>):<button aria-pressed={first===t} onClick={()=>setFirst(t)}>{tr(s,'Serves','Saca')}</button>}</div></section>})}
+ <div class="pick-heading pick-order"><span aria-live="polite">{!first?tr(s,'Choose a player from either team','Elige un jugador de cualquier equipo'):ok&&sequence.every(Boolean)?sequence.map(p=>p.name).join(' → '):!ok?tr(s,'Pick the other team’s server','Elige quién saca por el otro equipo'):defaultName(s,first)}</span>
+ {first&&<button class="reverse-order" onClick={()=>setFirst(second)}>{tr(s,'Swap order','Invertir orden')}</button>}</div>
+ <button class="run it" disabled={!ok} onClick={()=>ok&&first&&choose(first,selected('US'),selected('THEM'))}>{tr(s,'START MATCH','EMPEZAR')} ▶</button></div></div>
+}
+function Score(p: { setDraft:(d:string)=>void; s: S; v: View; theme: Theme; act: any; mic: string; micNote: string; toggleMic: () => void; go: (s: Screen) => void }) {
   const { s, v, act } = p
   const vp = useViewport()
   const court = isCourt(p.theme)
@@ -1599,6 +1763,7 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
       <Board s={s} v={v} portrait={vp.portrait} court={court} aerial={p.theme === 'aerial'} redFirst={redFirst} tools={tools} actions={actions} overlay={overlay} handlers={handlers}
         switchServer={() => { act.server(v.server === 'US' ? 'THEM' : 'US'); sfx.tick(1) }}
         editServer={!v.askServe ? team => { setPanel(false); setEditingServer(team) } : undefined} />
+      {presentationMode()==='arcade'&&v.winner&&!editing&&<button class="pp-victory it" onClick={()=>p.go(compScore.get()?.matchId===v.id&&compScore.get()?.code.startsWith('local-')?'competition':'history')}>{v.winner==='US'?nameA:nameB} · {tr(s,'MATCH WON','VICTORIA')} ›</button>}
       {editingServer && <div class="server-picker" onClick={e => e.target === e.currentTarget && setEditingServer(null)}>
         <div class="server-picker-card" role="dialog" aria-modal="true" aria-label={tr(s, 'Who is serving?', '¿Quién saca?')} style={{ '--server-color': editingServer === 'US' ? colA : colB } as any}>
           <h2>{tr(s, 'WHO IS SERVING?', '¿QUIÉN SACA?')}</h2>
@@ -1612,8 +1777,8 @@ function Score(p: { s: S; v: View; theme: Theme; act: any; mic: string; micNote:
           <button class="server-picker-cancel" onClick={() => setEditingServer(null)}>{tr(s, 'CANCEL', 'CANCELAR')}</button>
         </div>
       </div>}
-      {v.askServe && !editing && <ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={redFirst?C.blue:colA} colorB={redFirst?C.red:colB} portrait={vp.portrait} nearTeam={holderTeam(s)} redFirst={redFirst} clicker
-        choose={t => act.firstServer(t)} skip={() => act.skipServe()} />}
+      {v.askServe && !editing && ((presentationMode()==='arcade'||inApp)?<FirstPick key={v.id} sync={p.setDraft} s={s} choose={(t,us,them)=>{if(us||them)act.settings({lineup:{...s.lineup,...(us?{firstServerUs:us}:{}),...(them?{firstServerThem:them}:{})}});act.firstServer(t)}} skip={()=>act.skipServe()}/>:<ServeFirst lang={s.language} nameA={nameA} nameB={nameB} colorA={redFirst?C.blue:colA} colorB={redFirst?C.red:colB} portrait={vp.portrait} nearTeam={holderTeam(s)} redFirst={redFirst} clicker
+        choose={t => act.firstServer(t)} skip={() => act.skipServe()} />)}
       {editing && <EditScore lang={s.language} start={editing} engine={act.editEngine} nameA={nameA} nameB={nameB} colorA={colA} colorB={colB} redFirst={redFirst}
         save={json => act.setScore(json)} close={() => setEditing(null)} />}
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { act.quit(); setAskQuit(false); setPanel(false); p.go('home') }} />}
@@ -1655,6 +1820,8 @@ function namesOf(s: S, v: View, t: Team, court = false) {
 
 /** Blue and Red, or Team A and Team B on the Court theme (the first app's names). */
 const defaultName = (s: S, t: Team, court = false) => {
+  const cup=compScore.get()
+  if(cup?.code.startsWith('local-')&&cup.patch?.usName===s.usName&&cup.patch?.themName===s.themName)return t==='US'?s.usName:s.themName
   const own = local.get<Record<string, string>>('teams', {})[t === 'US' ? 'us' : 'them']?.trim()
   if (own) return own.toUpperCase()
   return court ? (t === 'US' ? tr(s, 'TEAM A', 'EQUIPO A') : tr(s, 'TEAM B', 'EQUIPO B')) : t === 'US' ? tr(s, 'BLUE', 'AZULES') : tr(s, 'RED', 'ROJOS')
@@ -1662,7 +1829,7 @@ const defaultName = (s: S, t: Team, court = false) => {
 
 // ---------- Paused settings (SettingsPop.dc.html) ----------
 
-function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number; sharing: string | null; mode: PresentationMode; setMode: (m: PresentationMode) => void }) {
+function Paused(p: { calm:boolean;setCalm:(v:boolean)=>void;s: S; go: (s: Screen) => void; v: View; live: boolean; act: any; theme: Theme; from: Screen; since: number; sharing: string | null; mode: PresentationMode; setMode: (m: PresentationMode) => void }) {
   const { s, v, go, live } = p
   const vp = useViewport()
   const [askQuit, setAskQuit] = useState(false)
@@ -1681,13 +1848,12 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <span class="ptag it">{webPresentationAvailable() && !live && !fromScore ? tr(s, 'SETTINGS', 'AJUSTES') : tr(s, 'PAUSED', 'EN PAUSA')}</span>
             <SoundToggle s={s} />
           </div>
-          {live || fromScore ? (
+          {p.mode==='arcade'&&live&&<details class="pp-room"><summary class="it">Watch preview</summary><div class="pp-round">{[otherTeam(holderTeam(s)),holderTeam(s)].map((t,i)=><>{i===1&&<span>Set {v.setNumber} · {v.gamesUs} – {v.gamesThem}</span>}<b>{v.server===t?'● ':''}{defaultName(s,t)}<br/>{namesOf(s,v,t)}</b><strong>{t==='US'?v.pointsUs:v.pointsThem}</strong></>)}</div></details>}
+          {(live || fromScore) && (
             <>
               <VoltButton title={tr(s, 'RESUME MATCH', 'SEGUIR PARTIDO')} sub={tr(s, 'Back to the scoreboard', 'Volver al marcador')} height={vp.portrait ? 70 : 62} onClick={resume} />
               {live && <button class="slant quit it" onClick={() => setAskQuit(true)}><span>{tr(s, 'QUIT GAME', 'SALIR DEL PARTIDO')}</span><small>{tr(s, 'STOPS HERE · SAVED AS UNFINISHED', 'SE PARA AQUÍ · SE GUARDA SIN TERMINAR')}</small></button>}
             </>
-          ) : (
-            <VoltButton title={tr(s, 'PLAY MATCH', 'JUGAR PARTIDO')} sub={tr(s, 'Add players, then go', 'Añade jugadores y a jugar')} height={vp.portrait ? 70 : 62} onClick={() => go('add')} />
           )}
           {webPresentationAvailable() && <section class="presentation-setting" aria-label={tr(s,'Presentation mode','Modo de presentación')}>
             <span class="it presentation-heading">{tr(s,'PRESENTATION MODE','MODO DE PRESENTACIÓN')}</span>
@@ -1695,6 +1861,7 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
               <button type="button" class={p.mode==='classic'?'selected':''} aria-pressed={p.mode==='classic'} onClick={()=>p.setMode('classic')}><b class="it">{tr(s,'CLASSIC','CLÁSICO')}</b><small>{tr(s,'Simple and fast','Simple y rápido')}</small></button>
               <button type="button" class={p.mode==='arcade'?'selected':''} aria-pressed={p.mode==='arcade'} onClick={()=>p.setMode('arcade')}><b class="it">ARCADE</b><small>{tr(s,'Cosmic world & avatars','Mundo cósmico y avatares')}</small></button>
             </div>
+            {p.mode==='arcade'&&<button class="pp-motion it" aria-pressed={p.calm} onClick={()=>p.setCalm(!p.calm)}>{tr(s,'REDUCE MOTION','REDUCIR MOVIMIENTO')} · {p.calm?'ON':'OFF'}</button>}
           </section>}
           <div class={vp.portrait ? 'tiles2' : 'tiles3'}>
             <Tile height={58} title={tr(s, 'CONTROLS', 'CONTROLES')} sub={tr(s, 'TAP · SWIPE · VOICE', 'TOQUE · DESLIZAR · VOZ')} onClick={() => go('controls')} />
@@ -1705,10 +1872,10 @@ function Paused(p: { s: S; go: (s: Screen) => void; v: View; live: boolean; act:
             <Tile height={58} title={webPresentationAvailable()?tr(s,'SCORE THEME','MARCADOR'):tr(s, 'THEME', 'TEMA')} sub={p.theme.toUpperCase()} subColor={C.yellow} onClick={() => go('theme')} />
           </div>
           <CamButton s={s} go={go} />
-          <button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
+          {(p.mode!=='arcade'||p.sharing)&&<button class={`install-btn it ${p.sharing ? 'on' : ''}`} onClick={() => go('share')}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.5" fill="currentColor" /><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2" /></svg>
             {p.sharing ? tr(s, `LIVE SCORE · ON · ${p.sharing}`, `EN DIRECTO · ACTIVO · ${p.sharing}`) : tr(s, 'SHARE THE LIVE SCORE', 'COMPARTIR EL MARCADOR')}
-          </button>
+          </button>}
         </div>
       </div>
       {askQuit && <QuitDialog s={s} v={v} keep={() => setAskQuit(false)} quit={() => { p.act.quit(); setAskQuit(false); go('home') }} />}
@@ -1855,7 +2022,7 @@ function Controls(p: { s: S; go: (s: Screen) => void; act: any; theme: Theme; mi
       <div class="ctl-dark" />
       <div class="pop-scroll">
         <div class="cards">
-          <Header title={tr(s, 'CONTROLS', 'CONTROLES')} back={p.back} />
+          <Header title={tr(s, 'CONTROLS', 'CONTROLES')} back={p.back} /><Art/>
           <p class="hint">{tr(s, 'Tap, swipe, scroll, clicker and voice all work at the same time. Nothing to switch.', 'Tocar, deslizar, rueda, mando y voz funcionan a la vez. No hay nada que activar.')}</p>
           <button class="slant it" style={{ background: '#17142A' }} onClick={() => p.go('theme')}>
             <span>{tr(s, 'SCOREBOARD THEME', 'TEMA DEL MARCADOR')}</span><small style={{ color: C.yellow }}>{p.theme.toUpperCase()} ›</small>
@@ -2070,7 +2237,8 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
       <div class="rig-editor-grid">
         <section class="rig-stage">
           <div class="rig-stage-glow" aria-hidden="true"/>
-          <WorldAvatar look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose="idle" label={pr.name||'Player'}/>
+          <WorldAvatar es={es} look={profileLook(pr)} appearance={appearance} avatarKey="profile" personalKit size={370} pose="idle" label={pr.name||'Player'}/>
+           {presentationMode()==='arcade'&&<small class="pp-tip">{es?'Toca para guiñar un ojo':'Tap to wink'}</small>}
           <div class="rig-stage-name it"><NameFlag name={pr.name||tr(s,'YOUR PLAYER','TU JUGADOR')} country={pr.country} lg={s.language}/></div>
           
         </section>
@@ -2081,7 +2249,7 @@ function WorldPlayerCard(p: { s: S; back: () => void }) {
           </div>
           <CountryPicker value={pr.country} change={country => set({country})} lg={s.language}/>
           <AvatarControls value={appearance} change={change} es={es}/>
-          <ProfileSync pr={pr} appearance={appearance} apply={(n,a)=>{local.set('profile',n);setPr(n);change(a)}}/>
+           {presentationMode()==='arcade'?<p class="hint">Saved on this device · Changes stay local</p>:<ProfileSync pr={pr} appearance={appearance} apply={(n,a)=>{local.set('profile',n);setPr(n);change(a)}}/>}
           <button class="world-play world-action it rig-done" onClick={p.back}>{tr(s,'DONE','LISTO')} ✓</button>
         </div>
       </div>
@@ -2135,7 +2303,7 @@ function LegacyPlayerCard(p: { s: S; back: () => void }) {
 
 // ---------- History & report ----------
 
-function History(p: { s: S; open: (id: string) => void; back: () => void }) {
+function History(p: { s: S; resume?: () => void; open: (id: string) => void; back: () => void }) {
   const { s } = p
   const [rev, setRev] = useState(0)
   const items = useMemo(() => Object.values(store.history())
@@ -2147,7 +2315,9 @@ function History(p: { s: S; open: (id: string) => void; back: () => void }) {
       <div class="pop-scroll">
         <div class="cards">
           <Header title={tr(s, 'YOUR MATCHES', 'TUS PARTIDOS')} back={p.back} />
-          {!items.length && <p class="hint">{tr(s, 'Finished and quit matches show up here.', 'Aquí aparecen los partidos terminados o abandonados.')}</p>}
+          {p.resume && <VoltButton title={tr(s,'RESUME MATCH','SEGUIR PARTIDO')} onClick={p.resume} />}
+          {presentationMode()==='arcade'&&<div class="pp-banner friends"><b class="it">{items.length} {tr(s,'matches','partidos')}</b></div>}
+          {!items.length && <p class="hint matches-empty">{tr(s, 'Finished and quit matches show up here.', 'Aquí aparecen los partidos terminados o abandonados.')}</p>}
           {items.map((m: any) => (
             <div class="match-row" key={m.id}>
               <button class="plain" onClick={() => p.open(m.id)}>
@@ -2173,6 +2343,7 @@ function Report(p: { s: S; id: string; back: () => void; say: (m: string) => voi
       <div class="pop-scroll">
         {r ? <Insights lg={p.s.language ?? 'EN'} record={r} level={pr.level} me={pr.name} say={p.say} textReport={text}
           header={<><Header title={f(p.s.language, W.title as Row)} back={p.back} />
+            {presentationMode()==='arcade'&&<div class="pp-banner match"><b class="it">{r.quit?'Practice':tr(p.s,'MATCH REPORT','INFORME')}</b></div>}
             <VoltButton title={f(p.s.language, SV.open)} sub={f(p.s.language, SV.openSub)} height={64} size={22} onClick={p.shorts} /></>} /> : <div class="cards"><Header title={tr(p.s, 'MATCH REPORT', 'INFORME')} back={p.back} /></div>}
       </div>
     </div>

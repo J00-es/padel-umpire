@@ -1,3 +1,5 @@
+import {Art} from '../beta-scenes'
+import {presentationMode} from '../world'
 // Training: pick a padel or tennis program, follow guided sessions with moving figures, log how it went, see your
 // progress and share it. Everything stays on the phone; posting to the feed appears once accounts are available.
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
@@ -355,7 +357,7 @@ function Library(p: { lg: Lg; header: ComponentChildren }) {
   return (
     <div class="cards tr">
       {p.header}
-      <div class="chips tr-scroll">{areas.map(a => <Chip label={t(W.areas[a])} on={area === a} onClick={() => setArea(a)} />)}</div>
+      <Art scene="practice"/><div class="chips tr-scroll">{areas.map(a => <Chip label={t(W.areas[a])} on={area === a} onClick={() => setArea(a)} />)}</div>
       {EX.filter(e => area === 'all' || e.area === area).map(e => (
         <div class="pcard tr-ex">
           <Figure id={e.id} size={110} />
@@ -432,6 +434,15 @@ function Player(p: { lg: Lg; draft: Draft; finish: (seconds: number) => void; qu
   const phase = showing.phase === 'warm' ? t(W.warmup) : showing.phase === 'cool' ? t(W.cool) : t(W.round, showing.round, showing.rounds)
   const ex = EXI[showing.ex]
   const amountLine = (x: typeof s) => x.kind === 'reps' ? `${x.amount} ${t(W.reps)}${x.side ? ' · ' + t(W.each) : ''}` : `${x.amount} ${t(W.secs)}${x.side ? ' · ' + t(W.each) : ''}`
+  useEffect(()=>{
+    const detail=[paused?'paused':mode,t(ex.name),timed?mmss(left):amountLine(s),phase].join('|')
+    window.dispatchEvent(new CustomEvent('pp-drill',{detail}))
+  },[mode,left,i,paused])
+  useEffect(()=>{
+    const toggle=(e:Event)=>setPaused((e as CustomEvent).detail==='pause')
+    window.addEventListener('pp-drill-control',toggle)
+    return ()=>{window.removeEventListener('pp-drill-control',toggle);window.dispatchEvent(new CustomEvent('pp-drill',{detail:''}))}
+  },[])
   const pct = ((i + (mode === 'work' ? 0.5 : mode === 'rest' ? 1 : 0)) / steps.length) * 100
 
   return (
@@ -519,7 +530,7 @@ function Finish(p: { lg: Lg; draft: Draft; seconds: number; partial: boolean; st
   return (
     <div class="cards tr">
       {p.header}
-      <div class="pcard tr-done" style={{ '--c': draft.program ? PROG[draft.program].color : '#7BE33D' } as any}>
+      <Art scene="club"/><div class="pcard tr-done" style={{ '--c': draft.program ? PROG[draft.program].color : '#7BE33D' } as any}>
         <Figure id={fig} size={120} />
         <div class="grow">
           <b class="it">{t(draft.built.title).toUpperCase()}</b>
@@ -595,7 +606,7 @@ function ShareButtons(p: { lg: Lg; card: { blob: Blob } | null; text: string; na
     <div class="tr-share-btns">
       <button class="tr-ctl go it" disabled={!p.card} onClick={async () => { if (!p.card) return; const r = await shareImage(p.card.blob, p.name, p.text); if (r === 'saved') p.say(t(W.imageSaved)) }}>{t(W.shareImage)}</button>
       <button class="tr-ctl it" onClick={async () => { const r = await shareOrCopy(p.text, SITE); if (r === 'copied') p.say(t(W.copied)) }}>{t(W.shareText)}</button>
-      {p.post && <button class="tr-ctl it" onClick={p.post}>{f(p.lg, ['POST TO FEED', 'PUBLICAR EN EL FEED', 'PUBLICAR AL FEED'])}</button>}
+      {p.post && <button class="tr-ctl it" onClick={p.post}>{presentationMode()==='arcade'?(p.lg==='ES'?'MI DIARIO':'MY JOURNAL'):f(p.lg, ['POST TO FEED', 'PUBLICAR EN EL FEED', 'PUBLICAR AL FEED'])}</button>}
     </div>
   )
 }
@@ -642,7 +653,7 @@ function ShareProgress(p: { lg: Lg; st: State; header: ComponentChildren; say: (
   return (
     <div class="cards tr">
       {p.header}
-      <div class="tr-card-preview">{card ? <img src={card.url} alt={t(W.cardMine)} /> : <div class="tr-card-ph" />}</div>
+      <Art scene="club"/><div class="tr-card-preview">{card ? <img src={card.url} alt={t(W.cardMine)} /> : <div class="tr-card-ph" />}</div>
       <ShareButtons lg={lg} card={card} text={text} name={`padelpop-progress-${new Date().toISOString().slice(0, 10)}.png`} say={p.say} />
     </div>
   )

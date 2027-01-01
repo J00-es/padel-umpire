@@ -1,4 +1,5 @@
 import './native-ios'
+import { storePresentationMode, webPresentationAvailable } from './world'
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import { registerSW } from 'virtual:pwa-register'
@@ -13,6 +14,10 @@ import './pop.css'
 // (with a banner) while the intro or a match is on screen so the scoreboard never reloads mid-rally.
 // Inside the Android app the files ship with the app, so there is no service worker and nothing to update.
 installNative()
+if (['#arcade','#beta'].includes(location.hash) && webPresentationAvailable()) {
+  storePresentationMode('arcade')
+  history.replaceState(null, '', location.pathname + location.search)
+}
 let applyUpdate: () => void = () => {}
 let notify: (ready: boolean) => void = () => {}
 const update = inApp ? async () => {} : registerSW({

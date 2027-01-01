@@ -690,3 +690,125 @@
 
 .world-logo .world-logo-mark{width:40px;height:40px;flex:none;object-fit:contain}
 @media (max-width:700px){.world-logo .world-logo-mark{width:32px;height:32px}}
+
+/* Browser Home. The installed shells retain the original landing screen. */
+.home-mode{display:flex;align-items:center;justify-content:center;align-self:center;gap:3px;padding:3px;border-radius:32px;border:1px solid #ffffff36;background:#100d2dde;width:max-content;flex:none}
+.home-mode button{min-height:40px;padding:0 16px;border-radius:28px;color:#d8d1fa;font-size:13px;text-transform:uppercase}
+.home-mode button[aria-pressed=true]{color:#150d2e;background:#e6ff1a}
+.home-mode button:focus-visible,.play-sheet button:focus-visible,.play-dock button:focus-visible{outline:3px solid white;outline-offset:3px}
+.play-sheet{margin:auto;padding:0;border:1px solid #ab8fff66;color:white;border-radius:24px;width:min(410px,94vw);max-height:92dvh;background:linear-gradient(145deg,#322067,#100c2b 75%);box-shadow:0 18px 70px #08051bc9;overflow:auto}
+.play-sheet::backdrop{background:#05031bc9}
+.play-sheet>div{display:grid;gap:12px;padding:18px}
+.play-sheet header{display:flex;align-items:center;justify-content:space-between}
+.play-sheet h2{margin:0;font-size:30px}
+.play-sheet header button{width:44px;height:44px;background:#ffffff14;border-radius:50%;font:26px system-ui;color:white}
+.play-sheet .world-play{font-size:clamp(16px,5vw,22px);min-height:56px}
+.play-sheet .world-nav-action{min-height:68px}
+.play-dock{display:none}
+@media(prefers-reduced-motion:no-preference){.play-sheet[open]{animation:play-in .22s ease-out}@keyframes play-in{from{opacity:0;translate:0 14px}}}
+@media(max-width:700px),(orientation:portrait){
+ .world-top{gap:4px}
+ .world-top-tools{gap:4px}
+ .world-brand{min-width:0}
+ .world-logo img:not(.world-logo-mark){width:clamp(78px,21vw,144px)}
+ .world-top .home-mode button{font-size:11px;padding:0 8px}
+}
+@media(max-width:455px){.world-top .world-logo img:not(.world-logo-mark){display:none}}
+@media(orientation:portrait){
+ .world-home .world-mobile-play{display:none}
+ .play-dock{display:grid;grid-template-columns:1fr 1fr 1.7fr 1fr 1.15fr;position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(100%,520px);border:1px solid #ad91ff61;background:#100929f5;box-shadow:0 8px 24px #06022180;z-index:5;align-items:center;border-radius:24px;padding:7px 4px;gap:2px}
+ .play-dock button{grid-row:1;min-width:0;min-height:49px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:clamp(10px,2.7vw,13px);color:#e6e2fc;font-weight:700}
+ .play-dock svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+ .play-dock .world-play{display:flex;grid-column:3;padding:0 4px;color:#120c29;font-size:clamp(14px,4vw,20px);margin:0 0 3px;box-shadow:0 4px #90a607,0 0 18px #eeff292e}
+ .world-home .world-planet-wrap,.world-home .world-orbit{top:min(71%,calc(100% - 166px - env(safe-area-inset-bottom)))}
+}
+@media(orientation:portrait) and (max-height:630px){.world-home .world-player .world-athlete{width:min(78vw,42dvh)!important}}
+
+/* Section illustrations load only when the corresponding Arcade panel is mounted. */
+.presentation-arcade .tr-hero-figs,
+.presentation-arcade .sc-join::before,
+.presentation-arcade .comp-welcome::before,
+.presentation-arcade .matches-empty::before {
+  content:"";display:block;width:100%;height:clamp(110px,22dvh,210px);border-radius:16px;
+  background-position:center 37%;background-size:cover;margin:0 auto 14px;
+}
+.presentation-arcade .tr-hero-figs{background-image:url('/pop/stories-0.webp')}
+.presentation-arcade .tr-hero-figs>*{display:none}
+.presentation-arcade .sc-join::before{background-image:url('/pop/stories-1.webp')}
+.presentation-arcade .comp-welcome::before{background-image:url('/pop/stories-2.webp')}
+.presentation-arcade .matches-empty::before{background-image:url('/pop/stories-3.webp')}
+.play-arrow{display:inline-block;width:.58em;height:.72em;background:currentColor;clip-path:polygon(0 0,100% 50%,0 100%);flex:none}
+.play-dock button:not(.world-play){text-transform:uppercase;font-size:clamp(9px,2.4vw,12px);padding:0}
+@media(max-width:355px){.play-dock .world-play{font-size:12px}}
+
+/* Beta is an isolated demo, never a saved scoring preference. */
+.home-mode .beta-entry,.presentation-options .beta-entry{color:#dac4ff}
+.presentation-setting .presentation-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.presentation-setting .presentation-options button{padding:8px;overflow-wrap:anywhere}
+@media(max-width:520px){
+ .world-top .world-logo img:not(.world-logo-mark){display:none}
+ .world-top .home-mode button{padding:0 6px}
+ .presentation-setting .presentation-options button b{font-size:14px}
+ .presentation-setting .presentation-options button small{font-size:11px}
+}
+@media(max-width:375px){
+ .world-home-shell{padding-inline:6px}
+ .world-top .home-mode button{font-size:10px;padding:0 5px}
+ .world-top .world-top-tools{gap:0}
+ .world-top .home-mode{gap:0}
+}
+
+/* Live Beta player hub. Scoring and match data use the shared app. */
+.beta-home .pop-bg{background:radial-gradient(ellipse at 68% 60%,#321469,#10092b 65%,#080521)}
+.beta-home .pop-bg i{display:none}
+.beta-shell{position:absolute;inset:0;display:flex;flex-direction:column;max-width:1480px;margin:auto;padding:max(env(safe-area-inset-top),6px) max(env(safe-area-inset-right),3vw) max(env(safe-area-inset-bottom),14px) max(env(safe-area-inset-left),3vw);overflow:auto}
+.beta-tools{width:44px;height:44px;font-size:23px;background:#ffffff14;border-radius:14px;color:#fff}
+.beta-hub{display:grid;grid-template-columns: minmax(300px,38%) minmax(0,1fr);grid-template-rows:100%;align-items:center;gap:12px;flex:1;min-height:290px}
+.beta-stage{position:relative;overflow:hidden;height:100%;grid-column:2;grid-row:1;container-type:size;isolation:isolate}
+.beta-cover{position:absolute;inset:0;margin:auto;max-height:134cqw;max-width:85cqh;overflow:hidden;mask-image:linear-gradient(transparent,#000 7%,#000 85%,transparent);border-radius:24px}
+.beta-cover{background:url('/beta/home.webp') 83% top / auto 110% no-repeat;mask-image:radial-gradient(ellipse 66% 64% at 50% 49%,black 58%,transparent 99%)}
+.beta-stage:after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 48% 67%,transparent 18%,#ab64ff50 39%,transparent 65%);mix-blend-mode:screen}
+.beta-player{position:absolute;bottom:2%;left:50%;transform:translateX(-50%);max-width:96%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px;z-index:2;border:1px solid #bc9cff94;background:#160d37f5;color:white;border-radius:28px;padding:8px 18px;font-size:13px;width:max-content}
+.beta-player>span:last-child{color:#e5ff29;flex:none}
+.beta-player>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.beta-actions{grid-column:1;grid-row:1;display:grid;gap:16px;width:100%;max-width:500px;justify-self:center;align-content:center}
+.beta-actions h1{font-size:clamp(42px,6.6vw,92px);text-transform:uppercase;line-height:.96;letter-spacing:-.04em;margin:0 0 18px}
+.beta-actions em{color:#e5ff29}
+.beta-actions nav,.beta-pair{display:flex;gap:10px}
+.beta-pair button,.beta-actions nav button{flex:1;min-height:50px;color:#f6f4ff;font-weight:700;border-radius:16px;font-size:14px}
+.beta-pair button{background:linear-gradient(125deg,#382466,#211645);border:1px solid #b294fa59}
+.beta-actions nav{border-top:1px solid #ffffff24;padding-top:12px;gap:2px}
+.beta-actions nav button{display:grid;justify-items:center;align-content:center;gap:6px;font-size:12px;color:#e3ddff;text-transform:uppercase}
+.beta-actions nav svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.beta-sheet .world-nav-action>span{display:grid;gap:4px;flex:1}
+.beta-sheet .world-nav-action .play-arrow{color:#e5ff29;font-size:17px}
+.beta-home button:hover{filter:brightness(1.13)}
+.beta-home button:focus-visible{outline:2px solid white;outline-offset:2px}
+.presentation-beta .world-select .rules-box .stepper,.presentation-beta .match-row{border:1px solid #ac8aff42;border-radius:16px;background:linear-gradient(120deg,#302056,#17112c)}
+.presentation-beta .world-select .start-btn,.presentation-beta .comp .comp-primary{background:#e5ff29;color:#130b26;border-radius:24px}
+@media(prefers-reduced-motion:no-preference){
+ .beta-stage:after{animation:beta-light 3.5s ease-in-out infinite alternate}
+ .beta-actions,.beta-stage,.presentation-beta .world-select .world-arena{animation:play-in .28s ease-out}
+ @keyframes beta-light{from{opacity:.25}to{opacity:1}}
+}
+@media(orientation:portrait){
+ .beta-hub{grid-template-columns:100%;grid-template-rows:minmax(230px,1fr) auto;min-height:420px;gap:14px}
+ .beta-actions{grid-row:2;gap:10px}
+ .beta-actions h1{display:none}
+ .beta-stage{grid-column:1}
+ .beta-actions .world-play{min-height:53px;font-size:21px;padding:10px}
+ .beta-actions nav{padding-top:7px}
+ .beta-pair button{min-height:44px}
+ .beta-actions nav button{font-size:clamp(10px,2.7vw,13px)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .beta-hub{grid-template-columns:minmax(250px,46%) minmax(0,1fr);min-height:232px}
+ .beta-shell{padding-block:0 6px}
+ .beta-actions{gap:7px}
+ .beta-actions h1{font-size:25px;margin-bottom:4px}
+ .beta-actions .world-play,.beta-pair button{min-height:44px;padding:6px;font-size:14px}
+ .beta-actions nav{padding-top:4px}
+ .beta-actions nav button{font-size:10px}
+ .beta-player{font-size:10px;padding:5px 9px;min-height:34px}
+}
+@media(max-width:375px){.beta-shell{padding-inline:6px}.beta-player{font-size:11px}}
