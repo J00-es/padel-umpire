@@ -9,7 +9,7 @@ import { inApp } from '../native'
 import { Insights } from '../insights/report'
 import { shareOrCopy } from '../insights/share'
 import {
-  ApiError, addPasskey, call, finishGoogle, googleButton, openComposer, signInGoogle, passkeysWork, postLink, profileLink, recover, refreshMe, setComposerHost, setSession,
+  ApiError, addPasskey, call, finishGoogle, googleButton, openComposer, signInGoogle, passkeysWork, postLink, profileLink, recover, refreshMe, setSession,
   onAppSignin, sendToApp, signIn, signInWithBrowser, signOut, signUp, useMe,
 } from './api'
 import { cardFor, matchOf } from './cards'
@@ -596,15 +596,8 @@ function LinkGoogle(p: { lg: Lg; say: Say }) {
 
 // ---------- Post to feed ----------
 
-/** Lives at the root of the app, so any screen can open it with openComposer(draft). */
-export function ComposerHost(p: { lg: Lg; say: Say; card: MyCard }) {
-  const [draft, setDraft] = useState<Draft | null>(null)
-  useEffect(() => { setComposerHost(setDraft); return () => setComposerHost(null) }, [])
-  if (!draft) return null
-  return <Composer lg={p.lg} draft={draft} say={p.say} card={p.card} close={() => setDraft(null)} />
-}
-
-function Composer(p: { lg: Lg; draft: Draft; say: Say; card: MyCard; close: () => void }) {
+/** The post-to-feed sheet. The always-mounted host is in ./host, so this file can load only when needed. */
+export function Composer(p: { lg: Lg; draft: Draft; say: Say; card: MyCard; close: () => void }) {
   const { lg, draft } = p
   const me = useMe()
   const [title, setTitle] = useState(draft.title)

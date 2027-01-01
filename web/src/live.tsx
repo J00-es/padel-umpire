@@ -5,7 +5,6 @@ import {Art} from './beta-scenes'
 // which an iPhone also shows on its paired Apple Watch. No accounts: the code expires a few hours after the last point.
 
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
-import qrcode from 'qrcode-generator'
 import { T, type Lg } from './i18n'
 import { inApp } from './native'
 import { Bg, C, Chip, Header, Switch, VoltButton } from './kit'
@@ -102,13 +101,17 @@ export function useHostRelay(share: Share | null, snap: Snap, onCmd: (cmd: strin
 
 /** The QR code of a link, as an SVG drawn from the code's own squares. */
 function Qr(p: { text: string; size: number }) {
+  // The QR maker loads only when a code is shown.
+  const [qrcode, setQrcode] = useState<typeof import('qrcode-generator') | null>(null)
+  useEffect(() => { void import('qrcode-generator').then(m => setQrcode(() => m.default)) }, [])
   const path = useMemo(() => {
+    if (!qrcode) return { d: '', n: 25 }
     const q = qrcode(0, 'M'); q.addData(p.text); q.make()
     const n = q.getModuleCount()
     let d = ''
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x + 2} ${y + 2}h1v1h-1z`
     return { d, n: n + 4 }
-  }, [p.text])
+  }, [p.text, qrcode])
   return (
     <svg class="live-qr" width={p.size} height={p.size} viewBox={`0 0 ${path.n} ${path.n}`} role="img" aria-label="QR code" shape-rendering="crispEdges">
       <rect width={path.n} height={path.n} fill="#fff" /><path d={path.d} fill="#0B0A16" />

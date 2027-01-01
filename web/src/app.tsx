@@ -15,11 +15,17 @@ import { store } from './store'
 import { CountryPicker, NameFlag, countryCode } from './country'
 import { cartoonify, newId, roster, rosterLook, withSex, type Player, type Sex } from './roster'
 import * as google from './google'
-import { ComposerHost, Social, type MyCard } from './social/screens'
+import type { MyCard } from './social/screens'
+import { ComposerHost } from './social/host'
+import { lazy, preloadAll } from './lazy'
+// Same style order as when these screens were part of the main file.
+import './insights/insights.css'
+import './social/social.css'
+const Social = lazy(() => import('./social/screens').then(m => m.Social))
 import { routeFromPath, call, currentUser, setSession, refreshMe, useMe } from './social/api'
 import { CompetitionHub, compScore, inviteFromPath, type Competition, type Game } from './competition'
 import type { User } from './social/types'
-import { O as SO, f as sf } from './social/copy'
+import { f, f as sf, f as tf, INSIGHTS_SHELL as W, SOCIAL_SHELL as SO, TRAINING_SHELL as TW, type Row } from './copy-shell'
 import { Avatar, Bg, C, Chip, Header, KITS, Logo, type Look, Play, STYLES, SKINS, HAIRS, Switch, Tile, VoltButton, lookForName, useViewport } from './kit'
 import { Intro } from './intro'
 import { Versus, type Duo } from './vs'
@@ -31,15 +37,16 @@ import { sfx, buttonClicks } from './sfx'
 import { startRemote, stopRemote } from './remote'
 import { inApp, nativeClicker, onWatch, publishWatch } from './native'
 import { avatarPng } from './watchav'
-import { Insights } from './insights/report'
-import { f, W, type Row } from './insights/copy'
-import { Studio } from './shorts/studio'
+const Insights = lazy(() => import('./insights/report').then(m => m.Insights))
+import './shorts/shorts.css'
+const Studio = lazy(() => import('./shorts/studio').then(m => m.Studio))
 import { CourtCamScreen, RecPill } from './shorts/cam'
 import { useCourtCam } from './shorts/courtcam'
 import { V as SV } from './shorts/copy'
 
-import { Training, trainingNav } from './training/train'
-import { f as tf, W as TW } from './training/copy'
+import { trainingNav } from './training/nav'
+import './training/training.css'
+const Training = lazy(() => import('./training/train').then(m => m.Training))
 import { codeFromPath, FollowButton, LiveView, ShareScreen, shareStore, useHostRelay, type Share } from './live'
 
 type Screen = 'journal' | 'setup' | 'competition' | 'train' | 'intro' | 'home' | 'add' | 'vs' | 'score' | 'paused' | 'announcer' | 'controls' | 'theme' | 'rules' | 'history' | 'report' | 'help' | 'card' | 'backup' | 'myvoice' | 'share' | 'follow' | 'social' | 'shorts' | 'courtcam'
@@ -169,6 +176,8 @@ export function App(props: { onUpdate: { ready: boolean; apply: () => void } }) 
   const match = useMemo(() => new WebMatch(store.active(), store.settings(), Date.now()), [])
   const [settings, setSettings] = useState<S>(() => JSON.parse(match.settingsJson()))
   const [view, setView] = useState<View>(() => JSON.parse(match.view()))
+  // The rarely used screens load in the background once the app is up.
+  useEffect(() => { preloadAll() }, [])
   // Opened from a live score link (gopadelpop.vercel.app/live/CODE): straight to that match's score.
   const [followCode, setFollowCode] = useState<string | null>(() => codeFromPath())
   // Opened from a profile or post link (/u/handle, /p/id): straight to it.

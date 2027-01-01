@@ -16,6 +16,7 @@ import { build, COOL_DOWN, isEasyWeek, MATCH_WARMUP, planSession, PROG, PROGRAMS
 import { training, toPost, type Kind, type Session, type State } from './data'
 import { drawProgressCard, drawSessionCard, sessionTitle, type WeekBar } from './card'
 import './training.css'
+import { trainingNav } from './nav'
 
 // ---------- Feed (from the accounts feature, when it is part of the app) ----------
 
@@ -69,7 +70,7 @@ type View =
   | { v: 'share'; id: string } | { v: 'progress' }
 
 /** Lets the phone's back button step back inside training before leaving it. */
-export const trainingNav = { back: (): boolean => false }
+export { trainingNav }
 
 export function Training(p: { lg: Lg; back: () => void; say: (m: string) => void }) {
   const { lg } = p
