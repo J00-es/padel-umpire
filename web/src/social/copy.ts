@@ -3,9 +3,10 @@ import type { Row } from '../insights/copy'
 export { f } from '../insights/copy'
 export type { Row }
 
+import { SOCIAL_SHELL } from '../copy-shell'
+
 export const O = {
-  feed: ['FEED', 'MURO', 'MUR'],
-  tile: ['FRIENDS · POSTS', 'AMIGOS · PUBLICACIONES', 'AMICS · PUBLICACIONS'],
+  ...SOCIAL_SHELL,
   tabs: {
     following: ['FOLLOWING', 'SIGUIENDO', 'SEGUINT'],
     everyone: ['EVERYONE', 'TODOS', 'TOTHOM'],
@@ -156,7 +157,6 @@ export const O = {
   badKey: ['That handle and recovery key do not match.', 'Ese usuario y esa clave no coinciden.', 'Aquest usuari i aquesta clau no coincideixen.'],
   unknownKey: ['This passkey is not linked to a PadelPop account.', 'Esta llave de acceso no está vinculada a ninguna cuenta de PadelPop.', "Aquesta clau d'accés no està vinculada a cap compte de PadelPop."],
   setup: ['PadelPop online is not switched on yet.', 'PadelPop online aún no está activado.', 'PadelPop online encara no està activat.'],
-  privacy: ['Privacy policy', 'Política de privacidad', 'Política de privadesa'],
   orPasskey: ['or with a passkey', 'o con una llave de acceso', "o amb una clau d'accés"],
   pickHandle: ['Pick your handle to finish', 'Elige tu usuario para terminar', 'Tria el teu usuari per acabar'],
   linkGoogle: ['Sign in with Google next time too', 'Entrar también con Google', 'Entrar també amb Google'],

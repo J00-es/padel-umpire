@@ -117,3 +117,89 @@
 .presentation-beta .portrait .pp-doll *,.presentation-beta .cinematic-ghost .pp-doll *{animation:none}
 .presentation-beta.beta-still :is(.pp-doll *,.cinematic-stage *,.pop-bg,.pop-bg *, .pp-banner,.rig-stage,.rig-panel,.pcard,.pp-victory,.match-row),.presentation-beta.beta-still .beta-stage:before,.presentation-beta.beta-still .pop:after,.presentation-beta.beta-still .pop-bg:after,.presentation-beta.beta-still .pop-bg:before{animation:none!important;transition:none!important}
 .presentation-beta.beta-still .pp-doll .pp-fx{animation:pp-fade 1s!important}
+.pp-perform>.pp-model{position:absolute;inset:0}
+.presentation-beta .world-athlete .pp-model{display:block;width:100%;height:100%;object-fit:fill}
+.presentation-beta .cinematic-side .world-athlete canvas.pp-model,.presentation-beta .cs-fig .world-athlete canvas.pp-model{transform:scaleX(-1)!important}
+.presentation-beta .pp-model{pointer-events:auto;opacity:0}
+.presentation-beta .pp-model[data-rendered]{opacity:1}
+.presentation-beta .cinematic-fighter:has(.pp-model){overflow:visible}
+.presentation-beta .pp-perform.pp-original{aspect-ratio:720/850;overflow:hidden;border-radius:22px;filter:none;background:#190933}
+.presentation-beta .pp-original .pp-illustration{display:block;width:100%;height:100%;object-fit:contain}
+.presentation-beta .beta-stage>.pp-original{height:min(88cqh,117cqw);bottom:11%;max-width:100%}
+.presentation-beta .beta-stage:has(.pp-original) .beta-player{bottom:1%}
+.presentation-beta .rig-stage .pp-original,.presentation-beta .rig-sheet .pp-original{height:auto;max-height:none;width:min(100%,46dvh);margin:auto}
+.presentation-beta .rig-sheet .pp-original{width:min(100%,26dvh)}
+.presentation-beta .cinematic-side .world-athlete canvas.pp-illustration,.presentation-beta .cs-fig .world-athlete canvas.pp-illustration{transform:scaleX(-1)!important}
+.presentation-beta .world-athlete.rig-athlete.portrait canvas.pp-illustration{width:100%;height:100%;transform:none!important;object-fit:contain}
+@media (max-height:490px){.presentation-beta .beta-stage>.pp-original{height:min(80cqh,117cqw);bottom:19%}}
+@media(min-height:491px){.presentation-beta .beta-stage>.pp-original{height:min(88cqh,calc(97cqh - 53px),117cqw);bottom:max(11%,calc(1% + 50px))}}
+@media(max-height:330px){.presentation-beta .beta-stage>.pp-original{height:min(calc(97cqh - 41px),117cqw);bottom:calc(1% + 39px)}}
+.presentation-beta .pp-perform.pp-custom{background:radial-gradient(ellipse at 48% 79%,#fbaaff,#8642db 23%,#491b8e 43%,#190831 81%);isolation:isolate}
+.pp-custom:before,.pp-custom:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:-1}
+.pp-custom:before{background:repeating-conic-gradient(from 6deg at 50% 83%,#fff0 0deg 5deg,#ffc6ff45 12deg,#fff0 17deg);filter:blur(5px);mask-image:linear-gradient(transparent 10%,black)}
+.pp-custom:after{background:url('/pop/planet-earth.webp') center top/100% auto no-repeat;inset:64% -83% 0;filter:drop-shadow(0 -3px 8px #aff)}
+@media(prefers-reduced-motion:no-preference){.presentation-beta:not(.beta-still) .pp-custom:before{animation:pp-glow 3s ease-in-out infinite alternate}}
+/* One sky for every Beta home avatar. Only the globe fades at the edges. */
+.presentation-beta .beta-stage{--ground:max(16%,58px);--athlete:min(calc(97cqh - max(16cqh,58px)),117cqw);overflow:visible;pointer-events:none}
+.presentation-beta .beta-stage>.pp-original{pointer-events:auto;background:none;border-radius:0;overflow:visible;height:var(--athlete);bottom:var(--ground);filter:drop-shadow(0 0 10px #be86ff60)}
+.presentation-beta .beta-stage>.pp-custom:before,.presentation-beta .beta-stage>.pp-custom:after{display:none}
+.presentation-beta .beta-stage .beta-player{pointer-events:auto}
+.presentation-beta .beta-stage .pp-earth{overflow:hidden;top:auto;bottom:0;height:calc(var(--ground) + 10cqh);width:100%;aspect-ratio:auto;mask-image:linear-gradient(transparent,#000 29%,#000 62%,transparent),linear-gradient(90deg,transparent,#000 21%,#000 79%,transparent);mask-composite:intersect}
+.presentation-beta .beta-stage .world-globe{inset:auto;top:calc(6cqh - min(9cqh,10cqw));left:50%;width:min(135cqh,155cqw);aspect-ratio:1;transform:translateX(-50%)}
+.presentation-beta .beta-stage::before,.presentation-beta .beta-stage::after{content:'';position:absolute;inset:auto;bottom:var(--ground);left:50%;transform:translateX(-50%);height:var(--athlete);width:min(100cqw,120cqh);background:radial-gradient(ellipse at 50% 92%,#e0adffce,#a05aff85 25%,#7433de46 49%,transparent 71%);mask-image:radial-gradient(ellipse 50% 86% at 50% 84%,black 54%,transparent 100%),linear-gradient(black 80%,transparent);mask-composite:intersect;pointer-events:none}
+.presentation-beta .beta-stage::after{background:repeating-conic-gradient(from 6deg at 50% 100%,transparent 0deg 6deg,#c59cff4d 12deg,transparent 17deg);filter:blur(5px)}
+@media(max-height:490px){.presentation-beta .beta-stage{--ground:max(19%,42px);--athlete:min(calc(97cqh - max(19cqh,42px)),117cqw)}}
+.presentation-beta .world-select .rules-box{container-type:inline-size}
+.presentation-beta .world-select .stepper{display:grid;grid-template-columns:minmax(0,1fr) 46px minmax(205px,15rem) 46px;gap:8px;align-items:center;padding:7px 10px 7px 16px}
+.presentation-beta .world-select .stepper .st-l{grid-column:auto;white-space:normal;overflow:visible;text-align:left;line-height:1.2}
+.presentation-beta .world-select .stepper .st-v{width:100%;min-width:0;text-align:center;padding:0 3px}
+.presentation-beta .world-select .stepper .st-v .it{white-space:normal;line-height:1.18;overflow-wrap:anywhere;max-width:100%;text-wrap:balance}
+.presentation-beta .world-select .stepper .st-b{width:100%;height:44px}
+@container(max-width:540px){
+ .presentation-beta .world-select .stepper{grid-template-columns:42px minmax(0,1fr) 42px;gap:4px 7px;padding:7px 9px}
+ .presentation-beta .world-select .stepper .st-l{grid-column:1/-1;text-align:center;font-size:14px;color:#c8bde6}
+ .presentation-beta .world-select .stepper .st-v .it{font-size:clamp(12px,4.2cqw,17px)}
+}
+.presentation-beta .world-arena .cs-tile .cs-badge{top:3px;bottom:auto;right:0;line-height:1.35;padding:1px 5px;box-shadow:0 1px 4px #070621b0}
+.presentation-beta .world-arena .cs-tile .cs-tn,.presentation-beta .world-arena .cs-f .cs-name{display:block;max-width:100%;line-height:1.22;overflow:visible;white-space:normal;overflow-wrap:anywhere;padding-inline:2px}
+.presentation-beta .world-arena :is(.cs-name,.cs-tn) :is(.country-name,.country-player-name){white-space:normal;overflow:visible;overflow-wrap:anywhere;min-width:0}
+.presentation-beta .world-arena .cs-f .cs-cap{top:100%;bottom:auto;gap:1px;padding-top:4px;line-height:1.2}
+.presentation-beta .world-arena .cs-f .cs-pos{letter-spacing:.04em}
+.presentation-beta .world-arena .cs-own-label{font:700 9px/1.2 Rubik,sans-serif;white-space:normal}
+.presentation-beta .world-arena .cs-tile{min-width:0;align-self:start}
+@media(max-height:540px) and (orientation:landscape){
+ .presentation-beta .world-arena .cs-tile{width:58px}
+ .presentation-beta .world-arena .cs-f{bottom:27%}
+ .presentation-beta .world-arena .cs-f.world-back-fighter{bottom:34%}
+ .presentation-beta .world-arena .cs-f .cs-cap{padding-top:0}
+ .presentation-beta .world-select .cs-arena.world-arena .cs-floor{height:max(175px,44dvh)!important}
+}
+.presentation-beta .world-select .world-arena{padding-top:38px}
+.presentation-beta .world-select .world-arena .cs-team{top:-34px;max-width:31%;white-space:normal;overflow-wrap:anywhere;letter-spacing:.04em;line-height:1.13}
+.presentation-beta .world-select .world-arena .cs-plaque{top:-33px!important;max-width:35%;padding:4px 10px;text-align:center;line-height:1.18}
+.presentation-beta .world-select .world-arena .cs-floor{overflow:visible}
+.presentation-beta .world-select .cs-f .cs-cap{padding-top:2px}
+.presentation-beta .world-arena .cs-pos,.presentation-beta .world-arena .cs-name{text-shadow:0 1px 3px #070620,0 1px 6px #070620}
+@media(max-width:740px),(max-height:540px){
+ .presentation-beta .world-select .world-arena .cs-plaque{font-size:clamp(10px,2.4vw,13px);padding:4px 6px}
+ .presentation-beta .world-select .world-arena .cs-team{font-size:clamp(10px,2vw,12px);padding:3px 0}
+ .presentation-beta .world-arena .cs-team.l{left:1%}
+ .presentation-beta .world-arena .cs-team.r{right:1%}
+ .presentation-beta .world-select .cs-f .cs-name{font-size:clamp(11px,3vw,14px)}
+ .presentation-beta .world-select .world-arena .cs-roster{margin-top:14px!important}
+ .presentation-beta .world-select .cs-tile .cs-tn{font-size:11px}
+ .presentation-beta .world-select .cs-tile .cs-badge{font-size:10px;padding:1px 4px}
+}
+@media(max-width:740px) and (orientation:portrait){
+ .presentation-beta .world-select .world-arena .cs-plaque{top:-15px!important}
+ .presentation-beta .world-select .pop-head .it{font-size:clamp(17px,5.8vw,28px)}
+}
+/* Reuse the same small star tiles across Beta screens. */
+.presentation-beta .world-arena .cs-bg::before,.presentation-beta .world-arena .cs-bg::after{content:none}
+.presentation-beta .beta-stage .world-globe img,.presentation-beta .beta-stage>.pp-original,.presentation-beta .world-select .world-court-art,.presentation-beta .world-select .cs-fig{filter:none!important}
+.presentation-beta .beta-stage:after{filter:none}
+.presentation-beta.pp-resizing :is(.pop-bg,.beta-stage)::before,.presentation-beta.pp-resizing :is(.pop-bg,.beta-stage)::after{animation-play-state:paused;visibility:hidden}
+.presentation-beta.pp-resizing .pop-bg i{display:none}
+.presentation-beta.pp-resizing .world-select .cs-f{filter:none}
+.presentation-beta .pop-bg::before{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='420'><circle cx='11.3' cy='258.3' r='1.16' fill='%23FFFFFF99'/><circle cx='243.2' cy='229.3' r='1.06' fill='%23BBD9FF88'/><circle cx='64.7' cy='217.6' r='1.16' fill='%23E4CEFF99'/><circle cx='54.2' cy='279.3' r='0.86' fill='%23FFFFFF99'/><circle cx='409.5' cy='291.9' r='0.76' fill='%23BBD9FF88'/><circle cx='304.9' cy='187.3' r='0.76' fill='%23E4CEFF99'/><circle cx='247.0' cy='127.3' r='1.16' fill='%23FFFFFF99'/><circle cx='319.2' cy='45.4' r='0.86' fill='%23BBD9FF88'/><circle cx='385.6' cy='86.5' r='0.86' fill='%23E4CEFF99'/><circle cx='268.0' cy='198.7' r='1.16' fill='%23FFFFFF99'/><circle cx='316.7' cy='385.6' r='1.06' fill='%23BBD9FF88'/><circle cx='220.1' cy='406.6' r='1.16' fill='%23E4CEFF99'/><circle cx='60.5' cy='261.7' r='1.06' fill='%23FFFFFF99'/><circle cx='14.7' cy='223.9' r='1.16' fill='%23BBD9FF88'/><circle cx='282.2' cy='341.9' r='0.96' fill='%23E4CEFF99'/><circle cx='271.7' cy='92.8' r='0.86' fill='%23FFFFFF99'/><circle cx='38.6' cy='84.8' r='1.16' fill='%23BBD9FF88'/><circle cx='40.7' cy='24.4' r='0.76' fill='%23E4CEFF99'/><circle cx='188.2' cy='285.6' r='0.76' fill='%23FFFFFF99'/><circle cx='69.3' cy='308.3' r='0.96' fill='%23BBD9FF88'/><circle cx='236.9' cy='269.6' r='0.96' fill='%23E4CEFF99'/><circle cx='231.4' cy='311.2' r='1.16' fill='%23FFFFFF99'/><circle cx='30.2' cy='89.9' r='0.76' fill='%23BBD9FF88'/><circle cx='261.7' cy='68.0' r='0.86' fill='%23E4CEFF99'/><circle cx='42.4' cy='399.8' r='1.06' fill='%23FFFFFF99'/><circle cx='370.0' cy='362.5' r='1.16' fill='%23BBD9FF88'/><circle cx='132.7' cy='120.1' r='0.76' fill='%23E4CEFF99'/><circle cx='395.6' cy='230.6' r='0.86' fill='%23FFFFFF99'/><circle cx='81.9' cy='126.0' r='0.76' fill='%23BBD9FF88'/><circle cx='90.3' cy='211.3' r='1.16' fill='%23E4CEFF99'/><circle cx='346.9' cy='370.0' r='1.16' fill='%23FFFFFF99'/><circle cx='279.3' cy='29.0' r='1.06' fill='%23BBD9FF88'/><circle cx='362.5' cy='276.8' r='1.16' fill='%23E4CEFF99'/><circle cx='378.0' cy='293.6' r='0.76' fill='%23FFFFFF99'/><circle cx='159.2' cy='220.5' r='1.16' fill='%23BBD9FF88'/><circle cx='92.0' cy='333.5' r='0.86' fill='%23E4CEFF99'/><circle cx='44.9' cy='51.2' r='0.76' fill='%23FFFFFF99'/><circle cx='82.7' cy='231.4' r='1.16' fill='%23BBD9FF88'/><circle cx='406.1' cy='68.9' r='0.96' fill='%23E4CEFF99'/></svg>")}
+.presentation-beta .pop-bg::after{background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='520' height='520'><circle cx='56.7' cy='204.4' r='1.66' fill='%23FFFFFFE8'/><circle cx='229.3' cy='408.2' r='1.76' fill='%23C5E7FFE8'/><circle cx='463.3' cy='332.8' r='1.86' fill='%23FEE4FFD9'/><circle cx='36.4' cy='508.6' r='1.86' fill='%23E4DDFFDC'/><circle cx='101.9' cy='195.5' r='1.96' fill='%23FFFFFFE8'/><circle cx='438.4' cy='407.2' r='1.76' fill='%23C5E7FFE8'/><circle cx='281.8' cy='141.4' r='1.36' fill='%23FEE4FFD9'/><circle cx='235.0' cy='206.4' r='1.26' fill='%23E4DDFFDC'/><circle cx='65.0' cy='502.8' r='1.86' fill='%23FFFFFFE8'/><circle cx='355.2' cy='429.0' r='1.16' fill='%23C5E7FFE8'/><circle cx='16.6' cy='110.2' r='1.96' fill='%23FEE4FFD9'/><circle cx='267.8' cy='172.1' r='1.66' fill='%23E4DDFFDC'/><circle cx='98.8' cy='385.8' r='1.16' fill='%23FFFFFFE8'/><circle cx='107.6' cy='110.2' r='1.16' fill='%23C5E7FFE8'/><circle cx='218.9' cy='145.6' r='1.86' fill='%23FEE4FFD9'/><circle cx='10.9' cy='200.2' r='1.16' fill='%23E4DDFFDC'/><circle cx='426.9' cy='59.3' r='1.36' fill='%23FFFFFFE8'/><circle cx='432.6' cy='138.8' r='1.36' fill='%23C5E7FFE8'/><circle cx='80.1' cy='271.4' r='1.76' fill='%23FEE4FFD9'/><circle cx='93.1' cy='18.2' r='1.16' fill='%23E4DDFFDC'/><circle cx='457.1' cy='85.8' r='1.56' fill='%23FFFFFFE8'/><circle cx='266.8' cy='389.5' r='1.76' fill='%23C5E7FFE8'/><circle cx='183.0' cy='289.6' r='1.46' fill='%23FEE4FFD9'/></svg>")}

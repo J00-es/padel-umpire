@@ -1,3 +1,4 @@
+import {Art} from '../beta-scenes'
 import {presentationMode} from '../world'
 // PadelPop online: the feed, profiles, comments, alerts, joining, and the "post to feed" sheet.
 import type { ComponentChildren } from 'preact'
@@ -8,7 +9,7 @@ import { inApp } from '../native'
 import { Insights } from '../insights/report'
 import { shareOrCopy } from '../insights/share'
 import {
-  ApiError, addPasskey, call, finishGoogle, googleButton, openComposer, signInGoogle, passkeysWork, postLink, profileLink, recover, refreshMe, setComposerHost, setSession,
+  ApiError, addPasskey, call, finishGoogle, googleButton, openComposer, signInGoogle, passkeysWork, postLink, profileLink, recover, refreshMe, setSession,
   onAppSignin, sendToApp, signIn, signInWithBrowser, signOut, signUp, useMe,
 } from './api'
 import { cardFor, matchOf } from './cards'
@@ -93,9 +94,10 @@ export function Social(p: { avatarLogin?: boolean; onAvatarReady?: () => void; l
     default: body = (
       <div class="cards">
         <Header title={p.avatarLogin ? (lg==='ES'?'CREAR AVATAR':'CREATE AVATAR') : t(lg, O.feed)} back={p.back}>
+          {!p.avatarLogin && me && <button class="pchip it" aria-label={lg==='ES'?'Crear publicación':'Create post'} onClick={()=>openComposer({kind:'note',title:''})}>+</button>}
           {!p.avatarLogin && <button class="pchip it" onClick={() => push({ v: 'search' })} aria-label={t(lg, O.findPlayers)}>⌕</button>}
         </Header>
-        {p.avatarLogin&&!me&&presentationMode()==='beta'&&<button class="slant it" onClick={()=>p.onAvatarReady?.()}><span>{lg==='ES'?'CREAR COMO INVITADO':'CREATE AS GUEST'}</span><small>{lg==='ES'?'Solo en este navegador':'Saved in this browser'}</small></button>}
+        {p.avatarLogin&&!me&&<Art scene="profile"/>}{p.avatarLogin&&!me&&presentationMode()==='arcade'&&<button class="slant it" onClick={()=>p.onAvatarReady?.()}><span>{lg==='ES'?'CREAR COMO INVITADO':'CREATE AS GUEST'}</span><small>{lg==='ES'?'Solo en este navegador':'Saved in this browser'}</small></button>}
         {!p.avatarLogin && <div class="sc-tabs" role="tablist">
           {(['following', 'everyone', 'you', 'alerts'] as Tab[]).map(x =>
             <button role="tab" aria-selected={tab === x} class={`it ${tab === x ? 'on' : ''}`} onClick={() => { setTab(x); if (x === 'alerts') setUnread(0) }}>
@@ -168,7 +170,7 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
   if (inApp && mode !== 'recover') return (
     <div class="pcard sc-join">
       <h2 class="it">{t(lg, O.join)}</h2>
-      <p>{presentationMode()==='beta'?(lg==='ES'?'Solo tú necesitas una cuenta. Los jugadores de prueba y los torneos se guardan en este navegador.':'Only you need an account. Test players and cups are saved in this browser.'):t(lg, O.joinIntro)}</p>
+      <p>{presentationMode()==='arcade'?(lg==='ES'?'Solo tú necesitas una cuenta. Los jugadores de prueba y los torneos se guardan en este navegador.':'Only you need an account. Test players and cups are saved in this browser.'):t(lg, O.joinIntro)}</p>
       <p>{t(lg, waiting ? O.waitWeb : O.inApp)}</p>
       <VoltButton title={t(lg, O.openWeb)} sub={t(lg, O.openWebSub)} height={64} size={22} onClick={() => { signInWithBrowser(); setWaiting(true) }} />
       <button class="plain sc-link" onClick={() => setMode('recover')}>{t(lg, O.lost)}</button>
@@ -179,7 +181,7 @@ function Join(p: { lg: Lg; card: MyCard; say: Say; compact?: boolean; onKey: (k:
     <div class="pcard sc-join">
       <h2 class="it">{t(lg, O.join)}</h2>
       {mode === 'start' && <>
-        <p>{presentationMode()==='beta'?(lg==='ES'?'Solo tú necesitas una cuenta. Los jugadores de prueba y los torneos se guardan en este navegador.':'Only you need an account. Test players and cups are saved in this browser.'):t(lg, O.joinIntro)}</p>
+        <p>{presentationMode()==='arcade'?(lg==='ES'?'Solo tú necesitas una cuenta. Los jugadores de prueba y los torneos se guardan en este navegador.':'Only you need an account. Test players and cups are saved in this browser.'):t(lg, O.joinIntro)}</p>
         <div ref={gBox} class="sc-google" />
         {hasGoogle && <p class="hint sc-or">{t(lg, O.orPasskey)}</p>}
         <VoltButton title={t(lg, O.create)} sub={t(lg, O.createSub)} height={64} size={22} onClick={() => setMode('new')} />
@@ -594,15 +596,8 @@ function LinkGoogle(p: { lg: Lg; say: Say }) {
 
 // ---------- Post to feed ----------
 
-/** Lives at the root of the app, so any screen can open it with openComposer(draft). */
-export function ComposerHost(p: { lg: Lg; say: Say; card: MyCard }) {
-  const [draft, setDraft] = useState<Draft | null>(null)
-  useEffect(() => { setComposerHost(setDraft); return () => setComposerHost(null) }, [])
-  if (!draft) return null
-  return <Composer lg={p.lg} draft={draft} say={p.say} card={p.card} close={() => setDraft(null)} />
-}
-
-function Composer(p: { lg: Lg; draft: Draft; say: Say; card: MyCard; close: () => void }) {
+/** The post-to-feed sheet. The always-mounted host is in ./host, so this file can load only when needed. */
+export function Composer(p: { lg: Lg; draft: Draft; say: Say; card: MyCard; close: () => void }) {
   const { lg, draft } = p
   const me = useMe()
   const [title, setTitle] = useState(draft.title)

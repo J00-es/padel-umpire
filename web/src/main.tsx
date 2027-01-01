@@ -14,8 +14,8 @@ import './pop.css'
 // (with a banner) while the intro or a match is on screen so the scoreboard never reloads mid-rally.
 // Inside the Android app the files ship with the app, so there is no service worker and nothing to update.
 installNative()
-if (location.hash === '#beta' && webPresentationAvailable()) {
-  storePresentationMode('beta')
+if (['#arcade','#beta'].includes(location.hash) && webPresentationAvailable()) {
+  storePresentationMode('arcade')
   history.replaceState(null, '', location.pathname + location.search)
 }
 let applyUpdate: () => void = () => {}

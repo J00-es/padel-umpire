@@ -57,7 +57,7 @@ export default defineConfig({
     VitePWA({
       // The page decides when to switch to a new version (straight away unless a match is being scored).
       registerType: 'prompt',
-      includeAssets: ['fonts/*.ttf', 'icons/*.png'],
+      includeAssets: ['fonts/*.woff2', 'icons/*.png'],
       manifest: {
         name: 'PadelPop',
         short_name: 'PadelPop',
@@ -75,7 +75,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,ttf,woff2,m4a,png,svg,webmanifest}'],
-        globIgnores: ['voice/**', 'beta.html', 'beta/**'],
+        // Country flags (about 250, opt-in) are saved as they are first shown instead of all up front.
+        globIgnores: ['voice/**', 'beta.html', 'beta/**', 'flags/**'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/\.apk$/, /^\/api\//, /\.html$/],
@@ -86,6 +87,11 @@ export default defineConfig({
           urlPattern: ({ url }) => url.pathname.includes('/voice/'),
           handler: 'CacheFirst',
           options: { cacheName: 'voice', expiration: { maxEntries: 6000 }, cacheableResponse: { statuses: [0, 200] } },
+        }, {
+          // Arcade art (website only, opt-in) and flags: kept for offline use once shown.
+          urlPattern: ({ url }) => /\/pop\/[\w-]+\.webp$|\/flags\/[A-Z]{2}\.png$/.test(url.pathname),
+          handler: 'CacheFirst',
+          options: { cacheName: 'art', expiration: { maxEntries: 400 }, cacheableResponse: { statuses: [0, 200] } },
         }],
       },
     }),

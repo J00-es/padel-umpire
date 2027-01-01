@@ -102,6 +102,10 @@ data class WatchScore(
     val serverCountry: String = "",
     /** The holder’s team is nearest (bottom) in an upright view; old phones default to Team A. */
     val nearTeam: String = "us",
+    val stage: String = "",
+    val draft: String = "",
+    val drill: String = "",
+    val formatLabel: String = "",
 
 ) {
     val nearIsUs: Boolean get() = nearTeam != "them"
@@ -128,4 +132,3 @@ fun moment(before: WatchScore?, after: WatchScore): Moment = when {
     after.rallies > before.rallies -> Moment.POINT
     else -> Moment.NONE
 }
-
