@@ -33,7 +33,7 @@ export declare const WebHistory: {
         report(recordJson: string, langCode: string): string;
         timeline(recordJson: string, langCode: string): string;
         commandGuide(langCode: string): string;
-        recordList(langCode: string, short: boolean): string;
+        recordList(langCode: string, shortCalls: boolean): string;
         sample(settingsJson: string): string;
     };
 };

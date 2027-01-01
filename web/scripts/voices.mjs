@@ -3,7 +3,7 @@
 // Needs ffmpeg. Unchanged clips are skipped: public/voice/<folder>/sources.json keeps a hash of each source clip.
 // (File times can't tell, since a fresh checkout gives every file the same time.)
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,6 +17,9 @@ const ids = {}
 const hashes = {}
 const known = folder => { try { return JSON.parse(readFileSync(join(out, folder, 'sources.json'), 'utf8')) } catch { return {} } }
 const seen = {}
+// PadelPop speaks the short script only: its own s_ lines plus the lines it shares with the full script
+// (same list as ShortCalls.voiceCatalog). The full-only sentences and Arena's hype shouts are left out.
+const spoken = id => /^s_/.test(id) || /^(pts_|deuce|tb_|tiebreak|change_ends|sets_first|set_no_|rules_|mic_off|louder|softer|one_more_set)/.test(id)
 for (const src of sources) {
   if (!existsSync(src)) continue
   for (const folder of readdirSync(src)) {
@@ -28,6 +31,7 @@ for (const src of sources) {
     for (const f of readdirSync(dir)) {
       if (!f.endsWith('.ogg')) continue
       const id = f.slice(0, -4)
+      if (!spoken(id)) continue
       // PadelPop's own copy of a clip (v3) wins over the shared one (main), as it does in the app.
       if (src === sources[0] && existsSync(join(sources[1], folder, f))) { (ids[folder] ??= new Set()).add(id); continue }
       ;(ids[folder] ??= new Set()).add(id)
@@ -40,6 +44,14 @@ for (const src of sources) {
   }
 }
 for (const [folder, set] of Object.entries(ids)) writeFileSync(join(out, folder, 'index.json'), JSON.stringify([...set].sort()))
+// Clips PadelPop no longer says are removed, also from folders rendered elsewhere (the Català voices).
+if (!process.env.VOICES_CHILD) for (const folder of readdirSync(out)) {
+  const dir = join(out, folder)
+  if (!statSync(dir).isDirectory()) continue
+  const keep = ids[folder] ?? new Set(JSON.parse(readFileSync(join(dir, 'index.json'), 'utf8')).filter(spoken))
+  if (!ids[folder]) writeFileSync(join(dir, 'index.json'), JSON.stringify([...keep].sort()))
+  for (const f of readdirSync(dir)) if (f.endsWith('.m4a') && !keep.has(f.slice(0, -4))) unlinkSync(join(dir, f))
+}
 let next = 0
 const run = () => {
   while (next < jobs.length) {
