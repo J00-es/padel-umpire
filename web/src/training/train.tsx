@@ -139,6 +139,7 @@ function Hub(p: { lg: Lg; st: State; header: ComponentChildren; start: () => voi
   return (
     <div class="cards tr">
       {p.header}
+      <Tactics lg={lg} />
       {plan ? <PlanCard lg={lg} st={st} plan={plan} start={p.start} change={() => p.go({ v: 'programs' })} end={() => {
         if (!confirm(t(W.endConfirm))) return
         p.refresh(training.update(s => { s.past = [...(s.past ?? []), { plan: s.plan!, endedAt: Date.now(), done: training.done(s) }]; s.plan = null }))
@@ -657,4 +658,81 @@ function ShareProgress(p: { lg: Lg; st: State; header: ComponentChildren; say: (
       <ShareButtons lg={lg} card={card} text={text} name={`padelpop-progress-${new Date().toISOString().slice(0, 10)}.png`} say={p.say} />
     </div>
   )
+}
+
+function Tactics({lg}:{lg:Lg}) {
+  const t=(a:string,b:string,c:string)=>lg==='ES'?b:lg==='CA'?c:a
+  const [mode,set]=useState(0), [index,go]=useState(0), [answer,pick]=useState(-1)
+  const [score,mark]=useState(0), [order,sort]=useState<number[]>([])
+  // Cue, shot, recovery, contact depth, opponent depth, target, paired movement, alternatives
+  const cards:[string,string,string,number,number,number,number,number,number,number][]=[
+    [t('Fast ball at your body','Bola rápida al cuerpo','Bola ràpida al cos'),t('Block low through the middle','Bloquea bajo al centro','Bloqueja baix al centre'),t('Short swing. Recover your balance.','Gesto corto. Recupera el equilibrio.','Gest curt. Recupera l’equilibri.'),171,78,50,68,171,4,9],
+    [t('Deep drive reaching the glass','Bola profunda al cristal','Bola profunda al vidre'),t('Let it rebound','Espera el rebote','Espera el rebot'),t('Make space, then return low through the middle.','Deja espacio y devuelve bajo al centro.','Fes espai i torna baix al centre.'),171,76,50,65,171,10,7],
+    [t('Lob beyond your reach','Globo que te supera','Globus que et supera'),t('Turn and retreat','Gira y retrocede','Gira i recula'),t('Move back together. Play after the bounce.','Volved juntos. Juega tras el bote.','Reculeu junts. Juga després del bot.'),124,29,25,184,171,7,10],
+    [t('Low ball while moving forward','Bola baja al avanzar','Bola baixa en avançar'),t('Soft block to the feet','Bloqueo suave a los pies','Bloqueig suau als peus'),t('Stop and split-step before their reply.','Frena y haz un salto de ajuste antes de su golpe.','Atura’t i fes un salt d’ajust abans del cop.'),145,72,74,79,145,10,9],
+    [t('Both crowd the net. You have time.','Ambos pegados a la red. Tienes tiempo.','Tots dos a la xarxa. Tens temps.'),t('Lob deep','Globo profundo','Globus profund'),t('Advance together if they turn back.','Subid juntos si retroceden.','Pugeu junts si reculen.'),172,89,68,16,125,10,1],
+    [t('Low ball. They stand off the net.','Bola baja. Dejan espacio ante la red.','Bola baixa. Deixen espai davant la xarxa.'),t('Chiquita to the feet','Chiquita a los pies','Chiquita als peus'),t('Step in if they volley upwards.','Avanza si volean hacia arriba.','Avança si volegen cap amunt.'),170,65,74,73,141,10,7],
+    [t('Volley below the tape','Volea por debajo de la cinta','Volea per sota de la cinta'),t('Controlled volley down the middle','Volea controlada al centro','Volea controlada al centre'),t('Give it clearance. Hold the net.','Deja margen sobre la red y mantén la posición.','Deixa marge sobre la xarxa i mantén la posició.'),126,30,50,34,126,10,2],
+    [t('Medium lob within reach','Globo medio a tu alcance','Globus mitjà al teu abast'),t('Bandeja deep','Bandeja profunda','Safata profunda'),t('Use a controlled overhead. Recover the net if they stay back.','Controla el golpe y recupera la red si siguen atrás.','Controla el cop i recupera la xarxa si segueixen al fons.'),146,26,82,15,125,10,1],
+    [t('High volley. They cover the corners.','Volea alta. Cubren las esquinas.','Volea alta. Cobreixen les cantonades.'),t('Volley into the gap','Volea al hueco','Volea al forat'),t('Aim between them and cover the reply.','Apunta entre ambos y cubre la respuesta.','Apunta entre tots dos i cobreix la resposta.'),120,27,50,20,120,4,2],
+    [t('High volley. Both pinned deep.','Volea alta. Ambos muy al fondo.','Volea alta. Tots dos molt al fons.'),t('Short angled volley','Volea corta cruzada','Volea curta creuada'),t('Use the empty space in front of them.','Usa el espacio libre delante de ellos.','Aprofita l’espai lliure davant seu.'),119,12,89,71,119,4,2],
+    [t('Easy short lob in front of you','Globo corto y fácil delante de ti','Globus curt i fàcil davant teu'),t('Controlled smash','Remate controlado','Rematada controlada'),t('Stay balanced and watch for the rebound.','Mantén el equilibrio y observa el rebote.','Mantén l’equilibri i vigila el rebot.'),119,33,49,49,119,1,2],
+    [t('High back-glass rebound. You are set.','Rebote alto de fondo. Estás en equilibrio.','Rebot alt de fons. Tens equilibri.'),t('Bajada through the gap','Bajada por el hueco','Baixada pel forat'),t('Drive down the middle. Advance on a weak reply.','Ataca el centro. Sube si responden flojo.','Ataca el centre. Puja si responen fluix.'),162,73,50,65,139,2,9]
+  ]
+  const quiz=mode===2, id=quiz?order[index]:index
+  const [cue,shot,tip,y,o,x,z,end,a,b]=cards[id]
+  const reveal=!quiz||answer>=0, phase=Math.floor(id/4)
+  const color=['#ff858d','#ffd460','#96f88d'][phase]
+  const label=[t('Defend','Defiende','Defensa'),t('Build','Construye','Construeix'),t('Attack','Ataca','Ataca')][phase]
+  const start=(m:number)=>{
+    const deck=cards.map((_,i)=>i)
+    for(let i=11;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+    sort(deck);go(0);mark(0);pick(-1);set(m)
+  }
+  const learn=t('Playbook','Jugadas','Jugades'), test=t('Quiz','Test','Test')
+  const options=[a,b]; options.splice((index+id)%3,0,id)
+  const incoming=id===1||id===11?'M74 '+o+' L36 170 L30 199 L26 '+y:'M74 '+o+' L26 '+(id===2?184:y)
+  return <section class="pcard ppTac">
+    <style>{`
+    .ppTac button{font:600 14px/1.25 Rubik,sans-serif;min-height:44px;border:0;border-radius:13px;background:#302951;color:white;padding:10px;flex:1;cursor:pointer}
+    .ppTac button[aria-pressed=true],.ppTac button.right{background:#ceff46;color:#14132c}
+    .ppTac button.wrong{background:#94394c}
+    .ppTac .pair{display:flex;gap:7px;margin:6px 0}
+    .ppTac .choices{display:grid;gap:6px}
+    .ppTac .field{display:grid;grid-template-columns:37% 1fr;align-items:center;gap:12px;margin:12px 0}
+    .ppTac .field svg{width:100%;max-width:145px;margin:auto;height:auto}
+    .ppTac .field p{font:500 14px/1.35 Rubik,sans-serif;margin:7px 0;color:#e4def9}
+    .ppTac button:disabled{opacity:.55}
+    `}</style>
+    <div class="pair"><button onClick={()=>start(mode?0:1)} style={{textAlign:'left',background:'transparent',fontSize:18,padding:0}}>{t('Padel tactics','Táctica de pádel','Tàctica de pàdel')} {mode?'−':'+'}</button>
+    {!mode&&<button style={{flex:'0 0 auto'}} onClick={()=>start(2)}>{test} →</button>}</div>
+    {!!mode&&<>
+      <div class="pair">{[learn,test].map((v,i)=><button key={v} aria-pressed={mode===i+1} onClick={()=>{if(mode!==i+1)start(i+1)}}>{v}</button>)}</div>
+      <div class="field">
+        <svg viewBox="-4 -4 108 208" role="img" aria-label={cue+(reveal?' · '+shot:'')}>
+          <rect width="100" height="200" rx="2" fill="#115570" stroke="#9cd5ec"/>
+          <path d="M0 30H100M0 170H100M50 30V170" stroke="#9cd5ec" fill="none" stroke-width=".7"/>
+          <path d="M-3 100H103" stroke="white" stroke-width="2"/>
+          <path d={incoming} fill="none" stroke="#ffb5a9" stroke-dasharray="3 3" stroke-width="1.5"/>
+          {reveal&&end!==y&&[26,74].map(k=><path key={k} d={'M'+(k-7)+' '+y+' V'+end+' l-3 '+(end<y?5:-5)+' m3 '+(end<y?-5:5)+' l3 '+(end<y?5:-5)} fill="none" stroke="#76eaff" stroke-width="2"/>)}
+          {reveal&&id!==2&&<><path d={'M26 '+y+' L'+x+' '+z} stroke="#dcff50" stroke-width="2.2"/><circle cx={x} cy={z} r="6" fill="#dcff5044" stroke="#dcff50"/></>}
+          {[26,74].map(k=><g key={k}><circle cx={k} cy={o} r="5" fill="#ff907e"/><circle cx={k} cy={y} r="5" fill="#54dcff" stroke={k===26?'white':'none'} stroke-width="2"/></g>)}
+          {typeof matchMedia!=='undefined'&&!matchMedia('(prefers-reduced-motion: reduce)').matches?
+            <circle r="2.9" fill="#ecff69" key={id+'ball'}><animateMotion path={incoming} dur={id===0?'0.45s':'1.1s'} fill="freeze"/></circle>:
+            <circle r="2.9" fill="#ecff69" cx={26} cy={id===2?184:y-7}/>}
+        </svg>
+        <div aria-live="polite">
+          <small>{index+1} / 12 {quiz?' · '+score+' ✓':''}</small>
+          <p>{cue}</p>
+          {reveal?<><strong style={{color}}>{label} · {shot}</strong><p>{tip}</p></>:<strong>{t('Your shot?','¿Qué juegas?','Què jugues?')}</strong>}
+        </div>
+      </div>
+      <div style={{fontSize:12,marginBottom:10}}><span style={{color:'#76eaff'}}>● {t('You & partner','Tu pareja y tú','La parella i tu')}</span>　<span style={{color:'#ffad9f'}}>┄ {t('Incoming','Entrada','Entrada')}</span>　{reveal&&id!==2&&<span style={{color:'#dcff50'}}>━ {t('Shot','Golpe','Cop')}</span>}</div>
+      {quiz&&<div class="choices">{options.map(k=><button key={k} class={reveal?k===id?'right':answer===k?'wrong':'':''} aria-disabled={reveal} onClick={()=>{if(!reveal){pick(k);if(k===id)mark(score+1)}}}>{reveal?k===id?'✓ ':answer===k?'× ':'':''}{cards[k][1]}</button>)}</div>}
+      <div class="pair">
+        {!quiz&&<button disabled={!index} onClick={()=>go(index-1)}>← {t('Back','Atrás','Enrere')}</button>}
+        {reveal&&<button onClick={()=>{if(index===11)start(2);else{go(index+1);pick(-1)}}}>{index===11?quiz?t('Play again','Repetir','Repeteix'):test:t('Next','Siguiente','Següent')} →</button>}
+      </div>
+    </>}
+  </section>
 }
