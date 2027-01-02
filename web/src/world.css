@@ -725,15 +725,14 @@
 @media(orientation:portrait) and (max-height:630px){.world-home .world-player .world-athlete{width:min(78vw,42dvh)!important}}
 
 /* Section illustrations load only when the corresponding Arcade panel is mounted. */
-.presentation-arcade .tr-hero-figs,
 .presentation-arcade .sc-join::before,
 .presentation-arcade .comp-welcome::before,
 .presentation-arcade .matches-empty::before {
   content:"";display:block;width:100%;height:clamp(110px,22dvh,210px);border-radius:16px;
   background-position:center 37%;background-size:cover;margin:0 auto 14px;
 }
-.presentation-arcade .tr-hero-figs{background-image:url('/pop/stories-0.webp')}
-.presentation-arcade .tr-hero-figs>*{display:none}
+/* Arcade already illustrates the Training banner. Keep the exercise figures for Classic only. */
+.presentation-arcade .tr-hero .tr-hero-figs{display:none!important}
 .presentation-arcade .sc-join::before{background-image:url('/pop/stories-1.webp')}
 .presentation-arcade .comp-welcome::before{background-image:url('/pop/stories-2.webp')}
 .presentation-arcade .matches-empty::before{background-image:url('/pop/stories-3.webp')}
