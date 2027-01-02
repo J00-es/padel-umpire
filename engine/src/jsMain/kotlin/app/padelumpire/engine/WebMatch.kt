@@ -48,8 +48,8 @@ data class WebSettings(
     val listenLang: Lang get() = listenLanguage ?: language
     // The umpire says Blue and Red (or Team A and B), never the typed names: only those words are recorded in every
     // voice, and anything without a recording would have to fall back to the phone's own, different voice.
-    // Català and 한국어 are recorded for the short script only.
-    val short get() = shortCalls || voiceLang.webOnly
+    // PadelPop speaks the short script only (the FULL option was removed in Jan 2027). The field stays for saved settings.
+    val short get() = true
     val calls get() = CallSettings(
         TeamNames(), scoreOrder, announceChangeEnds, if (short) shortServeCall else announceServer, voiceLang, short = short,
     )
@@ -446,13 +446,7 @@ class WebMatch(activeJson: String?, settingsJson: String?, nowMs: Double) {
     private fun point(team: Team, source: RallySource, reason: String?) {
         val e = session.award(team, source, now, reason) ?: run { say(Calls.matchOverNoPoint(lang)); return }
         askServe = false
-        var call = Calls.afterRally(e.t, calls)
-        // Arena adds one hype line on big moments; the biggest one wins.
-        if (settings.voice == "arena") {
-            Hype.detect(session.record.config, session.record.rallies)?.let { k ->
-                call = Announcement(call.segs + Hype.seg(k, e.t.matchWinner, calls))
-            }
-        }
+        val call = Calls.afterRally(e.t, calls)
         val quiet = !settings.announceEveryPoint && e.t.gameWinner == null
         lastAnnouncement = call
         commit(e, if (quiet) null else call, displayCall = call.text)
@@ -637,10 +631,12 @@ object WebHistory {
         JsonArray(listOf(JsonPrimitive(h), JsonArray(lines.map { JsonPrimitive(it) })))
     }).toString()
 
-    /** Every umpire line a person can record in their own voice, most used first: [[clip, text]]. Short calls first when [short]. */
-    fun recordList(langCode: String, short: Boolean): String {
+    /** Every umpire line a person can record in their own voice, most used first: [[clip, text]]. Short calls first. */
+    fun recordList(langCode: String, @Suppress("UNUSED_PARAMETER") shortCalls: Boolean): String {
         val lang = Lang.of(langCode)
-        val full = if (lang.webOnly) ShortCalls.voiceCatalog(lang) else Calls.clipCatalog(lang)
+        val short = true
+        // Only lines PadelPop can still say: the short script and the lines it shares, without Arena's hype shouts.
+        val full = ShortCalls.voiceCatalog(lang).filterKeys { !it.startsWith("hype_") }
         val brief = ShortCalls.clipCatalog(lang)
         val prio = listOf("s_", "pts_", "deuce", "golden", "adv_", "game_", "games_all", "games_lead", "tiebreak", "set_", "sets_", "match_",
             "change_ends", "correction", "new_match", "tb_all", "tb_")

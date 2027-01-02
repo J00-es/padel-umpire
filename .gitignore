@@ -9,3 +9,6 @@ __pycache__/
 yolo*.pt
 *_analysis/
 .pytest_cache/
+
+# Written by web/vite.config.ts from web/brand-assets on every build
+web/public/flags/

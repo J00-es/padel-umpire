@@ -1916,13 +1916,14 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
   const es = lang === 'ES'
   // Català: George, Emma and Arena in their own voices, short calls only.
   const other = ({
-    CA: { en: 'CATALAN', es: 'CATALÁN', arena: 'Quaranta, zero. TRIPLET!', george: 'Trenta, quinze.', emma: 'Iguals.' },
+    CA: { en: 'CATALAN', es: 'CATALÁN', arena: 'Quaranta, zero.', george: 'Trenta, quinze.', emma: 'Iguals.' },
   } as Record<string, { en: string; es: string; arena: string; george: string; emma: string }>)[lang]
-  const short = !!s.shortCalls || !!other
+  // Short calls only (the FULL option was removed).
+  const short = true
   const voices: VoiceCard[] = [
     other ? { id: 'arena', lang, name: 'ARENA', tag: tr(s, `HYPE ANNOUNCER · ${other.en}`, `LOCUTOR ÉPICO · ${other.es}`), line: other.arena, full: other.arena }
     : { id: 'arena', lang, name: 'ARENA', tag: es ? tr(s, 'HYPE ANNOUNCER · SPANISH', 'LOCUTOR ÉPICO · ESPAÑOL') : tr(s, 'HYPE ANNOUNCER · ENGLISH', 'LOCUTOR ÉPICO · INGLÉS'),
-      line: es ? 'Cuarenta, nada. ¡TRIPLETE!' : 'Forty, love. HAT TRICK!', full: es ? 'Cuarenta, nada. ¡Los azules van a por el triplete!' : 'Forty, love. Blue team on a hat trick!' },
+      line: es ? 'Cuarenta, nada.' : 'Forty, love.', full: es ? 'Cuarenta, nada.' : 'Forty, love.' },
     other ? { id: 'george', lang, name: 'GEORGE', tag: tr(s, `CALM UMPIRE · ${other.en}`, `ÁRBITRO · ${other.es}`), line: other.george, full: other.george }
     : es ? { id: 'george', lang, name: 'ÁLEX', tag: 'ÁRBITRO · ESPAÑOL', line: 'Treinta, quince.', full: 'Treinta, quince. Saca azul desde la izquierda.' }
       : { id: 'george', lang, name: 'GEORGE', tag: tr(s, 'CALM UMPIRE · ENGLISH', 'ÁRBITRO · INGLÉS'), line: 'Thirty, fifteen.', full: 'Thirty, fifteen. Blue serves from the left.' },
@@ -1944,11 +1945,6 @@ function Announcer(p: { s: S; act: any; back: () => void; go: (s: Screen) => voi
       <Bg still />
       <div class="pop-scroll">
         <Header title={tr(s, 'ANNOUNCER', 'LOCUTOR')} back={p.back}>
-          {!other && <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'CALLS', 'FRASES')}</span>}
-          {!other && <div class="seg">
-            <button class={`it ${s.shortCalls ? 'on' : ''}`} onClick={() => act.settings({ shortCalls: true })}>{tr(s, 'SHORT', 'CORTAS')}</button>
-            <button class={`it ${!s.shortCalls ? 'on' : ''}`} onClick={() => act.settings({ shortCalls: false })}>{tr(s, 'FULL', 'LARGAS')}</button>
-          </div>}
           <span class="it" style={{ fontSize: 12, color: C.muted }}>{tr(s, 'VOICE', 'VOZ')}</span>
           <div class="seg" data-test="voiceLang">
             {LANGS.map(l => <button class={`it ${lang === l.id ? 'on' : ''}`} onClick={() => act.settings({ voiceLanguage: l.id })}>{l.short}</button>)}
