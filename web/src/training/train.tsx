@@ -718,7 +718,7 @@ function Tactics({lg}:{lg:Lg}) {
           {reveal&&id!==2&&<><path d={'M26 '+y+' L'+x+' '+z} stroke="#dcff50" stroke-width="2.2"/><circle cx={x} cy={z} r="6" fill="#dcff5044" stroke="#dcff50"/></>}
           {[26,74].map(k=><g key={k}><circle cx={k} cy={o} r="5" fill="#ff907e"/><circle cx={k} cy={y} r="5" fill="#54dcff" stroke={k===26?'white':'none'} stroke-width="2"/></g>)}
           {typeof matchMedia!=='undefined'&&!matchMedia('(prefers-reduced-motion: reduce)').matches?
-            <circle r="2.9" fill="#ecff69" key={id+'ball'}><animateMotion path={incoming} dur={id===0?'0.45s':'1.1s'} fill="freeze"/></circle>:
+            <circle r="2.9" fill="#ecff69" key={id+'ball'}><animateMotion {...({ path: incoming } as Record<string, string>)} dur={id===0?'0.45s':'1.1s'} fill="freeze"/></circle>:
             <circle r="2.9" fill="#ecff69" cx={26} cy={id===2?184:y-7}/>}
         </svg>
         <div aria-live="polite">

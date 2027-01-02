@@ -2,7 +2,7 @@ name: PadelPop downloadable phone and watch APKs
 
 # Test the shared web scoreboard and Wear OS UI, then make the directly installable APKs
 # available through the existing website download links. No store signing credentials are used.
-# Last release: phone 4.10 (Jan 1 2027), short calls only and no Arena hype shouts (voices 61 MB to 33 MB).
+# Last release: phone 4.10 (Jan 2 2027), short calls only and no Arena hype shouts (voices 61 MB to 33 MB).
 on:
   push:
     branches: [main, server-controls-release, country-profile-release]
